@@ -1,0 +1,76 @@
+---
+tipo: index
+atualizado: 2026-10-07
+---
+
+# Wiki — Clone Adminer / AdSpy Próprio (Inteligência de Meta Ads)
+
+Esta wiki é a base de conhecimento central, persistente e estruturada contendo o **estudo aprofundado de engenharia reversa do [Adminer.pro](https://adminer.pro/)** e a **especificação técnica completa para o desenvolvimento da nossa própria plataforma de inteligência de anúncios (Meta Ads & Dropshipping)** para **uso pessoal**.
+
+O objetivo do projeto é minerar anúncios do Meta Ads em tempo real, identificar ofertas e produtos que estão sendo **escalados no tráfego pago**, monitorar concorrentes, extrair criativos em alta definição (vídeos MP4) e estruturar uma esteira de testes sem custos de assinaturas comerciais externas.
+
+---
+
+## 🗺️ Mapa de Navegação da Wiki
+
+### 0. Documento de Produto
+- [[prd-adspy-proprio]] — **PRD v1.0**: objetivos, requisitos por módulo, score v2, mudanças no modelo de dados, fases de entrega e riscos. Contém a revisão crítica que corrige premissas das demais páginas.
+
+- [[estado-atual]] — **Ponto de retomada**: onde o trabalho parou, decisões do usuário e próximos passos. Ler logo após o index e o log.
+
+- [[log]] — **Histórico cronológico** de tudo o que foi feito, com pedido, ações e entregas.
+
+### 0.0 App construído (Fases 1 a 5 em 04/10/2026, Fase 6 em 07/10/2026) — **o que existe hoje**
+O código está em `app/` (guia de uso em `app/README.md`). Interface em http://127.0.0.1:8000 com `docker compose up -d` dentro de `app/`.
+- [[app-construido-guia-e-arquitetura]] — Como ligar e usar, os 4 contêineres, mapa do código, o que cada tela faz, fluxo de ponta a ponta, operação (backup, e-mail, bloqueio).
+- [[resultado-fase-6-execucao]] — **Resultado da Fase 6 (07/10/2026).** Entregas por bloco (mercados, Em alta, alcance da Meta, página de venda e lojas, filtros), verificação, dados reais da coleta internacional, pontos de atenção e o que ficou aberto.
+- [[resultado-fases-1-a-5-execucao]] — Resultado da execução: testes e verificações, hipóteses H1–H7 e medidas, pendências (do usuário e técnicas), desvios do plano e incidente.
+
+### 0.1 Plano de Execução v2 (04/10/2026) — **base atual para construir o app**
+Onde estas páginas e as seções 2 e 3 abaixo divergirem, **valem estas**.
+- [[plano-de-implementacao]] — **Comece por aqui.** Roteiro tarefa por tarefa (fases F1 a F6), regras para a IA executora, palavras-chave semente, registro das hipóteses.
+- [[plano-v3-paises-em-alta-engajamento-ux]] — **Plano v3 / F6 (07/10/2026), executado no mesmo dia.** Auditoria do app pronto + tarefas: mercados internacionais (EUA e LATAM primeiro, Europa depois), "Em alta" real, engajamento honesto (faixa de impressões), página de venda e lojas vencedoras, UX dos filtros.
+- [[analise-critica-e-decisoes-v2]] — Revisão do projeto: sete problemas encontrados, decisões novas (criativo no centro, stack simplificada), hipóteses H1–H7.
+- [[criativos-campeoes-e-modelagem]] — O método: produto → criativo → anúncio, sinais de venda, selos, nota do criativo, temperatura do produto, Bancada de Modelagem.
+- [[plano-backend]] — Banco de dados (DDL), coletor, ingestão, funil, mídia, notas, transcrição e IA, fila de tarefas, API.
+- [[plano-frontend]] — Stack, componentes e todas as telas (Hoje, Criativos, dossiê/bancada, Quentes, Concorrentes, Coleções, Esteira, Coleta, Configurações).
+
+### 1. Análise da Plataforma Concorrente (Adminer.pro)
+- [[como-a-adminer-funciona]] — O que as fontes oficiais confirmam sobre a origem dos dados da Adminer e o que isso muda no nosso projeto.
+- [[o-que-e-o-adminer-pro]] — Visão geral da plataforma, público-alvo, proposta de valor e diferenciais frente aos concorrentes internacionais (AdSpy, Dropispy, Foreplay).
+- [[funcionalidades-e-recursos]] — Dissecação de todos os módulos: Biblioteca de Anúncios, Aba Quentes, Score IA, Extensão Adminer Extractor, Análise de Funil e Esteira de Testes.
+- [[engenharia-reversa-adminer]] — Como a ferramenta opera por debaixo dos panos: arquitetura híbrida de dois motores (crawlers centrais + crowdsourcing via extensão) e pipeline de enriquecimento.
+- [[filtros-e-metricas-chave]] — As 3 leis da mineração de tráfego pago, filtros essenciais (dias ativo, duplicações/conjuntos, checkouts e players de VSL) e receitas práticas de busca.
+
+### 2. Arquitetura e Engenharia do Sistema Próprio
+- [[arquitetura-sistema-proprio]] — Topologia e diagrama de microsserviços otimizados para uso próprio: Ingestão, Fila Redis, Workers, Storage de Mídia e Dashboard Web.
+- [[extracao-meta-ads-library]] — Engenharia reversa da Meta Ad Library (`async/search_ads`), payload de requisições, evasão de WAF com `curl_cffi` e extração de `collation_count`.
+- [[extensao-chrome-captura-feed]] — Arquitetura da Extensão Chrome Manifest V3: modo Turbo Feed (oculta posts orgânicos), auto-scroll inteligente e captura de métricas sociais vivas (curtidas, comentários, compartilhamentos).
+- [[algoritmo-deteccao-escala-em-alta]] — A fórmula matemática e os pesos do **Score de Escala (0 a 100)** para alimentar a **Aba Quentes** com produtos em pico de tração.
+- [[enriquecimento-funil-e-checkout]] — Worker de inspeção de landing pages: resolução de redirecionamentos, download de criativos MP4 e detecção de checkouts (Shopify, CartPanda, Yampi, Kiwify) e VSLs (PandaVideo, VTurb).
+- [[interface-biblioteca-e-modal-produto]] — Especificação da interface da biblioteca de anúncios em alta, seletor de países (Brasil/EUA), busca por palavras-chave e Modal de Detalhes 360° do Produto com Termômetro (°C).
+- [[stack-tecnologica-recomendada]] — Seleção tecnológica pragmática e de baixo custo (< R$ 100/mês): Python FastAPI, PostgreSQL, Redis, Next.js 15, Tailwind e Cloudflare R2 / MinIO.
+
+### 3. Guias de Implementação e Código
+- [[roadmap-desenvolvimento-mvp]] — Plano de ação faseado do zero ao MVP operacional em 5 etapas sequenciais.
+- [[modelagem-banco-de-dados]] — Esquema relacional DDL completo em PostgreSQL (`ads`, `advertisers`, `landing_pages`, `test_pipeline`) com índices otimizados para busca rápida.
+- [[scripts-e-snippets-de-codigo]] — Códigos prontos para copiar e executar: Scraper da Meta em Python, Analisador de Landing Page, Extensão Chrome, Endpoint FastAPI e Componentes React do Card e Modal.
+
+- [[resultado-fase-0-coleta]] — Resultado do teste real de coleta (Fase 0): números, estrutura dos dados e lições.
+
+### 4. Referências e Fontes
+- [[links-e-fontes-pesquisadas]] — Catálogo de links oficiais do Adminer, repositórios open-source no GitHub (`MetaAdsCollector`, `curl_cffi`, Apify) e documentações técnicas.
+
+---
+
+## 📊 Status da Wiki
+- **Total de Páginas**: 15 páginas técnicas e conceituais + 6 páginas de Plano de Execução (v2 e v3) + 3 páginas do App Construído + PRD + Estado Atual + Index e Log
+- **Páginas históricas (não usar como base de código)**: [[arquitetura-sistema-proprio]], [[stack-tecnologica-recomendada]], [[modelagem-banco-de-dados]], [[interface-biblioteca-e-modal-produto]], [[algoritmo-deteccao-escala-em-alta]], [[roadmap-desenvolvimento-mvp]], [[scripts-e-snippets-de-codigo]], [[extracao-meta-ads-library]]
+- **Fontes Analisadas e Ingeridas**:
+  - `https://adminer.pro/`
+  - `https://adminer.pro/dropshipping`
+  - `https://adminer.pro/blog`
+  - Repositórios de engenharia reversa da Meta Ad Library no GitHub
+  - Documentação do Chrome Extensions Manifest V3
+  - Padrões de detecção de checkouts brasileiros (Yampi, CartPanda, Kiwify) e VSLs (PandaVideo, VTurb)
+- **Última Atualização**: 2026-10-07

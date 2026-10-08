@@ -1,0 +1,140 @@
+import { useState, type ReactNode } from 'react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useCreative } from '@/hooks/useCreatives'
+import { formatDateTime, formatNumber, SEM_DADO } from '@/lib/format'
+import { CONFIANCA, temDecomposicao } from '@/lib/selos'
+import type { Confidence, ScoreBreakdownData } from '@/lib/types'
+import { cn } from '@/lib/utils'
+
+interface ScoreBreakdownProps {
+  breakdown: ScoreBreakdownData | null | undefined
+  score?: number | null
+  confidence?: Confidence | null
+  className?: string
+}
+
+/** Decomposição da nota: uma barra por sinal, com o texto do número e quantos pontos deu. */
+export function ScoreBreakdown({ breakdown, score, confidence, className }: ScoreBreakdownProps) {
+  if (!temDecomposicao(breakdown)) {
+    return (
+      <p className={cn('text-sm text-muted-foreground', className)}>
+        A decomposição desta nota ainda não foi calculada. Em Configurações, use “Recalcular notas e selos”.
+      </p>
+    )
+  }
+  const sinais = breakdown.signals ?? []
+  const disponiveis = sinais.filter((s) => s.available).length
+
+  return (
+    <div className={cn('grid gap-3', className)}>
+      {score !== null && score !== undefined ? (
+        <p className="text-sm">
+          <span className="text-lg font-semibold">Nota {formatNumber(Math.round(score))}</span>
+          <span className="text-muted-foreground"> de 100</span>
+        </p>
+      ) : null}
+
+      <ul className="grid gap-2.5">
+        {sinais.map((s) => {
+          const pct = s.weight > 0 ? Math.max(0, Math.min(100, (s.points / s.weight) * 100)) : 0
+          return (
+            <li key={s.key} className={cn(!s.available && 'text-muted-foreground')}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-medium">{s.label}</span>
+                <span className="whitespace-nowrap text-xs tabular-nums">
+                  {s.available ? `${formatNumber(Number(s.points.toFixed(1)))} de ${formatNumber(s.weight)} pontos` : SEM_DADO}
+                </span>
+              </div>
+              <div
+                className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={s.weight}
+                aria-valuenow={s.available ? s.points : 0}
+                aria-label={s.label}
+              >
+                <div
+                  className={cn('h-full rounded-full', s.available ? 'bg-primary' : 'bg-transparent')}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {s.available ? (s.raw_label ?? '') : 'Ainda não dá para medir este sinal.'}
+              </p>
+            </li>
+          )
+        })}
+      </ul>
+
+      <div className="grid gap-1 border-t pt-2 text-xs text-muted-foreground">
+        {confidence ? (
+          <p>
+            <span className="font-medium text-foreground">Confiança: {CONFIANCA[confidence] ?? confidence}</span>{' '}
+            ({disponiveis} de {sinais.length} sinais)
+            {breakdown.confidence_reason ? ` — ${breakdown.confidence_reason}` : ''}
+          </p>
+        ) : breakdown.confidence_reason ? (
+          <p>{breakdown.confidence_reason}</p>
+        ) : null}
+        {breakdown.badge_rule ? (
+          <p>
+            <span className="font-medium text-foreground">Selo:</span> {breakdown.badge_rule}
+          </p>
+        ) : null}
+        {breakdown.computed_at ? <p>Calculada em {formatDateTime(breakdown.computed_at)}.</p> : null}
+      </div>
+    </div>
+  )
+}
+
+interface ScoreHoverProps {
+  creativeId: number
+  breakdown?: ScoreBreakdownData | null
+  score: number | null | undefined
+  confidence?: Confidence | null
+  children: ReactNode
+}
+
+/**
+ * Ao passar o mouse (ou focar, ou clicar) mostra a decomposição da nota.
+ * Se o cartão não trouxe a decomposição, busca no dossiê só quando a janelinha abre.
+ */
+export function ScoreHover({ creativeId, breakdown, score, confidence, children }: ScoreHoverProps) {
+  const [aberto, setAberto] = useState(false)
+  const precisaBuscar = aberto && !temDecomposicao(breakdown)
+  const detalhe = useCreative(creativeId, precisaBuscar)
+  const efetivo = temDecomposicao(breakdown) ? breakdown : (detalhe.data?.creative.score_breakdown ?? null)
+
+  return (
+    <Tooltip open={aberto} onOpenChange={setAberto}>
+      <TooltipTrigger asChild>
+        <div
+          role="button"
+          tabIndex={0}
+          className="cursor-help rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={(e) => {
+            // Dentro de um cartão que é link: clicar na nota só abre a explicação.
+            e.preventDefault()
+            e.stopPropagation()
+            setAberto(true)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setAberto((v) => !v)
+            }
+          }}
+        >
+          {children}
+        </div>
+      </TooltipTrigger>
+      <TooltipContent className="w-72 max-w-[90vw] px-3 py-2.5" side="bottom" align="start">
+        {precisaBuscar && detalhe.isPending ? (
+          <p className="text-muted-foreground">Carregando a decomposição…</p>
+        ) : (
+          <ScoreBreakdown breakdown={efetivo} score={score} confidence={confidence} />
+        )}
+      </TooltipContent>
+    </Tooltip>
+  )
+}

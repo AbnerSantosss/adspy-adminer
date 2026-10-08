@@ -1,0 +1,57 @@
+name: adspy
+
+x-app: &app
+  env_file: .env
+  restart: unless-stopped
+  volumes:
+    - ./data:/data
+    - ./backend:/app   # desenvolvimento: evita rebuild a cada mudança no código
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_USER: adspy
+      POSTGRES_DB: adspy
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${DB_PORT:-5455}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adspy -d adspy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    <<: *app
+    build:
+      context: ./backend
+      target: api
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/data
+      - ./backend:/app
+      - ./frontend/dist:/srv/frontend:ro
+
+  worker-coleta:
+    <<: *app
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.coleta
+
+  worker-geral:
+    <<: *app
+    build:
+      context: ./backend
+      target: worker
+
+volumes:
+  pgdata:

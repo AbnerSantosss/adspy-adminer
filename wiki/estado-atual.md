@@ -1,0 +1,172 @@
+---
+tipo: controle
+atualizado: 2026-10-08
+tags: [estado, retomada, checkpoint, pendencias]
+---
+
+# Estado Atual do Projeto (Ponto de Retomada)
+
+> **Ao abrir uma nova sessão, a primeira resposta ao usuário é a lista de pendências desta página** (seção "Pendências"), antes de qualquer outro trabalho. Regra registrada no `CLAUDE.md` do projeto.
+
+---
+
+## 🎯 Objetivo final
+
+Ter um **app próprio, rodando no PC do usuário**, para **achar e modelar criativos campeões de vendas**, como a Adminer faz, para uso pessoal:
+
+1. Mostrar **quais criativos estão vendendo** no Meta Ads (selo Campeão, nota, dias ativo, variações, cópias em outras páginas).
+2. Entregar uma **Bancada de Modelagem** para cada criativo: vídeo guardado, storyboard, transcrição, anatomia feita por IA, funil, e um **roteiro novo para o produto do usuário**.
+3. Mostrar **quais produtos estão escalando** (aba Quentes).
+4. Mostrar **o que os concorrentes estão anunciando** e o que mudou desde ontem.
+5. Mandar **resumo diário por e-mail** e ter uma **esteira de testes** de produtos.
+
+Países: Brasil, EUA e América Latina. Foco: dropshipping e infoproduto. Só dados públicos, coleta própria, IA DeepSeek opcional.
+
+O app já existe em `app/`: veja [[app-construido-guia-e-arquitetura]] (como usar), [[resultado-fases-1-a-5-execucao]] e [[resultado-fase-6-execucao]] (o que foi verificado e o que falta).
+
+Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend]], [[plano-frontend]], [[criativos-campeoes-e-modelagem]], [[analise-critica-e-decisoes-v2]]. O [[prd-adspy-proprio]] continua como lista de requisitos; onde divergir, vale o plano v2.
+
+---
+
+## 📍 Onde parou (08/10/2026)
+
+**08/10/2026 — Nichos na Quentes e "Semelhante no Brasil (para modelar)".** Entrada completa no [[log]].
+- Pronto: filtro **Nicho** da tela Quentes com 24 nichos em 8 grupos (procura palavras no produto, na página de venda e nos anúncios; nichos gravados à mão ficam no grupo "Gravados à mão"). No produto, seção **Semelhante no Brasil**: termos de busca em português com links Shopee e Mercado Livre, campo para outro termo, produto escolhido salvo à mão (link, nome, preço em R$, observação) e comparação de preço. Sem API da Shopee: tudo por regra, o usuário escolhe o produto.
+- Verificado: 80 testes dos arquivos mexidos passando em banco novo; ruff, lint e build limpos; migração `0003` aplicada; no navegador: Quentes filtrada por Emagrecimento (66 produtos), seção do produto com termos e links, salvar e esquecer funcionando, console sem erros.
+- Falta: nada neste pedido. Ideias para depois, se o usuário quiser: termos de busca melhores com a IA (DeepSeek) quando houver chave; filtro "só produtos com semelhante salvo" na Quentes. Commit e push seguem aguardando o usuário (pendência 12).
+
+**08/10/2026 — Configurações em lista de tópicos.** Entrada completa no [[log]].
+- Pronto: `/config` abre com a lista de tópicos; clicar abre as configurações daquele tópico (`?secao=`), com botão para voltar à lista. Lint e build ok; conferido no navegador com o tópico Coleta.
+- Falta: nada neste pedido. Commit e push seguem aguardando o usuário (pendência 12).
+
+**08/10/2026 — Tela Hoje com filtros e nova ordem.** Entrada completa no [[log]].
+- Pronto: barra de filtros no Hoje (Mercado, Tipo de oferta, Nicho adulto, Formato, Idioma), gravados na URL; valem para os criativos e para Produtos esquentando. Blocos vazios viram uma lista curta "Sem novidades agora"; resumo da coleta e avisos de erro ficam no fim da página.
+- Verificado: 945 testes passando, 11 pulados; ruff, lint e build limpos; tela conferida no navegador, console sem erros.
+- **Commit e push pedidos pelo usuário não foram feitos:** a pasta do projeto não é um repositório git e não há endereço remoto. Falta o usuário dizer se quer criar o repositório e para onde enviar (ver pendência 12).
+**08/10/2026 — Filtro "Nicho adulto" pronto na tela Criativos.** Entrada completa no [[log]].
+- Pronto: seletor **Nicho adulto** (todo o nicho, impotência e desempenho masculino, libido e testosterona, próstata, calvície e queda de cabelo, cabelo e barba, sex shop). Procura palavras do assunto no texto do anúncio. Parâmetro da API: `adult_niche`.
+- Coleta: 19 palavras-chave novas com nicho `adulto` (10 Brasil, 5 EUA, 4 México), ativas. Elas dividem o orçamento diário de cada mercado com as outras; dá para desligar em Coleta → Palavras-chave.
+- Verificado: 943 testes passando, 11 pulados; ruff, lint e build limpos; API conferida com dados reais (133 anúncios no nicho, quase tudo cabelo em espanhol e inglês). A tela não foi aberta no navegador.
+- **Próximo passo:** depois de um dia de coleta (08:00 às 23:00), conferir se entraram anúncios de impotência, próstata e calvície em português; ajustar a lista de palavras se vier muito anúncio fora do assunto.
+- Atenção para testes: o banco `adspy_test` padrão está com tabelas antigas; usar `TEST_DATABASE_URL` com um banco novo (`adspy_test_<x>`).
+
+- Atenção para testes: o banco `adspy_test` padrão está com tabelas antigas (agora também sem `brazil_match`); usar `TEST_DATABASE_URL` com um banco novo (`adspy_test_<x>`).
+
+## 📍 Sessão anterior (07/10/2026)
+
+**07/10/2026 — F6 (plano v3) executada: back-end e interface prontos e conferidos.** Plano: [[plano-v3-paises-em-alta-engajamento-ux]]. Entrada completa no [[log]].
+- Pronto: 15 mercados com seletor de **Mercado** no topo; orçamento da coleta dividido por mercado; abas "Em alta" e "Ofertas agressivas" com contagem; crescimento real medido entre coletas; faixa de impressões e alcance da Meta guardados e mostrados (sem estimativa); filtros novos em três níveis com chips; botão para abrir a página de venda; tela **Lojas vencedoras** (`/lojas`); "Em alta agora" no Hoje; "Uso por mercado" e "Reler páginas com erro" na Coleta.
+- Verificado: 941 testes passando, 11 pulados; ruff, lint e build limpos; telas conferidas no navegador, console sem erros.
+- **Dados no fim do dia 07/10:** a coleta internacional já leu anúncios. 7.062 criativos ativos no total; **Estados Unidos 2.662** e **México 1.572**. Colômbia, Chile, Peru e Argentina ainda com zero: a fatia da América Latina foi gasta toda no México. Selos e "Em alta" nos mercados novos sobem com os dias de coleta.
+- **Pontos de atenção:** (1) conferir se CO, CL, PE e AR entram nos próximos dias; se não, dividir a fatia por país dentro da América Latina. (2) A fatia diária passou um pouco do limite (EUA 4.000 de 3.750; LATAM 4.030 de 3.750). Detalhes em [[resultado-fase-6-execucao]].
+- **Próximo passo:** deixar o Docker ligado (coleta das 08:00 às 23:00) e olhar Coleta → Execuções → "Uso por mercado". Depois de 14/10/2026, fazer as medidas F-03 e F-04.
+- Ficou de fora: C-05 (extensão do Chrome para curtidas e comentários, opcional), quebra por idade e gênero da Europa na tela, testes automáticos da interface.
+
+**07/10/2026 — Auditoria do app e Plano v3 (F6 detalhada) escritos: [[plano-v3-paises-em-alta-engajamento-ux]].** Resumo do que foi achado com o app ligado:
+- Filtro de país **funciona na API e na tela, mas só o Brasil tem dados** (palavras-chave US e MX desligadas desde a semente; `country=US` devolve 0). 11 criativos ativos sem país (coleta `ALL`). A Meta não entrega país-alvo real fora da UE; "país" = mercado da busca.
+- "Maior crescimento" aparece na tela mas **não está implementado** (cai na nota).
+- **Engajamento não existe** na Biblioteca de Anúncios; mas 9 % dos anúncios trazem faixa de impressões e 293 trazem tempo no ar, que não estão sendo guardados.
+- Página de destino: lida e mostrada (580 ok / 48 com erro); falta botão de abrir, filtro e releitura em lote.
+- UX: 15 filtros num painel só, formatos em inglês, sem "tipo de oferta", sem gatilhos de urgência, sem nicho.
+- **Decisão do usuário (07/10):** coletar internacional como a Adminer, com prioridade **Estados Unidos e LATAM** (MX, CO, CL, PE, AR); Europa depois.
+- **Próximo passo:** executar a semana 1 do plano v3 (A-01 só US + LATAM, A-02, A-03, A-04, B-01, E-02, E-05) pelo esquema orquestrador + subagentes. Nada de código foi alterado ainda nesta data.
+
+**Fases 1 a 5 concluídas (04/10/2026, orquestração por subagentes): MVP (F1–F4) + Operação (F5). Faltam só as tarefas que dependem do usuário e as medições que exigem dias.**
+- **F1 pronta:** 4 contêineres (`docker compose up -d` em `app/`), coleta real dentro do contêiner, miniaturas, API e grade de criativos.
+- **F2 pronta:** nota 0–100 com decomposição, selos, prova de pausa, `/api/pages`, `/api/settings`, concorrentes com diff, `rollup_day`, dossiê com aba Evidência.
+- **F3 pronta:** leitura da página de venda, produtos com bola de neve, temperatura, download de vídeo/imagens, storyboard, pHash e réplicas, captura da página de venda, telas Quentes e Produto.
+- **F4 pronta e verificada (Bancada de Modelagem):** transcrição local com `faster-whisper` (`modeling/transcribe.py`, modelo `small` em `/data/models`, disparo automático para selo validado ou superior, `POST /api/creatives/{id}/transcribe`); camada de IA (`modeling/llm.py`: cliente DeepSeek único, custo por chamada, teto mensal em `ai_monthly_cap_usd`, desligamento limpo sem chave com 409 em português; valor de exemplo no `.env` conta como "sem chave"; chave recusada pelo fornecedor falha sem repetir); anatomia do criativo (`modeling/analyze.py`, 16 campos do esquema §11.2, tradução para português quando preciso, `POST /api/creatives/{id}/analyze`); roteiro modelado (`modeling/brief.py`, 5 seções obrigatórias, `my_products` com `/api/my-products`, `POST /api/creatives/{id}/brief`, `GET .../briefs`); ficha `.md` para o Obsidian (`modeling/export_md.py`, `POST /api/creatives/{id}/export`, mídias copiadas para `arquivos/`) e coleções (`/api/collections` completo, exportar coleção inteira). Interface: dossiê com abas Anatomia (linha do tempo clicável, aviso de que a IA não viu o vídeo), Transcrição (clicar pula o vídeo), Roteiros, diálogo "Modelar para o meu produto", "Exportar ficha", menu "Coleção"; tela Coleções (lista e detalhe com nota por item e exportar coleção); seleção múltipla com barra de lote (adicionar à coleção, arquivar vídeo, transcrever, exportar fichas); filtros "só com anatomia / transcrição / coleção"; Configurações com seções IA (situação da chave e gasto do mês), Meus produtos, Exportação e Mídia.
+- **Números:** 776 testes passando no contêiner (11 pulados), ruff limpo, lint e build do front limpos (1.004 kB). Base real em 04/10: 815 criativos (375 qualificados), 277 produtos, 64 páginas `auto`, 14 vídeos arquivados, 110 quadros de storyboard, 3 criativos transcritos de verdade (7, 53, 417), 1 coleção de teste ("Teste de exportação", criativos 7 e 417) com fichas exportadas em `app/data/export/`. Nenhuma chamada paga à IA foi feita (gasto do mês US$ 0,00).
+- **Estado da coleta:** `COLLECTOR=meta_browser`; ativas: `pagamento na entrega` (200/dia) e as pegadas `kiwify`, `hotmart`, `yampi`, `myshopify` (100/dia cada); página Varejo Original coletada todo dia como `watch` (com `country=ALL`); 64 páginas `auto` entram no rodízio. Janela 08:00–23:00.
+- **Hipóteses e medidas:** H1, H3, H5, H7 confirmadas; H2 preliminar; H4 parcial; H6 iniciada; M1 feita; M2 não avaliável (só 1 grupo); M3 medida (transcrição em 0,18–0,33× a duração do vídeo; modelo `small` fica). Detalhes na seção 9 do [[plano-de-implementacao]].
+- **Incidente registrado:** durante a verificação da F4 o orquestrador disparou por engano uma análise por IA com a chave de exemplo do `.env`; a DeepSeek recusou (401), nada foi gasto, a tarefa foi apagada e a detecção de "chave de exemplo" foi corrigida.
+- **Pendências técnicas (não bloqueiam):** 7 campeões/validados com `media_status=failed` por miniaturas expiradas antes da F3 (resolve com links novos); pHash só em 31 criativos; faltam assinaturas de VTEX e Wix; a leitura de preço erra em página de catálogo; `render_landing` só por botão; o agendador ainda lê janela/orçamento do `.env` (vai para `settings` na F5); o navegador ficou lento em telas de grade durante os testes com a máquina carregada (observar com a máquina livre).
+- **Pendências que exigem tempo:** H2 (dia 1 → dia 2), H4 (1 h / 6 h / 24 h), H6 (degraus de volume), M2 (10 grupos), crescimento dos produtos (7 dias de snapshots).
+- **F5 pronta e verificada (Operação):** painel **Hoje** (`GET /api/today`: campeões novos em 24 h, em ascensão, novidades por concorrente, 5 produtos esquentando, avisos; estado vazio guiado); **Esteira** (`/api/pipeline`, 6 etapas Minerado → Em análise → Criativos prontos → Subido → Validado → Descartado, arrastar e soltar nativo + "Mover para", painel lateral com anotações e prioridade; botão "Mandar para a esteira" no cartão, no dossiê e no produto); **resumo diário** (`ops/digest.py`, tarefa `send_digest` às 08:00 só com SMTP; sem SMTP grava `data/export/resumo-AAAA-MM-DD.html`; botão "Enviar teste" em Configurações → E-mail); **saúde completa** (`/api/health` com taxa de erro 7 dias, orçamento do dia, disco, backup, SMTP, avisos; aba Saúde em Coleta com "Liberar agora", "Tentar de novo"/"Repetir todas" para tarefas com falha via `/api/jobs`, "Fazer backup agora"; status `degraded` após 3 execuções seguidas com erro); **backup e limpeza** (`ops/backup.py`: `pg_dump -Fc` diário às 03:30 em `app/data/backups`, 14 cópias; `ops/cleanup.py`: tarefas concluídas > 30 dias e com falha > 90 dias; cota de mídia só avisa); **receitas de filtro** (`/api/saved-filters`, 5 prontas + "Salvar como receita" em Criativos); **assinaturas editáveis** (`/api/signatures`, tabela em Configurações, cache do `enrich` invalidado); **`app/README.md`** em português simples (instalar, ligar, desligar, atualizar, backup e restauração, coleta bloqueada, iniciar com o Windows, onde ficam os dados, chave da IA e e-mail); o agendador passou a ler janela e orçamento da tabela `settings` (grupo Coleta) e ganhou o grupo Operação (`digest_time`, `backup_time`, `backup_keep`, `cleanup_*_days`).
+- **Restauração testada de verdade:** backup real de 2,0 MB restaurado em um banco vazio (`adspy_restore_test`, apagado depois) com as mesmas contagens do banco real (815 criativos, 549 páginas, 277 produtos, 847 mídias, 9 execuções).
+- **Números finais:** 922 testes passando no contêiner (11 pulados), ruff limpo, lint e build do front limpos (1.054 kB). Nenhum e-mail real enviado; nenhuma chamada paga à IA.
+- Se esta sessão cair: o que falta está nas pendências abaixo (itens 👤 e medições que exigem dias); a F6 (refinamentos) é opcional e se decide com o usuário. Banco em `127.0.0.1:5455`. Dois `pytest` ao mesmo tempo no mesmo banco de teste colidem: usar `TEST_DATABASE_URL` próprio por agente (`adspy_test_<x>`).
+
+Histórico do que estava feito antes desta execução:
+
+Feito até agora:
+- **PRD** v1.2: [[prd-adspy-proprio]].
+- **Pesquisa da Adminer**: [[como-a-adminer-funciona]].
+- **Fase 0 (teste de coleta)** concluída com sucesso: [[resultado-fase-0-coleta]]. Código: só `spike/coleta_teste.py`.
+- **04/10/2026 — Análise crítica e planos** (pasta `wiki/plano/`):
+  - [[analise-critica-e-decisoes-v2]]: o que estava errado ou faltando e o que mudou.
+  - [[criativos-campeoes-e-modelagem]]: como o sistema decide que um criativo é campeão e como o usuário o modela.
+  - [[plano-backend]], [[plano-frontend]]: especificação completa.
+  - [[plano-de-implementacao]]: fases F1 a F6, tarefa por tarefa, pronto para outra IA executar.
+  - `GEMINI.md` aponta para o plano.
+
+**Próximo passo**: executar a tarefa **F1-01** do [[plano-de-implementacao]].
+
+---
+
+## ✅ Pendências (mostrar ao usuário ao abrir a sessão)
+
+### Precisa do usuário
+1. ~~Decidir quem executa a Fase 1~~ — em execução pelo Claude (orquestrador + subagentes) desde 04/10/2026.
+2. **Mandar links de 3 a 20 páginas de concorrentes** no Facebook. Não bloqueia: dá para cadastrar depois, pela tela.
+3. **Mandar palavras-chave dos nichos** dele. Não bloqueia: o plano tem palavras-chave provisórias para começar.
+4. **Chave da API da DeepSeek** no `.env` (`DEEPSEEK_API_KEY`): hoje o arquivo tem um valor de exemplo e a IA aparece como desligada. Com a chave, testar a anatomia em 10 campeões reais e avaliar se faz sentido (F4-03).
+5. **Um ou mais produtos próprios** (nome, público, promessa, preço, prova) cadastrados em Configurações → Meus produtos, para o roteiro modelado.
+7. **Teste de ponta a ponta (F4-07):** escolher um campeão real, gerar o roteiro para um produto seu e exportar a ficha; anotar o que atrapalhou.
+8. **Pasta do Obsidian** para as fichas (hoje saem em `app/data/export/`).
+6. **Dados de e-mail (SMTP)** no `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `DIGEST_TO`) para o resumo diário sair por e-mail; sem isso ele fica só em `app/data/export/resumo-AAAA-MM-DD.html`. O README explica.
+9. **Ligar "Iniciar o Docker Desktop ao entrar"** no Docker Desktop (passo a passo no `app/README.md`), para a coleta rodar sozinha depois de reiniciar o PC.
+11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
+12. **Git:** dizer se quer criar o repositório do projeto e o endereço remoto (GitHub, por exemplo) para o commit e o push. Hoje a pasta não tem git. Antes do primeiro commit é preciso um `.gitignore` que deixe de fora `app/.env`, `app/data/` e `node_modules`.
+10. **Copiar `app/data/backups/`** de vez em quando para um pen drive ou nuvem (os backups ficam no mesmo disco do banco).
+
+### Fases (conforme [[plano-de-implementacao]])
+| Fase | O que entrega | Situação |
+| :--- | :--- | :--- |
+| 0 — Teste de coleta | Provar que a coleta funciona | ✅ Concluída |
+| Plano v2 | Análise crítica + planos de back-end, front-end e implementação | ✅ Concluído |
+| F1 — Fundação e primeira tela | App sobe com um comando, coleta diária automática, grade de criativos reais na tela | ✅ Concluída (04/10/2026) |
+| F2 — Histórico, selos e concorrentes | Selo e nota em cada criativo; concorrentes com "o que mudou" | ✅ Concluída (04/10/2026) |
+| F3 — Funil, produtos e mídia | Página de venda lida, aba Quentes, vídeos guardados, criativo copiado por várias páginas | ✅ Concluída (04/10/2026) |
+| F4 — Bancada de Modelagem | Storyboard, transcrição, anatomia por IA, roteiro modelado, ficha `.md`, coleções | ✅ Concluída (04/10/2026) — falta só o teste com o usuário (F4-07) |
+| F5 — Operação | Painel Hoje, esteira, e-mail diário, saúde, backup | ✅ Concluída (04/10/2026) — e-mail e autostart dependem do usuário |
+| F6 — Mercados internacionais, "Em alta", engajamento, página de venda, UX | Detalhada em [[plano-v3-paises-em-alta-engajamento-ux]] (blocos A–F) | ✅ Executada em 07/10/2026 — faltam C-05 (opcional) e as medidas F-03/F-04, que precisam de 7 dias de coleta |
+
+**MVP = F1 a F4 — concluído em 04/10/2026.**
+
+### Pendências técnicas (viraram tarefas no plano)
+- Sete hipóteses ainda não provadas (H1 a H7), cada uma com tarefa de verificação e plano B: coleta dentro do Docker, estabilidade do `collation_id`, fim de lista, validade dos links de mídia, `country=ALL`, volume diário sem bloqueio, busca por pegadas de plataforma.
+- EUA e México já com anúncios lidos em 07/10/2026. CO, CL, PE e AR ligados, mas ainda com zero: conferir em Coleta → Execuções; se continuar, dividir a fatia da América Latina por país.
+- A fatia diária por mercado foi ultrapassada em cerca de 7 % no primeiro dia: conferir o corte no agendador.
+- Medidas F-03 e F-04 do [[plano-v3-paises-em-alta-engajamento-ux]] para fazer 7 dias depois (a partir de 14/10/2026).
+
+---
+
+## Decisões do usuário (valem para todo o projeto)
+
+- Países: Brasil, Estados Unidos e LATAM. **07/10/2026:** coletar internacional como a Adminer; prioridade Estados Unidos e LATAM (MX, CO, CL, PE, AR), Europa depois.
+- Foco em dropshipping de ofertas agressivas, sem deixar de ter o resto (07/10/2026).
+- Roda só no PC do usuário; VPS pessoal disponível se precisar.
+- Foco em dropshipping e infoproduto.
+- **Objetivo central: modelar criativos campeões de vendas** (04/10/2026).
+- Alertas por e-mail.
+- App próprio, sem serviço terceirizado de coleta.
+- Só dados públicos.
+- IA integrada (**DeepSeek**) como apoio opcional.
+- Planos em `.md` para outra IA poder executar (04/10/2026).
+- Salvar o andamento na wiki a cada etapa (esta página + [[log]]).
+- Responder sempre em português do Brasil, em linguagem simples.
+- Ao abrir sessão, começar mostrando as pendências.
+
+## Decisões técnicas do plano v2 (propostas pelo Claude em 04/10/2026; o usuário pode rever)
+
+- Criativo (`collation_id`) é a entidade central; três níveis: produto → criativo → anúncio.
+- Só anúncio que leva a site próprio é qualificado; WhatsApp, redes sociais, aplicativos, marketplaces e catálogo ficam escondidos.
+- Fila de tarefas dentro do PostgreSQL (sem Redis); interface em Vite + React (sem Next.js); 4 contêineres.
+- Transcrição local (`faster-whisper`); IA só lê texto, não vê o vídeo.
+- Bancada de Modelagem dentro do MVP.
+
+## Ambiente do PC (verificado em 2026-09-28)
+
+- Python 3.10.11 (o app roda em Python 3.12 dentro do Docker), Node 24, Docker 29.
+- Playwright 1.63 com Chromium já instalado.

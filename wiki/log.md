@@ -1,0 +1,248 @@
+# Log da Wiki
+
+## [2026-09-27] setup | Wiki criada
+- Estrutura inicial criada com as categorias: `analise-adminer`, `arquitetura-e-engenharia`, `guias-de-implementacao` e `referencias`.
+- Projeto: Clone Adminer / AdSpy Próprio (Mineração de Anúncios Meta Ads e Dropshipping para Uso Pessoal).
+
+## [2026-09-27] ingest | Estudo Completo Adminer.pro & Arquitetura de AdSpy Próprio
+- Fontes processadas:
+  - `https://adminer.pro/`
+  - `https://adminer.pro/dropshipping`
+  - `https://adminer.pro/blog`
+  - Repositórios GitHub de engenharia reversa da Meta Ad Library (`MetaAdsCollector`, Apify, `curl_cffi`)
+  - Documentação de extensões Chrome Manifest V3
+  - Assinaturas de detecção de checkout nacional (CartPanda, Yampi, Shopify, Kiwify) e VSLs (PandaVideo, VTurb)
+- Páginas criadas:
+  - `wiki/analise-adminer/o-que-e-o-adminer-pro.md`
+  - `wiki/analise-adminer/funcionalidades-e-recursos.md`
+  - `wiki/analise-adminer/engenharia-reversa-adminer.md`
+  - `wiki/analise-adminer/filtros-e-metricas-chave.md`
+  - `wiki/arquitetura-e-engenharia/arquitetura-sistema-proprio.md`
+  - `wiki/arquitetura-e-engenharia/extracao-meta-ads-library.md`
+  - `wiki/arquitetura-e-engenharia/extensao-chrome-captura-feed.md`
+  - `wiki/arquitetura-e-engenharia/algoritmo-deteccao-escala-em-alta.md`
+  - `wiki/arquitetura-e-engenharia/enriquecimento-funil-e-checkout.md`
+  - `wiki/arquitetura-e-engenharia/stack-tecnologica-recomendada.md`
+  - `wiki/guias-de-implementacao/roadmap-desenvolvimento-mvp.md`
+  - `wiki/guias-de-implementacao/modelagem-banco-de-dados.md`
+  - `wiki/guias-de-implementacao/scripts-e-snippets-de-codigo.md`
+  - `wiki/referencias/links-e-fontes-pesquisadas.md`
+  - `wiki/index.md`
+- Configuração de Agentes:
+  - Criado `GEMINI.md` com instruções de leitura mandatória da wiki para Antigravity / Gemini CLI.
+  - Criado `CLAUDE.md` com instruções equivalentes de leitura mandatória para Claude Code.
+- Decisões e Insights Críticos:
+  - O Adminer opera em um modelo híbrido: um crawler que consulta o endpoint assíncrono interno da Meta (`async/search_ads`) para extrair duplicações (`collation_count`) + extensão Chrome (*Adminer Extractor*) que intercepta o feed do usuário para coletar métricas sociais vivas (curtidas, comentários e compartilhamentos).
+  - Para uso próprio, modelamos uma arquitetura enxuta baseada em Python (FastAPI + `curl_cffi`), PostgreSQL, Redis e Next.js 15, rodando com custo inferior a R$ 100/mês ou R$ 0 localmente com Docker.
+  - O algoritmo da "Aba Quentes" foi matematicamente formulado combinando longevidade do anúncio, contagem de duplicações, velocidade recente de publicação e multiplicador de tecnologias validadas (CartPanda, Yampi, PandaVideo, VTurb).
+
+## [2026-09-27] update | Interface da Biblioteca de Anúncios em Alta e Modal 360° do Produto
+- Página criada: `wiki/arquitetura-e-engenharia/interface-biblioteca-e-modal-produto.md`
+- Páginas atualizadas:
+  - `wiki/index.md` (adicionado link para a nova especificação e atualizado contador de páginas para 13)
+  - `wiki/guias-de-implementacao/scripts-e-snippets-de-codigo.md` (adicionado código React / Next.js dos componentes `AdCard` com badge de temperatura e `ProductDetailModal` com dossiê 360°)
+- Detalhes implementados:
+  - Definição da UI/UX da Biblioteca de Anúncios com Seletor de País (Brasil, EUA, etc.), barra de pesquisa instantânea por palavra-chave e filtros de temperatura.
+  - Mapeamento explícito de Temperatura em °C: 90°C–100°C (Fervendo / Hiper Escala), 75°C–89°C (Muito Quente), 50°C–74°C (Aquecendo / Validado), < 50°C (Em Teste).
+  - Especificação e código completo do Modal de Detalhes do Produto: player de vídeo em alta definição com download em 1 clique, painel de métricas de escala, carrossel com todos os criativos cruzados do mesmo produto, cópia rápida de textos/copies e link direto da loja.
+
+## [2026-09-28] prd | PRD v1.0 do AdSpy Próprio
+- Página criada: `wiki/prd-adspy-proprio.md`
+- Página atualizada: `wiki/index.md` (seção "0. Documento de Produto")
+- Método: leitura completa da wiki + pesquisa web (base de conhecimento do Adminer, limitações da API oficial, scrapers atuais, precedente legal, trackers de Shopify).
+- Correções de premissas registradas no PRD (§5), ainda **não propagadas** para as páginas originais:
+  - Coleta atual usa o GraphQL interno (`AdLibrarySearchPaginationQuery`), não mais `async/search_ads`; exige spike técnico.
+  - `collation_count` = anúncios quase idênticos agrupados, não "conjuntos de anúncios".
+  - API oficial só cobre anúncios comerciais da UE/Reino Unido; fora do caminho crítico.
+  - Aba Quentes passa a ser calculada por **oferta**, com snapshots diários e crescimento em 7 dias.
+  - Multiplicador tecnológico removido do score; pesos renormalizados quando falta engajamento.
+  - Extensão Chrome movida da Fase 1 para fase final opcional (risco de conta).
+  - Estimativa de pedidos retirada da v1.
+- Novo módulo priorizado: Monitor de Concorrentes (watchlist com diff diário).
+- Pendências: responder às 6 questões em aberto (§13) e atualizar as páginas afetadas pelas correções.
+
+## [2026-09-28] update | PRD v1.1 com decisões do usuário + correções propagadas
+- `wiki/prd-adspy-proprio.md` atualizado para v1.1:
+  - Países: Brasil, Estados Unidos e América Latina (MX, AR, CO, CL, PE).
+  - Execução somente no PC (Docker); VPS pessoal como plano B.
+  - Foco em dropshipping físico e infoproduto.
+  - Alertas por e-mail (resumo diário).
+  - Coleta 100% própria, sem provedor terceirizado.
+  - Novos requisitos: RF-109 (recuperação de atraso), RF-110 (países), RF-205 (tolerância a lacunas de snapshot), RF-408 (assinaturas EUA/LATAM).
+- Aviso de revisão adicionado no topo de 8 páginas, apontando para o PRD:
+  - `extracao-meta-ads-library`, `algoritmo-deteccao-escala-em-alta`, `interface-biblioteca-e-modal-produto`, `extensao-chrome-captura-feed`, `arquitetura-sistema-proprio`, `engenharia-reversa-adminer`, `roadmap-desenvolvimento-mvp`, `modelagem-banco-de-dados`.
+  - O corpo dessas páginas **não foi reescrito**; DDL, fórmulas e snippets antigos continuam lá e serão refeitos nas fases correspondentes.
+- Em aberto: tamanho da watchlist inicial e listas de palavras-chave em inglês e espanhol.
+- Próximo passo: Fase 0 (spike de coleta).
+
+## [2026-09-28] pesquisa | Como a Adminer funciona + IA DeepSeek + ponto de retomada
+- Páginas criadas:
+  - `wiki/analise-adminer/como-a-adminer-funciona.md` (apuração nas fontes oficiais da Adminer)
+  - `wiki/estado-atual.md` (ponto de retomada, pedido pelo usuário)
+- Páginas atualizadas: `wiki/prd-adspy-proprio.md` (v1.2), `wiki/index.md`, `wiki/analise-adminer/engenharia-reversa-adminer.md` (aviso).
+- Conclusão da pesquisa: a tese do usuário está certa no essencial. A Adminer trabalha com anúncios públicos organizados e bem apresentados, sem dado secreto. Ressalva: curtidas e comentários não existem na Biblioteca de Anúncios e vêm do feed (extensão); tráfego, vendas e impressões têm origem não divulgada.
+- Mudanças no PRD:
+  - IA com **DeepSeek** como fornecedor padrão, opcional (RF-904 a RF-906).
+  - Primeira versão da aba Quentes pode ordenar por quantidade de criativos e de anúncios ativos por produto; Score v2 vira refinamento.
+  - Corrigido resto de texto "alertas Telegram" para e-mail na Fase 5.
+- Próximo passo: Fase 0 (teste de coleta), aguardando autorização do usuário.
+
+## [2026-09-28] fase-0 | Teste de coleta concluído com sucesso
+- Autorizado pelo usuário ("ok pode seguir").
+- Código criado: `spike/coleta_teste.py` (Playwright, sem login). Saídas em `spike/saida/`.
+- Página criada: `wiki/guias-de-implementacao/resultado-fase-0-coleta.md`.
+- Páginas atualizadas: `wiki/index.md`, `wiki/estado-atual.md`, aviso em `extracao-meta-ads-library.md`.
+- Resultado: 501 anúncios do Brasil em 148 s, sem login e sem erro; 92% com contagem de variações, 98% com link de destino. EUA e México também funcionaram.
+- Confirmado: a página usa `AdLibrarySearchPaginationQuery`; o endpoint `async/search_ads` não aparece.
+- Lições: descartar anúncios de catálogo (DPA) de grandes varejistas; escolher bem os termos; tratar funil WhatsApp; `page_like_count` disponível.
+- Próximo passo: Fase 1 (fundação: Docker, banco, API, coletor agendado).
+- Complemento: busca por página de concorrente (`view_all_page_id`) também testada e funcionando; o tamanho do grupo fica só no primeiro anúncio de cada `collation_id`.
+
+## [2026-09-28] pausa | Trabalho parado a pedido do usuário
+- `wiki/estado-atual.md` reescrita com objetivo final, onde parou e lista de pendências.
+- `CLAUDE.md` atualizado: ler `wiki/estado-atual.md` ao iniciar e **começar toda sessão mostrando as pendências**.
+- Nada ficou pela metade. Próximo passo: Fase 1, aguardando autorização, links de concorrentes e palavras-chave do usuário.
+
+## [2026-10-04] plano | Análise crítica e Plano de Execução v2 (back-end, front-end e implementação)
+- Pedido do usuário: analisar o que existe, melhorar e criar planos de front-end, back-end e implementação em `.md`, para outra IA executar, com foco em **modelar criativos campeões de vendas** como a Adminer faz.
+- Lido: wiki inteira, `spike/coleta_teste.py` e os dados brutos de `spike/saida/` (501 anúncios).
+- Páginas criadas em `wiki/plano/`:
+  - `analise-critica-e-decisoes-v2.md` (sete problemas, decisões, hipóteses H1–H7)
+  - `criativos-campeoes-e-modelagem.md` (método: três níveis, sinais, selos, nota, temperatura, Bancada de Modelagem)
+  - `plano-backend.md` (DDL, coletor, ingestão, funil, mídia, notas, IA, fila, API)
+  - `plano-frontend.md` (stack, componentes, telas)
+  - `plano-de-implementacao.md` (fases F1–F6, tarefas com verificação, regras para a IA executora)
+- Páginas atualizadas: `wiki/index.md`, `wiki/estado-atual.md`, `GEMINI.md` (ponteiro para o plano).
+- Principais decisões:
+  - O **criativo** vira a entidade central (tabela `creatives`, chave `collation_id`); a Bancada de Modelagem (transcrição, anatomia por IA, roteiro modelado, ficha `.md`) entra no MVP.
+  - Medido nos dados reais: só ~18% dos anúncios da busca por palavra-chave levam a site próprio. Criados: classificação de destino, rendimento por palavra-chave e bola de neve por página.
+  - Pausa só é gravada após coleta completa da página. Miniatura baixada para todo criativo qualificado.
+  - Stack simplificada: fila em tabela do PostgreSQL (sem Redis/ARQ), Vite + React (sem Next.js), 4 contêineres.
+  - Fases em fatias verticais: a F1 já termina com tela. MVP = F1 a F4.
+- Nenhum código de app foi escrito. Próximo passo: executar a F1 do [[plano-de-implementacao]].
+
+## [2026-10-04] execução | Fase 1 concluída: fundação, coleta real, API e primeira tela
+- Pedido: executar o [[plano-de-implementacao]] F1 → F5 como agente orquestrador, com subagentes escrevendo o código em `app/`.
+- Feito (F1-01 a F1-11): Docker Compose com `db`, `api`, `worker-coleta`, `worker-geral` (portas só em 127.0.0.1; banco em 5455); SQLAlchemy + Alembic com todas as tabelas do [[plano-backend]]; fila em tabela `jobs`; `parse`/`destination`/`urlnorm`; ingestão idempotente (`upsert.py`); coletores `fixture` e `meta_browser` (porte do spike com fim de lista por `has_next_page`, detecção de bloqueio, 15 min); agendador com janela, orçamento e pausa; miniaturas WebP 480 px; API mínima; front Vite + React com grade de criativos e tela Coleta.
+- Verificado: 234 testes no contêiner (`docker compose run --rm -T api pytest -q`), ruff limpo, `GET /api/health` 200, grade em `http://127.0.0.1:8000/criativos` com 64 criativos qualificados reais e miniaturas; rodada real de 200 anúncios (`pagamento na entrega`, BR) em 106 s via fila: 9 novos, 39 qualificados, sem bloqueio.
+- Hipóteses (seção 9 do plano): H1 ✔ coleta roda no contêiner; H3 ✔ `page_info.has_next_page` existe; H2 preliminar ✔ 98/99 `collation_id` iguais em 6 dias; H4 parcial (links de 6 dias expiram, links frescos ok); H6 iniciada (436 anúncios no dia, sem bloqueio).
+- Desvios: banco na porta 5455; `frontend/dist` servido por montagem no compose; `routes/__init__.py` descobre routers automaticamente; só uma palavra-chave semente ativa (limite de volume); 2 dias de H2/H6 e medição de H4 ficam pendentes.
+- Entregue: `app/` completo da F1, `app/README.md` (coletor e plano B), fixtures em `app/backend/tests/fixtures/`, plano e [[estado-atual]] atualizados.
+
+## [2026-10-04] execução | Fase 2 concluída: nota e selo, prova de pausa, concorrentes, configurações e dossiê
+- Pedido: continuar o [[plano-de-implementacao]] (F2-01 a F2-05) como orquestrador, com três subagentes em paralelo (back-end nota/pausa/config; back-end concorrentes/rollup/H5; front-end).
+- Feito: `scoring/creative.py` (funções puras dos quatro sinais, renormalização, confiança, selos, `peak_badge`, nota congelada em pausado) + tarefa `score_creatives` ao fim de cada coleta; prova de pausa em `upsert.py` (só coleta completa de página; trava dos 50 % marca o run como `partial` e não pausa nada); `/api/pages` (lista, detalhe com série diária, PATCH acompanhamento, coletar agora); `/api/settings` (GET/PATCH/reset/rescore, 21 itens com rótulos em pt-BR em `settings_meta.py`); `/api/competitors` (CRUD, ligar página por número/link/link da biblioteca, diff 1|7 dias, séries); `stats/rollup.py` + tarefa `rollup_day` agendada uma vez por dia; front: `BadgeSelo`, `ScoreBreakdown`, abas rápidas, "Mais filtros", favoritar/não é campeão, telas Concorrentes/Concorrente/Página anunciante, aba Páginas, Configurações por grupo, dossiê com aba Evidência. Orquestrador: `score_breakdown`/`peak_badge` expostos no card da grade; teste do "Rodar agora" ajustado ao payload `manual`.
+- Verificado: 388 testes no contêiner, ruff limpo, `npm run build` e lint limpos; `POST /api/settings/rescore` no banco real → 9 campeões (média 74,4), 9 validados, 1 em ascensão, 48 em teste; criativo 417: nota 85,12, "Campeão: 11 variações ativas há 77 dias", crescimento e replicação marcados como "sem dado"; `/criativos?badge=campeao` lista 9 campeões; Configurações carrega os 4 grupos da API; concorrente de teste ligado à página Varejo Original, `diff?days=7` → 6 novos; `page_daily_stats` com 336 páginas no dia.
+- Hipótese H5 ✔ (seção 9): `country=ALL` carrega e devolve 77 anúncios contra 36 de BR na mesma página, completa, sem bloqueio (2 rodadas reais, < 100 anúncios cada).
+- Desvios: trava dos 50 % registra `status=partial` (plano deixava em aberto); dedupe da nota por página/ids em vez de por run; tarefas diárias só ligam no tick real (`now=None`) para não quebrar os testes do agendador; chaves de coleta em `settings` ainda não são lidas pelo agendador (pendência registrada no [[estado-atual]]).
+- Entregue: F2 marcada `[x]` no plano, H5 preenchida, [[estado-atual]] atualizado; app em `http://127.0.0.1:8000` com selos, nota, concorrentes e configurações.
+
+## [2026-10-04] execução | Fase 3 concluída: página de venda, produtos e temperatura, mídia e storyboard, réplicas, Quentes
+- Pedido: continuar o [[plano-de-implementacao]] (F3-01 a F3-08) como orquestrador, com quatro subagentes em paralelo (funil/produtos/captura; mídia/pHash; temperatura/API; front-end) e a rodada real H7 feita pelo orquestrador.
+- Feito: `enrich/` (assinaturas com cache, `fetch_landing`, `extract` de título/preço/imagem, Shopify `product.json`, `enrich_landing` automático para qualificados, `revalidate_landings` diário, bola de neve `maybe_promote_page` com teto e saída, `render_landing` com suspeita de cloaker); `scoring/product.py` (temperatura pura com pesos, trava de 74 °C, faixas) e `stats/rollup.py` completo (`product_daily_stats`, contadores, `score_products`, rollup de hora em hora); `media/` (`download.py` vídeo/imagens/cards, `storyboard.py` 0,5/1,5/3 s + mudanças de cena, `phash.py` com grupos ≤ 6 bits e `replicas`, `promote_media`, `cleanup_media`, pHash também na miniatura); `/api/products` (lista com filtros e ordenações, detalhe com séries, PATCH, render/enrich), filtros de funil e `has_video_archived` em `/api/creatives`, `archive` e `enrich` por criativo, dossiê com `landing_page`, mídias de todos os tipos, irmãos e réplicas, `/api/meta/options` com opções vindas do banco, `/api/health` com uso de disco; front: `Thermometer`, `FunnelTags`, `FunnelPanel`, telas Quentes e Produto, `CreativePlayer` com storyboard clicável ("gancho visual"), abas Funil e Irmãos e réplicas, "Arquivar vídeo", chave "Mostrar não qualificados".
+- Verificado: 652 testes no contêiner (11 pulados; eram 388), ruff limpo, lint e build do front limpos; base real: 47 páginas de venda `ok` / 5 `failed`, 52 → 277 produtos (23 com preço, 26 com imagem antes do H7), 7 → 64 páginas promovidas a `auto`, 14 vídeos (105 MB) + 110 quadros + 31 pHash, 5 capturas de página; `/media/7/7/video-0.mp4` responde 206 a requisição parcial; telas `/produtos` e `/produtos/50` conferidas no navegador (termômetro 69 °C "Aquecendo", funil, gráfico, criativos e páginas).
+- Hipóteses e medidas (seção 9): H7 ✔ pegadas rendem 82–96 % de qualificados contra 16–19,5 % dos termos de oferta (5 rodadas de 100, sem bloqueio) — `kiwify`, `hotmart`, `yampi` e `myshopify` ligados a 100/dia, `cartpanda` desligado (só 4 anúncios); M1: plataforma 20/20 sem falso positivo, preço 11/20 coerentes (erra em página de catálogo); M2 não avaliável (1 grupo, correto).
+- Desvios: pegadas com 100 anúncios por rodada em vez de 200 (regra de baixo volume); `render_landing` só manual; sem `landing_pages.last_error` (erro fica em `jobs.last_error`); pHash calculado na miniatura dentro de `fetch_thumb`; removida pasta-lixo `app/backend/C:` criada por conversão de caminho do Git Bash na F1.
+- Entregue: F3 marcada `[x]` no plano, H7/M1/M2 preenchidas, [[estado-atual]] atualizado; app em `http://127.0.0.1:8000` com Quentes, produto, vídeo e storyboard.
+
+## [2026-10-04] execução | Fase 4 concluída (MVP): transcrição, IA, anatomia, roteiro modelado, fichas e coleções
+- Pedido: executar a F4 do [[plano-de-implementacao]] (orquestrador + subagentes M, N e I3), sem acessar a Meta nos testes e sem gastar com IA.
+- Feito (back-end): `modeling/transcribe.py` com `faster-whisper` `small` (adaptador próprio lendo WAV via ffmpeg, porque o PyAV 19 quebra o leitor interno), tarefa `transcribe` com disparo automático para selo validado ou superior; `modeling/llm.py` (cliente único, custo por chamada, teto mensal, 409 em português sem chave; valor de exemplo no `.env` conta como sem chave; chave recusada falha sem repetir); `modeling/analyze.py` (esquema de 16 campos do [[plano-backend]] §11.2, tradução quando não é português); `modeling/brief.py` (roteiro com 5 seções obrigatórias, repete uma vez se faltar seção); `my_products`, `modeling_briefs`, coleções e `export_md.py` (ficha `.md` com mídias copiadas, frontmatter em pt-BR, links `![[...]]`). Rotas: `/creatives/{id}/transcribe|analyze|brief|briefs|export`, `/my-products`, `/collections` (itens, lote, exportar coleção), filtros `has_analysis`, `has_transcript`, `collection_id`, `/health` com bloco `ai` e `paths`, grupo "IA" em `/settings`.
+- Feito (interface): dossiê com abas Anatomia, Transcrição e Roteiros, diálogo "Modelar para o meu produto", "Exportar ficha", menu "Coleção"; telas Coleções e detalhe da coleção; seleção múltipla com barra de lote; Configurações com IA, Meus produtos, Exportação e Mídia; renderizador de Markdown próprio (sem injetar HTML).
+- Verificado: 776 testes no contêiner (eram 652), ruff limpo, lint e build do front limpos; `/api/health` com `ai.enabled=false` e `POST /analyze` → 409; transcrição real de 3 criativos (7, 53, 417); coleção de teste exportada para `app/data/export/`; telas conferidas no navegador; linhas de exemplo removidas do banco (gasto do mês US$ 0,00).
+- Medida M3 (seção 9): transcrição em 0,18–0,33× a duração do vídeo (14,6–17,6 s para vídeos de 53–81 s); modelo `small` fica.
+- Incidente: um `POST /analyze` disparado por engano pelo orquestrador chegou à DeepSeek com a chave de exemplo (401, custo zero); a tarefa foi apagada e a detecção de chave corrigida (`looks_like_api_key`).
+- Pendências do usuário: chave real da DeepSeek no `.env`, produtos próprios, pasta do Obsidian, avaliação da anatomia em 10 campeões (F4-03) e teste de ponta a ponta (F4-07). Técnicas: lentidão do navegador em telas de grade com a máquina carregada; lote (arquivar/transcrever/exportar) e CRUD de produtos testados só por API e testes automáticos.
+- Entregue: F4 marcada `[x]` no plano (exceto itens 👤), M3 preenchida, [[estado-atual]] com "MVP concluído"; app em `http://127.0.0.1:8000`.
+
+---
+
+## [2026-10-04] execução | Fase 5 concluída: Hoje, Esteira, resumo diário, saúde, backup, receitas, assinaturas e guia
+- Pedido: executar a F5 do [[plano-de-implementacao]] (orquestrador + subagentes O, P e Q em paralelo), sem acessar a Meta nos testes, sem e-mail real e sem gastar com IA.
+- Feito (back-end, agente O): `GET /api/today` (campeão novo = é campeão hoje e não era ontem, recalculado com os dados de ontem; `delta_24h` do produto a partir de `product_daily_stats`, nulo sem histórico), `/api/pipeline` (6 etapas, posições densas, 409 "Já está na esteira."), `/api/saved-filters` (5 receitas prontas realinhadas aos filtros que existem — as `has_*` do plano não filtravam), `/api/signatures` (CRUD; trecho literal, não regex; cache do `enrich` invalidado).
+- Feito (back-end, agente P): `ops/digest.py` (`send_digest` 08:00 só com SMTP; sem SMTP grava `data/export/resumo-AAAA-MM-DD.html`; `POST /api/ops/digest/test`), `/api/health` completo (taxa de erro 7 dias, orçamento, disco, backup, SMTP, `alerts`; `degraded` com 3 falhas seguidas), `/api/jobs` + `retry`/`retry-failed`, `POST /api/ops/resume-collect`, `ops/backup.py` (`pg_dump -Fc` 03:30, 14 cópias, `postgresql-client` só no estágio worker), `ops/cleanup.py` (substitui o purge horário de 7 dias), agendador lendo `collect_window`/`collect_daily_ad_budget` de `settings`, grupo "Operação" em Configurações, `app/README.md` reescrito em português simples.
+- Feito (interface, agente Q): telas Hoje e Esteira (arrastar e soltar nativo + "Mover para", painel lateral), aba Saúde com "Liberar agora", "Tentar de novo", "Repetir todas" e "Fazer backup agora", botão Receitas em Criativos ("Salvar como receita"), seções E-mail ("Enviar teste") e Assinaturas em Configurações, "Mandar para a esteira" no cartão, no dossiê e no produto.
+- Verificado: 922 testes no contêiner (eram 776), ruff limpo, lint e build do front limpos; `docker compose config` ok; `pg_dump 16.15` no worker; 2 backups reais em `app/data/backups`; restauração em banco vazio com contagens iguais (815 criativos, 549 páginas, 277 produtos, 847 mídias); `resumo-2026-10-04.html` em pt-BR com dados reais; telas Hoje, Saúde e Esteira conferidas no navegador sem erro de console (capturas de tela travaram com a máquina carregada; conferência pelo texto da página); esteira exercitada de ponta a ponta (criar, arrastar, anotar, tirar) e deixada vazia como estava.
+- Correção do orquestrador: `creative_ids_for_keys` passou a devolver ids ordenados (ordem do Postgres sem `ORDER BY` fazia `test_pause_proof` falhar às vezes).
+- Desvios: `POST /api/ops/backup` enfileira a tarefa e espera o worker (a imagem da API não tem `pg_dump`); retry individual devolve 409 se já há tarefa igual na fila; "campeão novo" e "delta 24 h" são aproximações porque não existe data de mudança de selo nem histórico de temperatura.
+- Pendências do usuário: SMTP no `.env`, ligar o Docker Desktop na inicialização, copiar backups para fora do disco; pendências técnicas: salvar/apagar receita, editar assinatura e "Enviar teste" só testados por API (navegador travou); pacote JS de 1 MB sem divisão.
+- Entregue: F5 marcada `[x]` no plano, [[estado-atual]] com F1–F5 concluídas; app em `http://127.0.0.1:8000` rodando sozinho, avisando e fazendo backup.
+
+---
+
+## [2026-10-04] documentação | Execução das Fases 1 a 5 salva na wiki e ligada no índice
+- Pedido do usuário: salvar tudo na wiki e linkar tudo no índice.
+- Páginas criadas em `wiki/guias-de-implementacao/`:
+  - `app-construido-guia-e-arquitetura.md` (como usar, contêineres, mapa do código, telas, fluxo, operação)
+  - `resultado-fases-1-a-5-execucao.md` (verificações, hipóteses H1–H7, pendências, desvios, incidente)
+- Páginas atualizadas: `wiki/index.md` (nova seção 0.0 "App construído", link para o log, contagem de páginas). Conferido: nenhuma página da wiki ficou fora do índice.
+- Já estavam salvos pelo orquestrador: seção 9 do plano de implementação, `estado-atual.md` e as entradas de cada fase neste log.
+
+---
+
+## [2026-10-04] documentação | Mapa de pastas do projeto salvo no guia do app
+- Pedido do usuário: salvar tudo na wiki (depois de perguntar onde ficam as pastas).
+- Feito: nova seção 7 "Onde fica cada coisa" em [[app-construido-guia-e-arquitetura]] (app, mídia, fichas, backups, `.env`, planos, wiki, `spike/`, `registro/`). Conferido que [[index]], [[estado-atual]] e o log já apontam para as duas páginas do app.
+- Entregue: nada mais pendente de salvar; o ponto de retomada continua em [[estado-atual]].
+
+---
+
+## [2026-10-07] auditoria + plano | Plano v3 (F6 detalhada): mercados internacionais, "Em alta", engajamento, página de venda, UX
+- Pedido do usuário: conferir se o app tem filtro de país, pega criativos ativos em alta, mostra engajamento e página de destino, com filtros funcionando e UX organizada; criar plano com base na Adminer (início, dropshipping, produtos digitais). Depois: "quero pegar coisas internacionais também, assim como a Adminer faz", prioridade "Estados Unidos e LATAM".
+- Feito: app ligado (`docker compose up -d`), auditoria com API e SQL no banco real (3.959 criativos, 5.170 anúncios). Achados: filtro de país funciona mas só BR tem dado (US/MX desligados), 11 ativos sem país por `country=ALL`, ordenação "crescimento" não implementada, engajamento inexistente na Biblioteca (só faixa de impressões em 9 % e tempo no ar em 293, não guardados), página de venda ok (580/48), UX com 15 filtros num painel e formatos em inglês.
+- Entregue: [[plano-v3-paises-em-alta-engajamento-ux]] em `wiki/plano/` com blocos F6-A (15 mercados em 4 grupos, EUA e LATAM primeiro, Europa com dados ricos da DSA depois), F6-B ("Em alta" real, aba "Ofertas agressivas", gatilhos de urgência, nicho), F6-C (engajamento honesto; extensão opcional), F6-D (página de venda e tela Lojas vencedoras), F6-E (barra em 3 níveis, chips, gaveta, nomes em português), F6-F (testes e medidas), ordem por semanas e limites. [[index]] e [[estado-atual]] atualizados. Nenhum código alterado.
+
+---
+
+## [2026-10-07] código | F6 executada: mercados internacionais, "Em alta", alcance da Meta, lojas vencedoras e filtros novos
+- Pedido do usuário: "leia o contexto da conversa e execute o plano" ([[plano-v3-paises-em-alta-engajamento-ux]]), com prioridade para Estados Unidos e LATAM.
+- Feito no back-end (`app/backend/adspy`): migração `0002`; `markets.py` com 15 mercados em 5 grupos (Brasil, EUA, LATAM, Europa, outros); orçamento diário dividido por mercado (`collect_market_weights`); `country=ALL` corrigido; crescimento real por criativo (`growth_7d_pct`, `growth_72h_delta`) e ordenação "Maior crescimento"; faixa de impressões, tempo no ar e alcance europeu guardados (`impressions_text`, `impressions_index`, `eu_reach`, `target_countries`); idioma do criativo; gatilhos de urgência; categoria da página; filtros novos (tipo de oferta, gatilho, categoria, idioma, situação da página de venda, impressões, curtidas); `GET /api/creatives/counts`, `GET /api/stores`, `GET /api/runs/markets`, `POST /api/ops/retry-landings`, `GET /api/today?country=`; sinal opcional de impressões na nota (peso padrão 0); assinaturas novas (VTEX, Wix, CartPanda, Appmax, Vega, Dropi, ClickFunnels, Systeme); preço de página de catálogo vira "vários preços"; 108 palavras-chave e 12 receitas semeadas; página inicial servida com `Cache-Control: no-cache`.
+- Feito na interface (`app/frontend/src`): seletor de **Mercado** no topo, valendo para Criativos, Quentes, Hoje e Lojas (`lib/market.ts`, `components/layout/MarketSelect.tsx`); barra de filtros em três níveis com gaveta "Mais filtros" e chips (`components/filters/FilterBar.tsx`); abas com contagem, incluindo "Em alta" e "Ofertas agressivas"; cartão com crescimento, impressões da Meta, curtidas da página e botão para abrir a página de venda; tela nova **Lojas vencedoras** (`pages/Stores.tsx`, rota `/lojas`); bloco "Em alta agora" no Hoje; "Uso por mercado" na Coleta; cartão "Páginas de venda" com "Reler páginas com erro" na Saúde; bloco "Alcance (dado da Meta)" no dossiê (`components/creative/ReachCard.tsx`); pacote JS dividido por rota (`React.lazy`).
+- Verificado: 941 testes passando, 11 pulados no contêiner (`COLLECTOR=fixture`, banco de teste próprio); ruff limpo; lint do front com 0 erros e 2 avisos; build ok (maior arquivo JS caiu de 1.054 kB para 370 kB). No navegador: abas com contagem, chips de "Ofertas agressivas", troca de aba limpando filtros, mercado Estados Unidos com zero em todas as abas e aviso apontando para a Coleta, gaveta de filtros, Lojas vencedoras com 271 lojas, Uso por mercado, Páginas de venda (48 com erro), Em alta agora, Alcance no dossiê. Console sem erros.
+- Não feito: C-05 (extensão do Chrome, opcional); F-03 e F-04 (precisam de 7 dias de coleta). A quebra por idade e gênero da Europa não aparece na tela. Não há teste automático da interface.
+- Estado dos dados na hora da conferência: só Brasil tinha criativos. Horas depois, no mesmo dia, a coleta leu EUA e México (ver a entrada seguinte). Nenhum e-mail real enviado, nenhuma chamada paga à IA.
+- Entregue: app atualizado em `http://127.0.0.1:8000`; plano com as caixas marcadas; [[estado-atual]] e [[app-construido-guia-e-arquitetura]] atualizados.
+
+---
+
+## [2026-10-07] documentação | F6 salva na wiki: página de resultado, dados da coleta internacional e índice
+- Pedido do usuário: salvar tudo na wiki.
+- Feito: página nova [[resultado-fase-6-execucao]] em `wiki/guias-de-implementacao/` (entregas por bloco, verificação, dados reais, pontos de atenção, o que ficou aberto). Atualizados: [[estado-atual]], [[index]] (nova página e contagem), [[plano-de-implementacao]] (linha da F6), [[app-construido-guia-e-arquitetura]] (telas e conexões), [[plano-v3-paises-em-alta-engajamento-ux]] (conexões).
+- Verificado: dados conferidos na API no fim do dia. 7.062 criativos ativos; Estados Unidos 2.662; México 1.572; Colômbia, Chile, Peru e Argentina com zero. Uso do dia: Brasil 677 de 6.000, EUA 4.000 de 3.750, América Latina 4.030 de 3.750. Nenhuma página da wiki fora do índice.
+- Achados novos: a fatia da América Latina foi gasta toda no México; a fatia diária passou cerca de 7 % do limite em EUA e LATAM. Os dois ficaram como pendência técnica em [[estado-atual]].
+- Entregue: wiki completa para retomar o trabalho sem depender da conversa.
+
+
+---
+
+## [2026-10-08] código | Filtro "Nicho adulto" na tela Criativos
+- Pedido do usuário: um filtro só para produto adulto (impotência masculina, calvície, cabelo etc.).
+- Feito: seletor **Nicho adulto** na primeira linha de filtros de Criativos, com sete opções: Todo o nicho adulto, Impotência e desempenho masculino, Libido e testosterona, Próstata, Calvície e queda de cabelo, Cabelo e barba, Sex shop e bem-estar íntimo. O filtro procura palavras do assunto no texto do anúncio (pt, es, en), igual aos gatilhos. Listas em `ADULT_NICHES` (`app/backend/adspy/seeds/data.py`); condição em `_creative_filters.py` (`adult_niche`); opções em `/api/meta/options`; front em `lib/filters.ts` e `FilterBar.tsx`. Somadas 19 palavras-chave de coleta com nicho `adulto` (10 BR, 5 US, 4 MX), já gravadas no banco e ativas.
+- Verificado: 943 testes passando, 11 pulados (banco de teste próprio `adspy_test_nicho`, apagado depois); ruff limpo; lint sem erros (2 avisos antigos); build ok. Na API com dados reais: todos 133, cabelo e barba 113, calvície 55, libido 8, próstata 4, sex shop 4, impotência 2, de 7.055 criativos. Valor desconhecido é ignorado. A tela não foi aberta no navegador nesta sessão.
+- Achados: o banco `adspy_test` padrão está com tabelas antigas (sem `growth_7d_pct`) e dá 341 falhas falsas; rodar os testes com `TEST_DATABASE_URL` apontando para um banco novo. O filtro é por palavra, então pega alguns anúncios fora do assunto (ex.: acne que cita testosterona).
+- Entregue: filtro no ar em `http://127.0.0.1:8000`; [[estado-atual]] atualizado. Como usar: [[app-construido-guia-e-arquitetura]].
+---
+
+## [2026-10-08] código | Tela Hoje com filtros; blocos vazios e avisos de erro no fim da página
+- Pedido do usuário: a tela Hoje também deve ter filtros; erros e blocos sem nada devem ficar embaixo.
+- Feito: barra de filtros no topo do Hoje (Mercado, Tipo de oferta, Nicho adulto, Formato, Idioma, "Limpar filtros"); os filtros ficam na URL e valem para Em alta agora, Campeões novos, Em ascensão e Produtos esquentando (produto entra se tiver criativo dentro do filtro). Novidades dos concorrentes não é filtrada. Os atalhos "Ver todos" abrem Criativos já com os mesmos filtros. Nova ordem da página: primeiro os blocos com dados; depois "Sem novidades agora" (uma linha por bloco vazio); por último o resumo da coleta e os avisos de erro. Erro ao carregar também aparece embaixo, com os filtros ainda à mão. Back-end: `GET /api/today` aceita `adult_niche`, `offer_type`, `format`, `language` (`adspy/api/routes/today.py`). Front: `pages/Today.tsx`, `hooks/useToday.ts`.
+- Verificado: 945 testes passando, 11 pulados (banco `adspy_test_hoje`, apagado depois); ruff limpo; lint sem erros (2 avisos antigos); build ok. Tela aberta no navegador com `?adult_niche=todos`: filtros no topo, blocos com dados em cima, três blocos vazios em "Sem novidades agora", coleta e aviso de 10 tarefas com falha no fim; console sem erros.
+- Achado: com o nicho adulto ligado, hoje não há criativo em alta, campeão novo nem em ascensão (o nicho ainda tem poucos anúncios); só produtos de cabelo do México aparecem.
+- Git: o usuário pediu commit e push, mas a pasta do projeto não é um repositório git e não há remoto configurado. Nada foi enviado; ficou como pendência do usuário em [[estado-atual]].
+- Entregue: tela Hoje nova em `http://127.0.0.1:8000`; [[estado-atual]] e [[app-construido-guia-e-arquitetura]] atualizados.
+---
+
+## [2026-10-08] código | Configurações em lista de tópicos
+- Pedido do usuário: em Configurações, cada tópico deve ficar como item de uma lista; ao clicar, abrem as configurações dele.
+- Feito: a tela Configurações (`/config`) abre com uma lista de dez tópicos (Regras dos selos, Pesos da nota, Coleta, Mídia, Inteligência artificial, Operação, E-mail, Meus produtos, Assinaturas, Exportação), cada um com título e uma linha de descrição. Clicar abre só aquele tópico, com o botão "Todas as configurações" para voltar. O tópico aberto fica na URL (`/config?secao=coleta`), então o botão voltar do navegador e um link salvo funcionam. O botão "Recalcular notas e selos" continua no topo. Só mudou `app/frontend/src/pages/Settings.tsx`; back-end intacto.
+- Verificado: lint sem erros (2 avisos antigos); build ok. No navegador: lista aparece, clicar em Coleta abre os campos de Coleta, console sem erros. Os outros nove tópicos não foram abertos um a um. Testes do back-end não foram rodados (nada mudou lá).
+- Entregue: tela nova em `http://127.0.0.1:8000/config`; [[estado-atual]] e [[app-construido-guia-e-arquitetura]] atualizados.
+---
+
+## [2026-10-08] código | Filtro de nichos na Quentes e seção "Semelhante no Brasil (para modelar)" no produto
+- Pedido do usuário: (1) dentro do produto, uma opção "produto semelhante no Brasil para modelar", com foco na Shopee; (2) na tela Quentes, vários nichos no filtro. Decisão combinada: uso próprio para dropshipping, sem conta de afiliado da Shopee, então sem API e sem raspar a Shopee; o app monta termos de busca por regra, dá os links e o usuário guarda à mão o produto que escolheu.
+- Feito no back-end (`app/backend`): taxonomia `NICHES` em `adspy/seeds/data.py` (24 nichos em 8 grupos: saúde e bem-estar, beleza, família e pets, casa, tecnologia, moda, outros, nicho adulto; termos em pt/es/en); filtro `niche` da `GET /api/products` aceita chaves da taxonomia e procura os termos no nome do produto, na página de venda e nos criativos qualificados (`_niche_condition` em `api/routes/products.py`), mantendo a igualdade com o nicho gravado à mão; `GET /api/meta/options` ganhou `niche_topics` (taxonomia) e `niches` passou a listar só os nichos gravados fora da taxonomia. Módulo novo `adspy/enrich/brazil_terms.py`: limpa o título (tira loja, preço, emoji e palavras de propaganda), traduz inglês/espanhol para português por dicionário (~150 entradas) e monta até 5 termos com links da Shopee e do Mercado Livre. `GET /api/products/{id}` devolve `brazil_terms` e `brazil_match`; `PUT`/`DELETE /api/products/{id}/brazil-match` gravam e apagam o produto escolhido (coluna JSONB `products.brazil_match`, migração `0003`, já aplicada). Erros em português (link sem http, preço negativo).
+- Feito na interface (`app/frontend/src`): campo **Nicho** da Quentes com grupos (`components/product/ProductFilterBar.tsx`, `SelecaoDeNicho`, grupo "Gravados à mão" para os legados); seção **Semelhante no Brasil (para modelar)** na tela do produto, entre Funil e Criativos (`components/product/BrazilMatchPanel.tsx`): lista de termos com botões Shopee e Mercado Livre, campo "Buscar com outro termo", formulário com link, nome, preço em reais e observação, cartão do produto salvo com comparação de preço (diferença só quando o anúncio também está em R$) e botões Editar e Esquecer; mutation `semelhante` em `hooks/useProductActions.ts`; `apiJson.put` em `lib/api.ts`; tipos em `lib/types.ts`.
+- Verificado: 80 testes dos arquivos de produtos, meta e plano v3 passando em banco novo (`adspy_test_br*`, apagados depois); ruff limpo; lint sem erros (2 avisos antigos); build ok; API reiniciada. No navegador: Quentes com `?niche=emagrecimento` mostra 66 produtos e o seletor agrupado; produto 863 mostra a seção com o termo "produtos unitários" e os dois links; salvar um link de teste com R$ 39,90 mostrou o cartão com "Preço no anúncio: sem dado ainda" e "Preço no Brasil: R$ 39,90"; Esquecer apagou (API devolve `brazil_match: null`); console sem erros.
+- Achados: dois testes novos estavam com expectativa errada e foram corrigidos ("loja" é ruído e vira vazio; a frase "wireless earbuds" é traduzida inteira antes das palavras soltas); o teste antigo de `meta/options` passou a esperar "pet" em `niche_topics` e não em `niches`. A Shopee abre uma página de verificação de tráfego quando o usuário não está logado; não é erro do app. Termos de produto com nome genérico (ex.: "Produtos Unitários") saem fracos: o campo de termo próprio cobre esse caso.
+- Entregue: app atualizado em `http://127.0.0.1:8000` (Quentes e tela do produto); [[estado-atual]] e [[app-construido-guia-e-arquitetura]] atualizados. Commit e push continuam aguardando o usuário (sem repositório git).

@@ -1,0 +1,17 @@
+# Worker de coleta: mesma imagem do Playwright, sem ffmpeg.
+FROM mcr.microsoft.com/playwright/python:v1.63.0-noble
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_BREAK_SYSTEM_PACKAGES=1 \
+    PYTHONPATH=/app
+WORKDIR /app
+COPY pyproject.toml ./
+RUN python3 - <<'PY' > /tmp/requirements.txt
+import tomllib
+p = tomllib.load(open("pyproject.toml", "rb"))["project"]
+print("\n".join(p["dependencies"] + p["optional-dependencies"]["dev"]))
+PY
+RUN pip install -r /tmp/requirements.txt
+COPY . /app
+CMD ["python", "-m", "adspy.jobs.worker", "--queues", "collect"]

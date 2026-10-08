@@ -1,0 +1,318 @@
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, Eye, EyeOff, ExternalLink, Heart, Trophy } from 'lucide-react'
+import { ProductDailyChart } from '@/components/charts/ProductDailyChart'
+import { EmptyState } from '@/components/common/EmptyState'
+import { ErrorState } from '@/components/common/ErrorState'
+import { Skeleton } from '@/components/common/Skeleton'
+import { SendToPipelineButton } from '@/components/creative/CreativeActions'
+import { CreativeCard } from '@/components/creative/CreativeCard'
+import { BrazilMatchPanel } from '@/components/product/BrazilMatchPanel'
+import { FunnelPanel } from '@/components/product/FunnelPanel'
+import { ProductImage } from '@/components/product/ProductCardView'
+import { Thermometer } from '@/components/product/Thermometer'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { JobButton } from '@/components/common/JobButton'
+import { useProductActions } from '@/hooks/useProductActions'
+import { useProduct } from '@/hooks/useProducts'
+import { ApiError } from '@/lib/api'
+import { countryFlag, formatNumber, formatPrice, SEM_DADO } from '@/lib/format'
+import { nomeDoProduto } from '@/lib/products'
+import { trackingLabel } from '@/lib/tracking'
+import { cn } from '@/lib/utils'
+
+function Numero({ rotulo, valor }: { rotulo: string; valor: number | null | undefined }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{rotulo}</dt>
+      <dd className="text-lg font-semibold tabular-nums">
+        {valor === null || valor === undefined ? <span className="text-sm font-normal text-muted-foreground">{SEM_DADO}</span> : formatNumber(valor)}
+      </dd>
+    </div>
+  )
+}
+
+export default function ProductDetail() {
+  const { id } = useParams()
+  const { data, isPending, isError, error, refetch } = useProduct(id)
+  const acoes = useProductActions(id)
+
+  const voltar = (
+    <Button asChild variant="ghost" size="sm" className="mb-3">
+      <Link to="/produtos">
+        <ArrowLeft />
+        Voltar para os Quentes
+      </Link>
+    </Button>
+  )
+
+  if (isError) {
+    const naoAchou = error instanceof ApiError && error.status === 404
+    return (
+      <div>
+        {voltar}
+        <ErrorState
+          message={
+            naoAchou
+              ? 'Não encontrei este produto. Ele pode ter sido removido, ou o servidor ainda não tem esta tela.'
+              : error.message
+          }
+          onRetry={() => refetch()}
+        />
+      </div>
+    )
+  }
+
+  if (isPending) {
+    return (
+      <div>
+        {voltar}
+        <Skeleton className="mb-4 h-32 w-full" />
+        <Skeleton className="mb-4 h-64 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    )
+  }
+
+  const p = data.product
+  const nome = nomeDoProduto(p)
+  const daily = data.daily ?? []
+  const paginas = data.pages ?? []
+  const criativos = [...(data.creatives ?? [])].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
+  const melhorId = criativos.length > 1 && (criativos[0].score ?? null) !== null ? criativos[0].id : null
+  const paises = p.countries ?? []
+  const linkDoSite = data.landing_page?.final_url ?? (p.domain ? `https://${p.domain}` : null)
+
+  return (
+    <div>
+      {voltar}
+
+      <Card className="mb-6">
+        <CardContent className="grid gap-5 pt-6 lg:grid-cols-[auto_1fr_20rem]">
+          <ProductImage src={p.image_url} alt={nome} className="size-28 lg:size-32" />
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 break-words text-xl font-semibold leading-tight">{nome}</h1>
+              {p.favorite ? <Badge variant="secondary">Favorito</Badge> : null}
+              {p.hidden ? <Badge variant="outline">Oculto</Badge> : null}
+            </div>
+            <p className="mt-1 text-lg font-medium">
+              {p.price !== null && p.price !== undefined ? (
+                formatPrice(p.price, p.currency)
+              ) : (
+                <span className="text-sm font-normal text-muted-foreground">preço: {SEM_DADO}</span>
+              )}
+            </p>
+            {p.domain ? (
+              <a
+                href={linkDoSite ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-0.5 inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground hover:underline"
+              >
+                <span className="truncate">{p.domain}</span>
+                <ExternalLink className="size-3 shrink-0" />
+              </a>
+            ) : (
+              <p className="mt-0.5 text-sm text-muted-foreground">domínio desconhecido</p>
+            )}
+            {paises.length > 0 || p.niche ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {paises.length > 0 ? paises.slice(0, 6).map((c) => `${countryFlag(c)} ${c}`).join('  ') : null}
+                {paises.length > 0 && p.niche ? ' · ' : null}
+                {p.niche ? `Nicho: ${p.niche}` : null}
+              </p>
+            ) : null}
+
+            <dl className="mt-4 grid grid-cols-3 gap-4">
+              <Numero rotulo="Criativos ativos" valor={p.active_creatives} />
+              <Numero rotulo="Anúncios ativos" valor={p.active_ads} />
+              <Numero rotulo="Páginas anunciando" valor={p.pages_count} />
+            </dl>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                variant={p.favorite ? 'secondary' : 'outline'}
+                size="sm"
+                disabled={acoes.pendente}
+                aria-pressed={p.favorite}
+                onClick={() => acoes.favoritar(!p.favorite)}
+              >
+                <Heart className={cn(p.favorite && 'fill-red-500 text-red-500')} />
+                {p.favorite ? 'Tirar dos favoritos' : 'Favoritar'}
+              </Button>
+              <Button variant="outline" size="sm" disabled={acoes.pendente} onClick={() => acoes.ocultar(!p.hidden)}>
+                {p.hidden ? <Eye /> : <EyeOff />}
+                {p.hidden ? 'Mostrar de novo' : 'Ocultar'}
+              </Button>
+              <SendToPipelineButton productId={p.id} />
+              <JobButton variant="outline" size="sm" busy={acoes.trabalhando} onRun={acoes.lerPagina}>
+                Ler página de novo
+              </JobButton>
+              <JobButton variant="outline" size="sm" busy={acoes.trabalhando} onRun={acoes.capturarPagina}>
+                Capturar página
+              </JobButton>
+            </div>
+          </div>
+
+          <div className="rounded-lg border bg-muted/30 p-4">
+            <p className="mb-2 text-sm font-medium">Temperatura do produto</p>
+            <Thermometer
+              temperature={p.temperature}
+              band={p.band}
+              breakdown={p.temp_breakdown}
+              confidence={p.confidence}
+              size="md"
+            />
+            <p className="mt-3 text-xs text-muted-foreground">
+              Passe o mouse (ou toque) no termômetro para ver de onde vem cada ponto.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <section className="mb-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Dia a dia</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {daily.length === 0 ? (
+              <EmptyState
+                title="Ainda não há histórico"
+                description="O gráfico começa a aparecer depois das primeiras coletas dos criativos deste produto."
+              />
+            ) : (
+              <>
+                {daily.length === 1 ? (
+                  <p className="mb-2 text-sm text-muted-foreground">Ainda só há um dia coletado.</p>
+                ) : null}
+                <ProductDailyChart data={daily} />
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="mb-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Funil de venda</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FunnelPanel
+              landing={data.landing_page}
+              onRead={acoes.lerPagina}
+              reading={acoes.trabalhando}
+              onCapture={acoes.capturarPagina}
+              capturing={acoes.trabalhando}
+            />
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="mb-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Semelhante no Brasil (para modelar)</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Ache na Shopee ou no Mercado Livre um produto parecido para vender por dropshipping e guarde o link aqui.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <BrazilMatchPanel
+              termos={data.brazil_terms ?? []}
+              salvo={data.brazil_match}
+              precoOrigem={p.price}
+              moedaOrigem={p.currency}
+              salvando={acoes.salvandoSemelhante}
+              onSalvar={acoes.salvarSemelhante}
+              onLimpar={acoes.limparSemelhante}
+            />
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">Criativos deste produto ({formatNumber(criativos.length)})</h2>
+          <Button asChild variant="ghost" size="sm">
+            <Link to={`/criativos?product_id=${p.id}`}>Ver na tela de criativos</Link>
+          </Button>
+        </div>
+        {criativos.length === 0 ? (
+          <EmptyState
+            title="Nenhum criativo ainda"
+            description="Quando algum anúncio apontar para a página deste produto, ele aparece aqui, do melhor para o pior."
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {criativos.map((c) => (
+              <div
+                key={c.id}
+                className={cn('relative rounded-lg', c.id === melhorId && 'ring-2 ring-amber-400 ring-offset-2 ring-offset-background')}
+              >
+                {c.id === melhorId ? (
+                  <span className="absolute -top-2.5 left-3 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                    <Trophy className="size-3" />
+                    Melhor criativo
+                  </span>
+                ) : null}
+                <CreativeCard creative={c} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Páginas que anunciam ({formatNumber(paginas.length)})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {paginas.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhuma página anunciante foi ligada a este produto ainda.</p>
+            ) : (
+              <div className="rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Página</TableHead>
+                      <TableHead className="text-right">Curtidas</TableHead>
+                      <TableHead className="text-right">Criativos ativos</TableHead>
+                      <TableHead>Acompanhamento</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginas.map((pg) => (
+                      <TableRow key={pg.id}>
+                        <TableCell className="font-medium">
+                          <Link to={`/paginas/${pg.id}`} className="hover:underline">
+                            {pg.name}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {pg.like_count !== null && pg.like_count !== undefined ? formatNumber(pg.like_count) : SEM_DADO}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {pg.active_creatives !== null && pg.active_creatives !== undefined
+                            ? formatNumber(pg.active_creatives)
+                            : SEM_DADO}
+                        </TableCell>
+                        <TableCell>{trackingLabel(pg.tracking)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+    </div>
+  )
+}

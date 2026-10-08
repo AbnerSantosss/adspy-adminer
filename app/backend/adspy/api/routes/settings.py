@@ -1,0 +1,185 @@
+"""Configurações editáveis: leitura, ajuste, volta ao padrão e recálculo das notas.
+
+Cada valor editável é um item com chave de caminho pontilhado (ver `adspy.settings_meta`), por
+exemplo `badge_rules.campeao.any.0.min_days`. O PATCH grava na tabela `settings` (chave raiz
+inteira, JSONB) e NÃO recalcula as notas sozinho: a tela chama `POST /settings/rescore` depois.
+"""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from adspy.db import get_db
+from adspy.jobs.queue import enqueue
+from adspy.jobs.scheduler import get_setting, set_setting
+from adspy.models import Job
+from adspy.schemas.settings import (
+    RescoreOut,
+    SettingGroup,
+    SettingItem,
+    SettingsOut,
+    SettingsReset,
+)
+from adspy.settings_meta import (
+    GROUPS,
+    META_BY_KEY,
+    ROOTS,
+    SETTINGS_META,
+    SettingMeta,
+    coerce,
+    default_of,
+    default_root,
+    get_path,
+    set_path,
+)
+
+router = APIRouter(tags=["configurações"])
+
+RESCORE_DEDUPE = "score:all"
+RESCORE_PRIORITY = 50
+
+
+def _root_value(db: Session, root: str) -> Any:
+    """Valor atual da chave raiz; cai no padrão se faltar ou não for do tipo esperado."""
+    atual = get_setting(db, root)
+    padrao = default_root(root)
+    if atual is None or type(atual) is not type(padrao):
+        return padrao
+    return copy.deepcopy(atual)
+
+
+def _item(meta: SettingMeta, roots: dict[str, Any]) -> SettingItem:
+    padrao = default_of(meta)
+    valor = get_path(roots[meta.root], meta.path, padrao) if meta.path else roots[meta.root]
+    if valor is None:
+        valor = padrao
+    return SettingItem(
+        key=meta.key,
+        value=valor,
+        default=padrao,
+        label=meta.label,
+        description=meta.description,
+        group=meta.group,
+        type=meta.type,
+        unit=meta.unit,
+        min=meta.min,
+        max=meta.max,
+        options=list(meta.options) if meta.options else None,
+    )
+
+
+def _snapshot(db: Session) -> SettingsOut:
+    roots = {r: _root_value(db, r) for r in ROOTS}
+    return SettingsOut(
+        items=[_item(m, roots) for m in SETTINGS_META],
+        groups=[SettingGroup(key=k, label=n) for k, n in GROUPS],
+    )
+
+
+def _apply(db: Session, mudancas: dict[SettingMeta, Any]) -> None:
+    por_raiz: dict[str, Any] = {}
+    for meta, valor in mudancas.items():
+        if not meta.path:  # chave simples (ex.: collect_window)
+            por_raiz[meta.root] = valor
+            continue
+        raiz = por_raiz.get(meta.root)
+        if raiz is None:
+            raiz = por_raiz[meta.root] = _root_value(db, meta.root)
+        set_path(raiz, meta.path, valor)
+    for root, valor in por_raiz.items():
+        set_setting(db, root, valor)
+
+
+@router.get("/settings", response_model=SettingsOut)
+def get_settings(db: Session = Depends(get_db)):
+    return _snapshot(db)
+
+
+@router.patch("/settings", response_model=SettingsOut)
+def patch_settings(body: dict[str, Any] = Body(...), db: Session = Depends(get_db)):
+    erros: list[str] = []
+    mudancas: dict[SettingMeta, Any] = {}
+    for chave, valor in body.items():
+        meta = META_BY_KEY.get(chave)
+        if meta is None:
+            erros.append(f"Configuração desconhecida: {chave}.")
+            continue
+        try:
+            mudancas[meta] = coerce(meta, valor)
+        except ValueError as exc:
+            erros.append(f"{meta.label}: {exc}")
+    if not body:
+        erros.append("Nenhuma configuração informada.")
+    if erros:
+        raise HTTPException(status_code=422, detail=" ".join(erros))
+
+    # os quatro pesos zerados deixariam a nota sem base de cálculo
+    pesos = {m.key: v for m, v in mudancas.items() if m.root == "score_weights"}
+    if pesos:
+        atual = _root_value(db, "score_weights")
+        for m, v in mudancas.items():
+            if m.root == "score_weights":
+                set_path(atual, m.path, v)
+        if sum(float(v or 0) for v in atual.values()) <= 0:
+            raise HTTPException(
+                status_code=422, detail="Pelo menos um peso da nota precisa ser maior que zero."
+            )
+    _apply(db, mudancas)
+    db.commit()
+    return _snapshot(db)
+
+
+@router.post("/settings/reset", response_model=SettingsOut)
+def reset_settings(
+    body: SettingsReset | None = Body(default=None), db: Session = Depends(get_db)
+):
+    chaves = body.keys if body and body.keys else None
+    if chaves is None:
+        for raiz in ROOTS:
+            set_setting(db, raiz, default_root(raiz))
+    else:
+        desconhecidas = [k for k in chaves if k not in META_BY_KEY and k not in ROOTS]
+        if desconhecidas:
+            raise HTTPException(
+                status_code=422,
+                detail="Configuração desconhecida: " + ", ".join(desconhecidas) + ".",
+            )
+        mudancas: dict[SettingMeta, Any] = {}
+        for k in chaves:
+            if k in META_BY_KEY:
+                alvos = [META_BY_KEY[k]]
+            else:  # chave raiz: volta todos os itens dela
+                alvos = [m for m in SETTINGS_META if m.root == k]
+            for m in alvos:
+                mudancas[m] = default_of(m)
+        _apply(db, mudancas)
+    db.commit()
+    return _snapshot(db)
+
+
+@router.post("/settings/rescore", response_model=RescoreOut)
+def rescore(db: Session = Depends(get_db)):
+    job = enqueue(
+        db,
+        "compute",
+        "score_creatives",
+        {"all": True},
+        dedupe_key=RESCORE_DEDUPE,
+        priority=RESCORE_PRIORITY,
+    )
+    if job is not None:
+        db.commit()
+        return RescoreOut(queued=True, job_id=job.id)
+    db.rollback()
+    existente = db.execute(
+        select(Job.id)
+        .where(Job.dedupe_key == RESCORE_DEDUPE, Job.status.in_(("pending", "running")))
+        .order_by(Job.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    return RescoreOut(queued=False, job_id=existente)

@@ -1,0 +1,9 @@
+.env
+data/
+node_modules/
+__pycache__/
+*.pyc
+frontend/dist/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/

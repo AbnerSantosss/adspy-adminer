@@ -1,0 +1,325 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ExternalLink, Eye, Search, Store } from 'lucide-react'
+import { toast } from 'sonner'
+import { EmptyState } from '@/components/common/EmptyState'
+import { ErrorState } from '@/components/common/ErrorState'
+import { Pagination } from '@/components/common/Pagination'
+import { Skeleton } from '@/components/common/Skeleton'
+import { MarketSelect, useNomeDoMercado } from '@/components/layout/MarketSelect'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMetaOptions } from '@/hooks/useMetaOptions'
+import { STORE_PAGE_SIZE, useFollowStore, useStores } from '@/hooks/useStores'
+import { ApiError } from '@/lib/api'
+import { countryFlag, formatCompact, formatDate, formatNumber, SEM_DADO } from '@/lib/format'
+import { useMarket } from '@/lib/market'
+import type { StoreItem, StoreSortKey } from '@/lib/types'
+import { cn } from '@/lib/utils'
+
+const ORDENS: { value: StoreSortKey; label: string }[] = [
+  { value: 'active_creatives', label: 'Mais criativos ativos' },
+  { value: 'active_ads', label: 'Mais anúncios ativos' },
+  { value: 'champions', label: 'Mais campeões' },
+  { value: 'growth', label: 'Maior crescimento em 7 dias' },
+  { value: 'likes', label: 'Mais curtidas na página' },
+]
+
+const MINIMOS = [1, 3, 5, 10]
+
+function SemDado() {
+  return <span className="whitespace-nowrap text-xs text-muted-foreground">{SEM_DADO}</span>
+}
+
+function Crescimento({ delta }: { delta: number | null }) {
+  if (delta === null || delta === undefined) return <SemDado />
+  if (delta === 0) return <span className="text-muted-foreground">0</span>
+  return (
+    <span className={cn('font-medium', delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500')}>
+      {delta > 0 ? '+' : '−'}
+      {formatNumber(Math.abs(delta))}
+    </span>
+  )
+}
+
+function Linha({ loja, aoSeguir, seguindo }: { loja: StoreItem; aoSeguir: () => void; seguindo: boolean }) {
+  const funil = [loja.store_platform, loja.checkout, loja.info_platform].filter(Boolean).join(' · ')
+  return (
+    <TableRow>
+      <TableCell className="max-w-[14rem]">
+        <Link to={`/paginas/${loja.id}`} className="block truncate font-medium hover:underline">
+          {loja.name}
+        </Link>
+        <span className="block truncate text-xs text-muted-foreground">
+          {loja.categories.length ? loja.categories.join(', ') : 'categoria não informada'}
+        </span>
+      </TableCell>
+      <TableCell className="max-w-[12rem]">
+        {loja.domain ? (
+          <a
+            href={`https://${loja.domain}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex max-w-full items-center gap-1 hover:underline"
+            title="Abrir a loja em outra aba"
+          >
+            <span className="truncate">{loja.domain}</span>
+            <ExternalLink className="size-3 shrink-0" />
+          </a>
+        ) : (
+          <SemDado />
+        )}
+        <span className="block truncate text-xs text-muted-foreground">
+          {loja.domains_count > 1 ? `+${loja.domains_count - 1} ${loja.domains_count === 2 ? 'outro domínio' : 'outros domínios'}` : ''}
+          {loja.domains_count > 1 && funil ? ' · ' : ''}
+          {funil}
+        </span>
+      </TableCell>
+      <TableCell title={loja.countries.join(', ')}>
+        {loja.countries.length ? (
+          <>
+            {loja.countries.slice(0, 4).map(countryFlag).join(' ')}
+            {loja.countries.length > 4 ? ` +${loja.countries.length - 4}` : ''}
+          </>
+        ) : (
+          <SemDado />
+        )}
+      </TableCell>
+      <TableCell className="text-right tabular-nums">
+        <Link to={`/criativos?page_id=${loja.id}`} className="font-semibold hover:underline" title="Ver os criativos desta página">
+          {formatNumber(loja.active_creatives)}
+        </Link>
+      </TableCell>
+      <TableCell className="text-right tabular-nums">{formatNumber(loja.active_ads)}</TableCell>
+      <TableCell className="text-right tabular-nums">{loja.champions > 0 ? `🏆 ${formatNumber(loja.champions)}` : '0'}</TableCell>
+      <TableCell className="text-right tabular-nums">
+        <Crescimento delta={loja.growth_7d_delta} />
+      </TableCell>
+      <TableCell className="text-right tabular-nums">
+        {loja.like_count === null || loja.like_count === undefined ? <SemDado /> : formatCompact(loja.like_count)}
+      </TableCell>
+      <TableCell className="whitespace-nowrap">{loja.oldest_start ? formatDate(loja.oldest_start) : <SemDado />}</TableCell>
+      <TableCell className="text-right">
+        {loja.competitor_id ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link to={`/concorrentes/${loja.competitor_id}`} title={`Você já acompanha: ${loja.competitor_name ?? ''}`}>
+              <Eye />
+              Acompanhando
+            </Link>
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" onClick={aoSeguir} disabled={seguindo}>
+            <Eye />
+            {seguindo ? 'Salvando…' : 'Acompanhar'}
+          </Button>
+        )}
+      </TableCell>
+    </TableRow>
+  )
+}
+
+/**
+ * Lojas vencedoras (plano v3, D-06): ranking das páginas que mais anunciam no mercado escolhido.
+ * Todos os números são contagens do que foi coletado. Vendas e faturamento não existem aqui.
+ */
+export default function Stores() {
+  const mercado = useMarket()
+  const nomeDoMercado = useNomeDoMercado(mercado)
+  const { data: opcoes } = useMetaOptions()
+  const [texto, setTexto] = useState('')
+  const [q, setQ] = useState('')
+  const [pageCategory, setPageCategory] = useState('')
+  const [minActiveCreatives, setMinActiveCreatives] = useState(1)
+  const [sort, setSort] = useState<StoreSortKey>('active_creatives')
+  const [page, setPage] = useState(1)
+  const [seguindoId, setSeguindoId] = useState<number | null>(null)
+  const seguir = useFollowStore()
+
+  useEffect(() => {
+    if (texto.trim() === q) return
+    const t = window.setTimeout(() => {
+      setQ(texto.trim())
+      setPage(1)
+    }, 400)
+    return () => window.clearTimeout(t)
+  }, [texto, q])
+
+  // Trocar o mercado volta para a primeira página.
+  const [mercadoAnterior, setMercadoAnterior] = useState(mercado)
+  if (mercado !== mercadoAnterior) {
+    setMercadoAnterior(mercado)
+    setPage(1)
+  }
+
+  const { data, isPending, isError, error, refetch, isPlaceholderData } = useStores({
+    q,
+    country: mercado,
+    pageCategory,
+    minActiveCreatives,
+    sort,
+    page,
+  })
+
+  async function acompanhar(loja: StoreItem) {
+    setSeguindoId(loja.id)
+    try {
+      const r = await seguir.mutateAsync(loja.id)
+      toast.success(
+        r.created
+          ? `“${r.competitor_name}” entrou nos seus concorrentes. A coleta passa a vigiar esta página.`
+          : `Esta página já estava em “${r.competitor_name}”.`,
+      )
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : 'Não consegui acompanhar esta página.')
+    } finally {
+      setSeguindoId(null)
+    }
+  }
+
+  const temFiltro = q !== '' || pageCategory !== '' || minActiveCreatives > 1
+  const categorias = opcoes?.page_categories ?? []
+
+  return (
+    <div>
+      <PageHeader
+        title="Lojas vencedoras"
+        description="As páginas que mais anunciam no mercado escolhido. Quem mantém muitos criativos no ar por muito tempo costuma estar vendendo."
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+        <div className="relative min-w-[14rem] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Buscar pelo nome da página ou pelo domínio…"
+            aria-label="Buscar loja pelo nome ou domínio"
+            className="pl-9"
+          />
+        </div>
+        <MarketSelect />
+        <Select
+          aria-label="Categoria da página"
+          value={pageCategory}
+          onChange={(e) => {
+            setPageCategory(e.target.value)
+            setPage(1)
+          }}
+        >
+          <option value="">Todas as categorias</option>
+          {categorias.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label} ({formatNumber(c.count)})
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Mínimo de criativos ativos"
+          value={String(minActiveCreatives)}
+          onChange={(e) => {
+            setMinActiveCreatives(Number(e.target.value))
+            setPage(1)
+          }}
+        >
+          {MINIMOS.map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? 'Com criativo ativo' : `${n} criativos ativos ou mais`}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Ordenar por"
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value as StoreSortKey)
+            setPage(1)
+          }}
+        >
+          {ORDENS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      {isError ? (
+        <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
+      ) : isPending ? (
+        <div className="grid gap-2">
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
+        </div>
+      ) : data.items.length === 0 ? (
+        <EmptyState
+          icon={Store}
+          title={temFiltro ? 'Nenhuma loja com esses filtros' : `Ainda não há lojas em ${nomeDoMercado}`}
+          description={
+            temFiltro
+              ? 'Tente tirar algum filtro ou buscar por outro nome.'
+              : 'As lojas aparecem quando a coleta acha anúncios ativos neste mercado. Ligue palavras-chave deste país na Coleta ou troque o mercado.'
+          }
+          action={
+            temFiltro ? undefined : (
+              <Button asChild>
+                <Link to="/coleta">Ir para a Coleta</Link>
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <>
+          <p className="mb-2 text-sm text-muted-foreground" aria-live="polite">
+            <span className="font-semibold text-foreground">{formatNumber(data.total)}</span>{' '}
+            {data.total === 1 ? 'loja encontrada' : 'lojas encontradas'} em {nomeDoMercado}
+          </p>
+          <div className={cn('rounded-lg border', isPlaceholderData && 'opacity-60 transition-opacity')}>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Página</TableHead>
+                  <TableHead>Loja</TableHead>
+                  <TableHead>Países</TableHead>
+                  <TableHead className="text-right">Criativos ativos</TableHead>
+                  <TableHead className="text-right">Anúncios ativos</TableHead>
+                  <TableHead className="text-right">Campeões</TableHead>
+                  <TableHead className="text-right" title="Anúncios ativos a mais ou a menos em 7 dias">
+                    7 dias
+                  </TableHead>
+                  <TableHead className="text-right">Curtidas</TableHead>
+                  <TableHead>Anuncia desde</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.items.map((loja) => (
+                  <Linha
+                    key={loja.id}
+                    loja={loja}
+                    aoSeguir={() => acompanhar(loja)}
+                    seguindo={seguindoId === loja.id}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="mt-5">
+            <Pagination
+              page={data.page ?? page}
+              pageSize={data.page_size ?? STORE_PAGE_SIZE}
+              total={data.total}
+              onChange={(p) => {
+                setPage(p)
+                document.querySelector('main')?.scrollTo({ top: 0 })
+              }}
+            />
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

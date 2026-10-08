@@ -1,0 +1,509 @@
+"""Agendador (plano-backend §12.3) e regras de ritmo da coleta (§6.3).
+
+`tick(session)` roda a cada 60 s dentro do `worker-geral`. Ele só ENFILEIRA tarefas na fila
+`collect`; quem executa é o worker de coleta. As regras:
+
+- janela de coleta (`settings.collect_window`; o `COLLECT_WINDOW` do `.env` só vale como padrão);
+- orçamento diário de anúncios lidos (`settings.collect_daily_ad_budget`; `.env` como padrão);
+- pausa por bloqueio (`settings.collect_paused_until`);
+- recuperação de atraso: alvo vencido gera UMA tarefa e `next_run_at` passa a contar de agora;
+- prioridade: páginas `watch` (10), palavras-chave (50), páginas `auto` (100);
+- fatia por mercado (plano v3, A-02): o orçamento diário das palavras-chave é dividido entre os
+  grupos de mercado na proporção de `settings.collect_market_weights`; grupo que já usou a
+  fatia do dia espera o dia seguinte, sem tirar a vez dos outros;
+- tarefas diárias (§12.3): `rollup_day`, `revalidate_landings` e `cleanup_media` uma vez por dia
+  civil, fora da janela e do orçamento (não leem a Meta); a chave `daily_tasks_last_run` em
+  `settings` guarda o último dia;
+- `cleanup_ops` (limpeza de tarefas antigas e checagem da cota de disco) junto das diárias;
+- tarefas com horário (`send_digest` só com SMTP, `backup_db`): uma vez por dia civil, quando o
+  horário configurado passa (`digest_time`, `backup_time`); PC desligado na hora = roda ao ligar;
+- `rollup_day` do dia corrente também a cada 60 min (chave `rollup_hourly_last_run`), para as
+  estatísticas e a temperatura refletirem as coletas feitas durante o dia.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
+
+from adspy.config import settings
+from adspy.jobs import queue
+from adspy.markets import DEFAULT_MARKET_WEIGHTS, GROUPS, group_of
+from adspy.models import CollectRun, Job, Keyword, Page, Setting
+
+log = logging.getLogger(__name__)
+
+# chaves de `settings` (tabela) usadas pela coleta; já existem na carga inicial
+PAUSED_UNTIL_KEY = "collect_paused_until"
+BUDGET_USED_KEY = "collect_budget_used"
+DAILY_LAST_RUN_KEY = "daily_tasks_last_run"
+HOURLY_ROLLUP_KEY = "rollup_hourly_last_run"
+HOURLY_ROLLUP_EVERY = timedelta(minutes=60)
+DIGEST_TIME_DEFAULT = "08:00"
+BACKUP_TIME_DEFAULT = "03:30"
+
+QUEUE_COLLECT = "collect"
+PRIORITY_PAGE_WATCH = 10
+PRIORITY_KEYWORD = 50
+PRIORITY_PAGE_AUTO = 100
+QUEUE_OPS = "ops"
+QUEUE_COMPUTE = "compute"
+QUEUE_ENRICH = "enrich"
+QUEUE_MEDIA = "media"
+PRIORITY_DAILY = 80
+
+
+# --------------------------------------------------------------------------- tempo e fuso
+
+
+def get_tz(name: str | tzinfo | None = None) -> tzinfo:
+    """Fuso horário pelo nome (padrão `settings.tz`). Sem banco de fusos, cai em -03:00 (Brasil)."""
+    if isinstance(name, tzinfo):
+        return name
+    nome = name or settings.tz
+    try:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(nome)
+    except Exception:
+        if nome == "America/Sao_Paulo":
+            return timezone(timedelta(hours=-3))  # o Brasil não tem horário de verão desde 2019
+        return UTC
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def _aware(now: datetime) -> datetime:
+    return now if now.tzinfo is not None else now.replace(tzinfo=UTC)
+
+
+def local_day(now: datetime | None = None, tz: str | tzinfo | None = None) -> date:
+    """Dia civil de `now` no fuso do sistema."""
+    return _aware(now or utcnow()).astimezone(get_tz(tz)).date()
+
+
+def _day_bounds(day: date, tz: tzinfo) -> tuple[datetime, datetime]:
+    inicio = datetime.combine(day, time.min, tzinfo=tz)
+    fim = datetime.combine(day + timedelta(days=1), time.min, tzinfo=tz)
+    return inicio, fim
+
+
+def _parse_hhmm(texto: str) -> int:
+    h, m = texto.strip().split(":")
+    minutos = int(h) * 60 + int(m)
+    if not 0 <= minutos <= 24 * 60:
+        raise ValueError(texto)
+    return minutos
+
+
+def is_within_window(now: datetime, window: str | None, tz: str | tzinfo | None = None) -> bool:
+    """True se `now` cai dentro da janela "HH:MM-HH:MM" (fuso `tz`).
+
+    O fim é exclusivo. Janela que cruza a meia-noite ("22:00-06:00") é aceita; "00:00-24:00" ou
+    início igual ao fim valem o dia todo. Janela vazia ou inválida não restringe nada.
+    """
+    if not window or not window.strip():
+        return True
+    try:
+        ini_txt, fim_txt = window.split("-")
+        inicio, fim = _parse_hhmm(ini_txt), _parse_hhmm(fim_txt)
+    except ValueError:
+        log.warning("COLLECT_WINDOW inválida ('%s'); a janela será ignorada", window)
+        return True
+    if inicio == fim:
+        return True
+    local = _aware(now).astimezone(get_tz(tz))
+    minuto = local.hour * 60 + local.minute
+    if inicio < fim:
+        return inicio <= minuto < fim
+    return minuto >= inicio or minuto < fim
+
+
+# --------------------------------------------------------------------------- settings (JSONB)
+
+
+def get_setting(session: Session, key: str, default=None):
+    row = session.get(Setting, key, populate_existing=True)  # sem cache velho
+    if row is None or row.value is None:
+        return default
+    return row.value
+
+
+def set_setting(session: Session, key: str, value) -> None:
+    stmt = pg_insert(Setting).values(key=key, value=value)
+    session.execute(
+        stmt.on_conflict_do_update(index_elements=["key"], set_={"value": stmt.excluded.value})
+    )
+
+
+def get_paused_until(session: Session) -> datetime | None:
+    """`collect_paused_until` como datetime com fuso; None se ausente, vazio ou inválido."""
+    valor = get_setting(session, PAUSED_UNTIL_KEY)
+    if not valor or not isinstance(valor, str):
+        return None
+    try:
+        return _aware(datetime.fromisoformat(valor))
+    except ValueError:
+        log.warning("Valor inválido em %s: %r", PAUSED_UNTIL_KEY, valor)
+        return None
+
+
+def set_paused_until(session: Session, until: datetime) -> None:
+    set_setting(session, PAUSED_UNTIL_KEY, _aware(until).isoformat())
+
+
+# --------------------------------------------------------------------------- orçamento
+
+
+def ads_seen_today(session: Session, now: datetime | None = None) -> int:
+    """Anúncios lidos nas coletas iniciadas hoje (dia civil no fuso do sistema)."""
+    tz = get_tz()
+    inicio, fim = _day_bounds(local_day(now, tz), tz)
+    total = session.execute(
+        select(func.coalesce(func.sum(CollectRun.ads_seen), 0)).where(
+            CollectRun.started_at >= inicio, CollectRun.started_at < fim
+        )
+    ).scalar_one()
+    return int(total)
+
+
+def get_collect_window(session: Session) -> str:
+    """Janela de coleta: `settings.collect_window`, ou o `.env` se a chave não existir."""
+    valor = get_setting(session, "collect_window", settings.collect_window)
+    return valor if isinstance(valor, str) else settings.collect_window
+
+
+def get_daily_budget(session: Session) -> int:
+    """Orçamento diário de anúncios: `settings.collect_daily_ad_budget`, ou o `.env`."""
+    valor = get_setting(session, "collect_daily_ad_budget", settings.collect_daily_ad_budget)
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return settings.collect_daily_ad_budget
+    return int(valor)
+
+
+def budget_exhausted(session: Session, now: datetime | None = None) -> bool:
+    return ads_seen_today(session, now) >= get_daily_budget(session)
+
+
+def blocked_runs_today(session: Session, now: datetime | None = None) -> int:
+    tz = get_tz()
+    inicio, fim = _day_bounds(local_day(now, tz), tz)
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(CollectRun)
+            .where(
+                CollectRun.status == "blocked",
+                CollectRun.started_at >= inicio,
+                CollectRun.started_at < fim,
+            )
+        ).scalar_one()
+    )
+
+
+def collect_gate(
+    session: Session, now: datetime | None = None, *, manual: bool = False
+) -> str | None:
+    """Motivo (em português) para NÃO coletar agora, ou None se pode coletar.
+
+    A pausa por bloqueio vale sempre; janela e orçamento não valem para coleta manual (botão).
+    """
+    agora = _aware(now or utcnow())
+    ate = get_paused_until(session)
+    if ate is not None and ate > agora:
+        return f"coleta pausada por bloqueio até {ate.astimezone(get_tz()):%d/%m %H:%M}"
+    if manual:
+        return None
+    janela = get_collect_window(session)
+    if not is_within_window(agora, janela):
+        return f"fora da janela de coleta ({janela})"
+    if budget_exhausted(session, agora):
+        return f"orçamento diário de {get_daily_budget(session)} anúncios esgotado"
+    return None
+
+
+# --------------------------------------------------------------------------- tick
+
+
+@dataclass
+class TickResult:
+    keywords: int = 0  # tarefas collect_keyword enfileiradas
+    pages: int = 0  # tarefas collect_page enfileiradas
+    skipped: str | None = None  # motivo de não ter enfileirado nada (pausa, janela, orçamento)
+    daily: int = 0  # tarefas diárias enfileiradas neste tick (não entram em `total`)
+    hourly: int = 0  # rollup do dia corrente enfileirado neste tick (0 ou 1)
+    timed: int = 0  # resumo diário e backup enfileirados neste tick
+
+    @property
+    def total(self) -> int:
+        return self.keywords + self.pages
+
+
+# --------------------------------------------------------------------------- fatia por mercado
+
+MARKET_WEIGHTS_KEY = "collect_market_weights"
+
+
+def get_market_weights(session: Session) -> dict[str, float]:
+    """Peso de cada grupo de mercado (`settings.collect_market_weights` + padrões)."""
+    pesos = dict(DEFAULT_MARKET_WEIGHTS)
+    valor = get_setting(session, MARKET_WEIGHTS_KEY)
+    if isinstance(valor, dict):
+        for grupo in GROUPS:
+            v = valor.get(grupo)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                pesos[grupo] = max(0.0, float(v))
+    return pesos
+
+
+def market_budgets(session: Session) -> dict[str, int]:
+    """Anúncios por dia que cada grupo pode ler: orçamento diário × peso ÷ soma dos pesos."""
+    pesos = get_market_weights(session)
+    total = sum(pesos.values())
+    orcamento = get_daily_budget(session)
+    if total <= 0:  # tudo zerado: divide por igual em vez de parar a coleta
+        return {g: orcamento // len(GROUPS) for g in GROUPS}
+    return {g: int(orcamento * pesos[g] / total) for g in GROUPS}
+
+
+def market_usage_today(session: Session, now: datetime | None = None) -> dict[str, int]:
+    """Anúncios lidos hoje pelas coletas de palavra-chave, somados por grupo de mercado."""
+    tz = get_tz()
+    inicio, fim = _day_bounds(local_day(now, tz), tz)
+    uso = dict.fromkeys(GROUPS, 0)
+    for pais, lidos in session.execute(
+        select(CollectRun.country, func.coalesce(func.sum(CollectRun.ads_seen), 0))
+        .where(
+            CollectRun.keyword_id.is_not(None),
+            CollectRun.started_at >= inicio,
+            CollectRun.started_at < fim,
+        )
+        .group_by(CollectRun.country)
+    ):
+        uso[group_of(pais)] += int(lidos)
+    return uso
+
+
+def _reserved_by_group(session: Session) -> dict[str, int]:
+    """Anúncios já prometidos a tarefas de palavra-chave que ainda estão na fila ou rodando."""
+    reservado = dict.fromkeys(GROUPS, 0)
+    ids = [
+        int(v)
+        for v in session.execute(
+            select(Job.payload["keyword_id"].as_string()).where(
+                Job.kind == "collect_keyword", Job.status.in_(("pending", "running"))
+            )
+        ).scalars()
+        if v and str(v).isdigit()
+    ]
+    if not ids:
+        return reservado
+    for pais, max_ads in session.execute(
+        select(Keyword.country, Keyword.max_ads).where(Keyword.id.in_(ids))
+    ):
+        reservado[group_of(pais)] += int(max_ads or 0)
+    return reservado
+
+
+def _enqueue_keywords(session: Session, now: datetime) -> int:
+    limites = market_budgets(session)
+    usado = market_usage_today(session, now)
+    reservado = _reserved_by_group(session)
+    resta = {g: limites[g] - usado[g] - reservado[g] for g in GROUPS}
+    alvos = (
+        session.execute(
+            select(Keyword)
+            .where(
+                Keyword.active.is_(True),
+                or_(Keyword.next_run_at.is_(None), Keyword.next_run_at <= now),
+            )
+            .order_by(Keyword.next_run_at.asc().nulls_first(), Keyword.id)
+        )
+        .scalars()
+        .all()
+    )
+    n = 0
+    for kw in alvos:
+        grupo = group_of(kw.country)
+        if resta[grupo] <= 0:  # a fatia do grupo acabou hoje: a palavra espera, sem perder a vez
+            continue
+        job = queue.enqueue(
+            session, QUEUE_COLLECT, "collect_keyword", {"keyword_id": kw.id},
+            dedupe_key=f"collect_keyword:{kw.id}", priority=PRIORITY_KEYWORD,
+        )
+        if job is not None:
+            # recuperação de atraso: conta a partir de agora, não da data perdida
+            kw.next_run_at = now + timedelta(hours=kw.interval_h)
+            resta[grupo] -= int(kw.max_ads or 0)
+            n += 1
+    return n
+
+
+def _enqueue_pages(session: Session, now: datetime) -> int:
+    alvos = (
+        session.execute(
+            select(Page)
+            .where(
+                Page.tracking != "none",
+                or_(Page.next_collect_at.is_(None), Page.next_collect_at <= now),
+            )
+            # watch primeiro; entre as auto, maior nota primeiro (a fila desempata pelo id)
+            .order_by((Page.tracking == "watch").desc(), Page.priority.desc(), Page.id)
+        )
+        .scalars()
+        .all()
+    )
+    n = 0
+    for pg in alvos:
+        prioridade = PRIORITY_PAGE_WATCH if pg.tracking == "watch" else PRIORITY_PAGE_AUTO
+        job = queue.enqueue(
+            session, QUEUE_COLLECT, "collect_page", {"page_id": pg.id},
+            dedupe_key=f"collect_page:{pg.id}", priority=prioridade,
+        )
+        if job is not None:
+            pg.next_collect_at = now + timedelta(hours=pg.collect_interval_h)
+            n += 1
+    return n
+
+
+def run_daily_tasks(session: Session, now: datetime | None = None) -> int:
+    """Enfileira as tarefas diárias, uma vez por dia civil (fuso do sistema). Devolve quantas.
+
+    Hoje: `rollup_day` de ontem (fecha o dia) e de hoje, `revalidate_landings` (fila `enrich`),
+    `cleanup_media` (fila `media`) e `cleanup_ops` (fila `ops`), todas com dedupe por dia. O dia
+    só é marcado como feito em `daily_tasks_last_run` depois de enfileirar, e um PC desligado por
+    vários dias gera uma rodada só (recuperação de atraso, RF-109). Não faz commit.
+    """
+    agora = _aware(now or utcnow())
+    hoje = local_day(agora)
+    if get_setting(session, DAILY_LAST_RUN_KEY) == hoje.isoformat():
+        return 0
+    n = 0
+    for dia in (hoje - timedelta(days=1), hoje):
+        job = queue.enqueue(
+            session, QUEUE_COMPUTE, "rollup_day", {"day": dia.isoformat()},
+            dedupe_key=f"rollup_day:{dia.isoformat()}", priority=PRIORITY_DAILY,
+        )
+        if job is not None:
+            n += 1
+    for fila, tipo in ((QUEUE_ENRICH, "revalidate_landings"), (QUEUE_MEDIA, "cleanup_media")):
+        job = queue.enqueue(
+            session, fila, tipo, {},
+            dedupe_key=f"{tipo}:{hoje.isoformat()}", priority=PRIORITY_DAILY,
+        )
+        if job is not None:
+            n += 1
+    job = queue.enqueue(
+        session, QUEUE_OPS, "cleanup_ops", {},
+        dedupe_key=f"cleanup_ops:{hoje.isoformat()}", priority=PRIORITY_DAILY,
+    )
+    if job is not None:
+        n += 1
+    set_setting(session, DAILY_LAST_RUN_KEY, hoje.isoformat())
+    log.info("Agendador: tarefas diárias de %s enfileiradas (%s)", hoje, n)
+    return n
+
+
+def _minutes_of(texto: object, padrao: str) -> int:
+    """Minutos desde 00:00 de um "HH:MM" guardado em `settings`; texto inválido usa o padrão."""
+    try:
+        return _parse_hhmm(str(texto))
+    except ValueError:
+        log.warning("Horário inválido em settings: %r; usando %s", texto, padrao)
+        return _parse_hhmm(padrao)
+
+
+def run_timed_tasks(session: Session, now: datetime | None = None) -> int:
+    """Enfileira (fila `ops`) o resumo diário e o backup, uma vez por dia civil. Devolve quantas.
+
+    O resumo só entra com SMTP configurado. Cada tarefa roda quando o horário configurado
+    (`digest_time`, `backup_time`) já passou no dia de hoje e ainda não foi enfileirada hoje
+    (`<tarefa>_last_run`); com o PC desligado na hora, ela roda assim que o agendador voltar.
+    Não faz commit.
+    """
+    agora = _aware(now or utcnow())
+    hoje = local_day(agora).isoformat()
+    local = agora.astimezone(get_tz())
+    minuto = local.hour * 60 + local.minute
+    n = 0
+    for tipo, chave, padrao, precisa_smtp in (
+        ("send_digest", "digest_time", DIGEST_TIME_DEFAULT, True),
+        ("backup_db", "backup_time", BACKUP_TIME_DEFAULT, False),
+    ):
+        if precisa_smtp and not settings.smtp_enabled:
+            continue
+        if get_setting(session, f"{tipo}_last_run") == hoje:
+            continue
+        if minuto < _minutes_of(get_setting(session, chave, padrao), padrao):
+            continue
+        job = queue.enqueue(
+            session, QUEUE_OPS, tipo, {}, dedupe_key=f"{tipo}:{hoje}", priority=PRIORITY_DAILY,
+        )
+        set_setting(session, f"{tipo}_last_run", hoje)
+        if job is not None:
+            n += 1
+            log.info("Agendador: tarefa %s de %s enfileirada", tipo, hoje)
+    return n
+
+
+def run_hourly_rollup(session: Session, now: datetime | None = None) -> int:
+    """Enfileira `rollup_day` do dia corrente se faz 60 min ou mais desde o último. Devolve 0 ou 1.
+
+    Usa o mesmo dedupe das tarefas diárias (`rollup_day:<dia>`): se já há um pendente, não
+    duplica (e o relógio avança mesmo assim). Não faz commit.
+    """
+    agora = _aware(now or utcnow())
+    ultimo = get_setting(session, HOURLY_ROLLUP_KEY)
+    if isinstance(ultimo, str):
+        try:
+            if agora - _aware(datetime.fromisoformat(ultimo)) < HOURLY_ROLLUP_EVERY:
+                return 0
+        except ValueError:
+            log.warning("Valor inválido em %s: %r", HOURLY_ROLLUP_KEY, ultimo)
+    dia = local_day(agora).isoformat()
+    job = queue.enqueue(
+        session, QUEUE_COMPUTE, "rollup_day", {"day": dia},
+        dedupe_key=f"rollup_day:{dia}", priority=PRIORITY_DAILY,
+    )
+    set_setting(session, HOURLY_ROLLUP_KEY, agora.isoformat())
+    return 0 if job is None else 1
+
+
+def tick(
+    session: Session, now: datetime | None = None, *, daily: bool | None = None
+) -> TickResult:
+    """Enfileira uma coleta por alvo vencido, respeitando pausa, janela e orçamento.
+
+    Também enfileira as tarefas diárias (`run_daily_tasks`). `daily=None` liga isso só na
+    execução real (sem `now`); testes que passam `now` ficam sem tarefas diárias, a menos que
+    peçam `daily=True`. Não faz commit (o worker confirma).
+    """
+    agora = _aware(now or utcnow())
+    resultado = TickResult()
+    if daily if daily is not None else now is None:
+        resultado.daily = run_daily_tasks(session, agora)
+        resultado.hourly = run_hourly_rollup(session, agora)
+        resultado.timed = run_timed_tasks(session, agora)
+
+    motivo = collect_gate(session, agora)
+    if motivo is not None:
+        resultado.skipped = motivo
+        log.debug("Agendador: nada enfileirado (%s)", motivo)
+        return resultado
+
+    resultado.pages = _enqueue_pages(session, agora)
+    resultado.keywords = _enqueue_keywords(session, agora)
+    session.flush()
+    if resultado.total:
+        log.info(
+            "Agendador: %s palavra(s)-chave e %s página(s) enfileiradas",
+            resultado.keywords, resultado.pages,
+        )
+    return resultado

@@ -1,0 +1,58 @@
+import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
+import { BadgeSelo } from './BadgeSelo'
+import { CreativeThumb } from './CreativeThumb'
+import { formatNumber } from '@/lib/format'
+import type { CreativeListItem } from '@/lib/types'
+
+interface CompactCreativeCardProps {
+  creative: CreativeListItem
+  /** Para os "escalados": variações antes e depois. */
+  fromTo?: { from: number | null; to: number | null } | null
+}
+
+/** Cartão pequeno para as colunas de novidades do concorrente. */
+export function CompactCreativeCard({ creative: c, fromTo }: CompactCreativeCardProps) {
+  const texto = c.body_text || c.title || 'Anúncio sem texto'
+  return (
+    <Link
+      to={`/criativos/${c.id}`}
+      className="flex gap-3 rounded-lg border bg-card p-2.5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <CreativeThumb
+        src={c.thumb_url}
+        format={c.display_format}
+        alt={texto.slice(0, 60)}
+        muted={!c.is_active}
+        className="w-16 shrink-0"
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <BadgeSelo badge={c.badge} days={c.days_active} variations={c.active_ads} />
+          {c.score !== null && c.score !== undefined ? (
+            <span className="text-xs font-semibold">Nota {Math.round(c.score)}</span>
+          ) : null}
+        </div>
+        <p className="line-clamp-2 text-xs leading-snug">{texto}</p>
+        <p className="mt-auto flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+          {fromTo ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+              {formatNumber(fromTo.from)}
+              <ArrowRight className="size-3" />
+              {formatNumber(fromTo.to)} variações
+            </span>
+          ) : c.active_ads !== null && c.active_ads !== undefined ? (
+            <span>
+              {c.active_ads} {c.active_ads === 1 ? 'variação' : 'variações'}
+            </span>
+          ) : null}
+          {c.days_active !== null && c.days_active !== undefined ? (
+            <span>
+              {c.days_active} {c.days_active === 1 ? 'dia' : 'dias'}
+            </span>
+          ) : null}
+        </p>
+      </div>
+    </Link>
+  )
+}

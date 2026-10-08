@@ -1,0 +1,18 @@
+# Segredos e dados locais do app (nunca versionar)
+app/.env
+app/data/
+
+# Dependências e artefatos de build
+node_modules/
+app/frontend/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Estado local de ferramentas
+.claude/settings.local.json
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/graph.json
