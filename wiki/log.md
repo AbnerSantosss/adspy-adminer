@@ -256,3 +256,11 @@
 - Não feito: o push. Não há endereço remoto; falta o usuário informar (pendência 12 em [[estado-atual]]).
 - Entregue: repositório local pronto para o push.
 - Complemento (mesmo dia): o usuário indicou a conta `github.com/AbnerSantosss` e pediu repositório privado. Criado `https://github.com/AbnerSantosss/adspy-adminer` (privado) com `gh repo create`, remoto `origin`, ramo `main` enviado. Pendência 12 encerrada.
+
+---
+
+## [2026-10-08] operação | E-mail do resumo diário configurado (Gmail) e decisão: uso pessoal, sem planos
+- Pedido do usuário: o projeto é de uso pessoal, sem planos; o sistema de e-mail é a conta de notificações do Gmail indicada em um arquivo de anotações.
+- Feito: `app/.env` (fora do git) com `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, usuário da conta de notificações, senha de app e `DIGEST_TO` com o e-mail pessoal do usuário. O Docker Desktop estava desligado; foi iniciado e os quatro contêineres recriados para lerem o `.env` novo. Decisão de uso pessoal registrada em [[estado-atual]].
+- Verificado: `GET /api/health` devolve `smtp_enabled: true`. Nenhum e-mail foi enviado; o teste fica para o usuário em Configurações → E-mail → "Enviar teste".
+- Entregue: resumo diário pronto para sair por e-mail às 08:00; pendência 6 encerrada.

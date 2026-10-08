@@ -115,7 +115,7 @@ Feito até agora:
 5. **Um ou mais produtos próprios** (nome, público, promessa, preço, prova) cadastrados em Configurações → Meus produtos, para o roteiro modelado.
 7. **Teste de ponta a ponta (F4-07):** escolher um campeão real, gerar o roteiro para um produto seu e exportar a ficha; anotar o que atrapalhou.
 8. **Pasta do Obsidian** para as fichas (hoje saem em `app/data/export/`).
-6. **Dados de e-mail (SMTP)** no `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `DIGEST_TO`) para o resumo diário sair por e-mail; sem isso ele fica só em `app/data/export/resumo-AAAA-MM-DD.html`. O README explica.
+6. ~~Dados de e-mail (SMTP)~~ — configurado em 08/10/2026: envio pelo Gmail (`smtp.gmail.com`, porta 587, conta de notificações com senha de app, só no `app/.env`, fora do git); destinatário é o e-mail pessoal do usuário. A saúde do app mostra SMTP ligado. **Ainda não foi enviado nenhum e-mail de teste**: clicar em Configurações → E-mail → "Enviar teste" para confirmar. Se a senha de app mudar, atualizar o `.env` e rodar `docker compose up -d`.
 9. **Ligar "Iniciar o Docker Desktop ao entrar"** no Docker Desktop (passo a passo no `app/README.md`), para a coleta rodar sozinha depois de reiniciar o PC.
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
 12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir.
@@ -145,6 +145,7 @@ Feito até agora:
 
 ## Decisões do usuário (valem para todo o projeto)
 
+- **08/10/2026:** o projeto é de uso pessoal; não tem planos de assinatura nem venda a terceiros. O e-mail do app sai por uma conta do Gmail de notificações (dados só no `app/.env`).
 - Países: Brasil, Estados Unidos e LATAM. **07/10/2026:** coletar internacional como a Adminer; prioridade Estados Unidos e LATAM (MX, CO, CL, PE, AR), Europa depois.
 - Foco em dropshipping de ofertas agressivas, sem deixar de ter o resto (07/10/2026).
 - Roda só no PC do usuário; VPS pessoal disponível se precisar.
