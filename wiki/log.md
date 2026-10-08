@@ -264,3 +264,13 @@
 - Feito: `app/.env` (fora do git) com `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, usuário da conta de notificações, senha de app e `DIGEST_TO` com o e-mail pessoal do usuário. O Docker Desktop estava desligado; foi iniciado e os quatro contêineres recriados para lerem o `.env` novo. Decisão de uso pessoal registrada em [[estado-atual]].
 - Verificado: `GET /api/health` devolve `smtp_enabled: true`. Nenhum e-mail foi enviado; o teste fica para o usuário em Configurações → E-mail → "Enviar teste".
 - Entregue: resumo diário pronto para sair por e-mail às 08:00; pendência 6 encerrada.
+
+---
+
+## [2026-10-08] código | E-mails padronizados como "[Adminer Abner] <notificação>"
+- Pedido do usuário: padronizar o nome do e-mail como `[Adminer Abner]` e depois a notificação.
+- Feito (`app/backend/adspy/ops/digest.py`): constantes `EMAIL_NOME = "Adminer Abner"` e `EMAIL_PREFIXO = "[Adminer Abner]"`; função `assunto_email(notificacao, test=False)` usada por todo envio, que monta `[Adminer Abner] Resumo de 08/10/2026` (e `[Adminer Abner] [Teste] ...` no teste); remetente passa a aparecer como `Adminer Abner <conta@gmail.com>`; título e cabeçalho do HTML seguem o mesmo padrão ("Adminer Abner · Resumo do dia ..."). Testes ajustados e teste novo do assunto.
+- Verificado: 36 testes de e-mail e operação passando em banco novo; ruff limpo; api e worker-geral reiniciados; saúde com SMTP ligado. Nenhum e-mail real enviado.
+- Entregue: qualquer notificação futura por e-mail já sai com o prefixo. Não foi feito commit (regra: só quando o usuário pedir).
+- Teste de e-mail (08/10/2026): `POST /api/ops/digest/test` devolveu `sent: true`; Gmail aceitou a senha de app. Assunto esperado: `[Adminer Abner] [Teste] Resumo de 08/10/2026`.
+- Usuário confirmou que o e-mail de teste chegou (08/10/2026).

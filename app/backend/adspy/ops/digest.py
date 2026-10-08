@@ -17,6 +17,7 @@ import smtplib
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from email.message import EmailMessage
+from email.utils import formataddr
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -28,6 +29,10 @@ from adspy.models import Competitor, Creative, Page, Product
 from adspy.ops.alerts import current_alerts, mask_email
 
 log = logging.getLogger(__name__)
+
+# Padrão de todo e-mail do app: remetente "Adminer Abner" e assunto "[Adminer Abner] <notificação>".
+EMAIL_NOME = "Adminer Abner"
+EMAIL_PREFIXO = f"[{EMAIL_NOME}]"
 
 LIMITE_LISTA = 10
 KNOWN_KEY = "digest_known_champions"
@@ -221,8 +226,8 @@ def render_html(data: DigestData) -> str:
     hora = data.generated_at.astimezone(get_tz()).strftime("%H:%M")
     partes = [
         "<!DOCTYPE html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">",
-        f"<title>AdSpy: resumo de {_e(dia)}</title><style>{_ESTILO}</style></head><body>",
-        f"<h1>Resumo do dia {_e(dia)}</h1>",
+        f"<title>{EMAIL_PREFIXO} Resumo de {_e(dia)}</title><style>{_ESTILO}</style></head><body>",
+        f"<h1>{EMAIL_NOME} · Resumo do dia {_e(dia)}</h1>",
         f"<p class=\"sub\">Gerado às {_e(hora)}. Só aparece o que está no seu banco.</p>",
     ]
     if data.is_empty:
@@ -293,13 +298,19 @@ def _recipients() -> list[str]:
     return [a.strip() for a in settings.digest_to.split(",") if a.strip()]
 
 
+def assunto_email(notificacao: str, *, test: bool = False) -> str:
+    """Padrão de todo e-mail do app: `[Adminer Abner] <notificação>`; teste ganha `[Teste]`."""
+    teste = "[Teste] " if test else ""
+    return f"{EMAIL_PREFIXO} {teste}{notificacao.strip()}"
+
+
 def _send_smtp(subject: str, body_html: str) -> None:
     """Envia por SMTP (STARTTLS na 587, SSL direto na 465). Levanta exceção se falhar."""
     destinos = _recipients()
     remetente = settings.smtp_user if "@" in settings.smtp_user else destinos[0]
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = remetente
+    msg["From"] = formataddr((EMAIL_NOME, remetente))
     msg["To"] = ", ".join(destinos)
     msg.set_content("Seu leitor de e-mail não mostra HTML. Abra o resumo em um leitor que mostre.")
     msg.add_alternative(body_html, subtype="html")
@@ -334,7 +345,7 @@ def send_digest(
     agora = _aware(now or utcnow())
     dados = build_digest(session, agora)
     corpo = render_html(dados)
-    assunto = f"{'[Teste] ' if test else ''}AdSpy: resumo de {dados.day:%d/%m/%Y}"
+    assunto = assunto_email(f"Resumo de {dados.day:%d/%m/%Y}", test=test)
 
     if not settings.smtp_enabled:
         caminho = _write_file(dados.day, corpo)

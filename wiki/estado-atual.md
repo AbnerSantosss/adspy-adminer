@@ -30,6 +30,8 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ## 📍 Onde parou (08/10/2026)
 
+**08/10/2026 — E-mails padronizados.** Todo e-mail do app sai como remetente "Adminer Abner" e assunto `[Adminer Abner] <notificação>` (ex.: `[Adminer Abner] Resumo de 08/10/2026`; teste ganha `[Teste]` depois do prefixo). Função `assunto_email` em `ops/digest.py`: qualquer notificação nova deve usá-la. Testes e ruff ok; sem commit ainda.
+
 **08/10/2026 — Nichos na Quentes e "Semelhante no Brasil (para modelar)".** Entrada completa no [[log]].
 - Pronto: filtro **Nicho** da tela Quentes com 24 nichos em 8 grupos (procura palavras no produto, na página de venda e nos anúncios; nichos gravados à mão ficam no grupo "Gravados à mão"). No produto, seção **Semelhante no Brasil**: termos de busca em português com links Shopee e Mercado Livre, campo para outro termo, produto escolhido salvo à mão (link, nome, preço em R$, observação) e comparação de preço. Sem API da Shopee: tudo por regra, o usuário escolhe o produto.
 - Verificado: 80 testes dos arquivos mexidos passando em banco novo; ruff, lint e build limpos; migração `0003` aplicada; no navegador: Quentes filtrada por Emagrecimento (66 produtos), seção do produto com termos e links, salvar e esquecer funcionando, console sem erros.
@@ -115,7 +117,7 @@ Feito até agora:
 5. **Um ou mais produtos próprios** (nome, público, promessa, preço, prova) cadastrados em Configurações → Meus produtos, para o roteiro modelado.
 7. **Teste de ponta a ponta (F4-07):** escolher um campeão real, gerar o roteiro para um produto seu e exportar a ficha; anotar o que atrapalhou.
 8. **Pasta do Obsidian** para as fichas (hoje saem em `app/data/export/`).
-6. ~~Dados de e-mail (SMTP)~~ — configurado em 08/10/2026: envio pelo Gmail (`smtp.gmail.com`, porta 587, conta de notificações com senha de app, só no `app/.env`, fora do git); destinatário é o e-mail pessoal do usuário. A saúde do app mostra SMTP ligado. **Ainda não foi enviado nenhum e-mail de teste**: clicar em Configurações → E-mail → "Enviar teste" para confirmar. Se a senha de app mudar, atualizar o `.env` e rodar `docker compose up -d`.
+6. ~~Dados de e-mail (SMTP)~~ — configurado em 08/10/2026: envio pelo Gmail (`smtp.gmail.com`, porta 587, conta de notificações com senha de app, só no `app/.env`, fora do git); destinatário é o e-mail pessoal do usuário. A saúde do app mostra SMTP ligado. Teste enviado em 08/10/2026 a pedido do usuário: o Gmail aceitou e o usuário confirmou que o e-mail chegou. Se a senha de app mudar, atualizar o `.env` e rodar `docker compose up -d`.
 9. **Ligar "Iniciar o Docker Desktop ao entrar"** no Docker Desktop (passo a passo no `app/README.md`), para a coleta rodar sozinha depois de reiniciar o PC.
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
 12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir.
