@@ -246,3 +246,12 @@
 - Verificado: 80 testes dos arquivos de produtos, meta e plano v3 passando em banco novo (`adspy_test_br*`, apagados depois); ruff limpo; lint sem erros (2 avisos antigos); build ok; API reiniciada. No navegador: Quentes com `?niche=emagrecimento` mostra 66 produtos e o seletor agrupado; produto 863 mostra a seção com o termo "produtos unitários" e os dois links; salvar um link de teste com R$ 39,90 mostrou o cartão com "Preço no anúncio: sem dado ainda" e "Preço no Brasil: R$ 39,90"; Esquecer apagou (API devolve `brazil_match: null`); console sem erros.
 - Achados: dois testes novos estavam com expectativa errada e foram corrigidos ("loja" é ruído e vira vazio; a frase "wireless earbuds" é traduzida inteira antes das palavras soltas); o teste antigo de `meta/options` passou a esperar "pet" em `niche_topics` e não em `niches`. A Shopee abre uma página de verificação de tráfego quando o usuário não está logado; não é erro do app. Termos de produto com nome genérico (ex.: "Produtos Unitários") saem fracos: o campo de termo próprio cobre esse caso.
 - Entregue: app atualizado em `http://127.0.0.1:8000` (Quentes e tela do produto); [[estado-atual]] e [[app-construido-guia-e-arquitetura]] atualizados. Commit e push continuam aguardando o usuário (sem repositório git).
+
+---
+
+## [2026-10-08] operação | Repositório git criado e primeiro commit
+- Pedido do usuário: "faça o comit e de o push" (pedido anterior, que estava parado por não haver repositório) e depois "continue".
+- Feito: `.gitignore` na raiz do projeto (deixa de fora `app/.env`, `app/data/`, `node_modules`, `app/frontend/dist`, caches do Python, `.claude/settings.local.json` e arquivos de estado do Obsidian); `git init` na raiz com ramo `main`; `core.autocrlf` desligado para não trocar fins de linha; primeiro commit `7317f84` com 401 arquivos (app, wiki, registros de sessão).
+- Verificado: antes do commit, conferido que nenhum `.env`, `app/data/`, `node_modules` ou `dist` entrou na lista de arquivos.
+- Não feito: o push. Não há endereço remoto; falta o usuário informar (pendência 12 em [[estado-atual]]).
+- Entregue: repositório local pronto para o push.

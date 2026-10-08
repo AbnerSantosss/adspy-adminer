@@ -33,7 +33,8 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 **08/10/2026 — Nichos na Quentes e "Semelhante no Brasil (para modelar)".** Entrada completa no [[log]].
 - Pronto: filtro **Nicho** da tela Quentes com 24 nichos em 8 grupos (procura palavras no produto, na página de venda e nos anúncios; nichos gravados à mão ficam no grupo "Gravados à mão"). No produto, seção **Semelhante no Brasil**: termos de busca em português com links Shopee e Mercado Livre, campo para outro termo, produto escolhido salvo à mão (link, nome, preço em R$, observação) e comparação de preço. Sem API da Shopee: tudo por regra, o usuário escolhe o produto.
 - Verificado: 80 testes dos arquivos mexidos passando em banco novo; ruff, lint e build limpos; migração `0003` aplicada; no navegador: Quentes filtrada por Emagrecimento (66 produtos), seção do produto com termos e links, salvar e esquecer funcionando, console sem erros.
-- Falta: nada neste pedido. Ideias para depois, se o usuário quiser: termos de busca melhores com a IA (DeepSeek) quando houver chave; filtro "só produtos com semelhante salvo" na Quentes. Commit e push seguem aguardando o usuário (pendência 12).
+- Falta: nada neste pedido. Ideias para depois, se o usuário quiser: termos de busca melhores com a IA (DeepSeek) quando houver chave; filtro "só produtos com semelhante salvo" na Quentes.
+- Git: repositório local criado e primeiro commit feito (`7317f84`). Push aguarda o endereço remoto (pendência 12).
 
 **08/10/2026 — Configurações em lista de tópicos.** Entrada completa no [[log]].
 - Pronto: `/config` abre com a lista de tópicos; clicar abre as configurações daquele tópico (`?secao=`), com botão para voltar à lista. Lint e build ok; conferido no navegador com o tópico Coleta.
@@ -117,7 +118,7 @@ Feito até agora:
 6. **Dados de e-mail (SMTP)** no `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `DIGEST_TO`) para o resumo diário sair por e-mail; sem isso ele fica só em `app/data/export/resumo-AAAA-MM-DD.html`. O README explica.
 9. **Ligar "Iniciar o Docker Desktop ao entrar"** no Docker Desktop (passo a passo no `app/README.md`), para a coleta rodar sozinha depois de reiniciar o PC.
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
-12. **Git:** dizer se quer criar o repositório do projeto e o endereço remoto (GitHub, por exemplo) para o commit e o push. Hoje a pasta não tem git. Antes do primeiro commit é preciso um `.gitignore` que deixe de fora `app/.env`, `app/data/` e `node_modules`.
+12. **Git — push:** o repositório local já existe (criado em 08/10/2026 na raiz do projeto, ramo `main`, primeiro commit `7317f84`, 401 arquivos; `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude). Falta só o **endereço remoto** (GitHub, por exemplo) para o push: dizer o endereço ou criar o repositório vazio lá e mandar o link.
 10. **Copiar `app/data/backups/`** de vez em quando para um pen drive ou nuvem (os backups ficam no mesmo disco do banco).
 
 ### Fases (conforme [[plano-de-implementacao]])
