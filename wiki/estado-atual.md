@@ -30,6 +30,8 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ## 📍 Onde parou (08/10/2026)
 
+**08/10/2026 — Experimento Firecrawl contra a Shopee: não funciona.** Entrada completa no [[log]]. Testados o Playwright do app e o Firecrawl local (Docker, imagens prontas): a busca e o `top_products` da Shopee caem em página de verificação ("Login Necessário" / captcha), a API interna dá 403; a lista do Mercado Livre pede login e a API pública dele dá 403 sem token. O Firecrawl em si funciona (Wikipédia veio inteira), mas não resolve bloqueio de loja. Firecrawl derrubado; nada mudou no app. **Caminho recomendado:** conta de afiliado da Shopee (pendência 13) para "mais vendidos" e para automatizar o "Semelhante no Brasil"; no Mercado Livre, aplicativo gratuito no portal de desenvolvedores para ter token.
+
 **08/10/2026 — E-mails padronizados.** Todo e-mail do app sai como remetente "Adminer Abner" e assunto `[Adminer Abner] <notificação>` (ex.: `[Adminer Abner] Resumo de 08/10/2026`; teste ganha `[Teste]` depois do prefixo). Função `assunto_email` em `ops/digest.py`: qualquer notificação nova deve usá-la. Testes e ruff ok; sem commit ainda.
 
 **08/10/2026 — Nichos na Quentes e "Semelhante no Brasil (para modelar)".** Entrada completa no [[log]].
@@ -122,6 +124,7 @@ Feito até agora:
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
 12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir.
 10. **Copiar `app/data/backups/`** de vez em quando para um pen drive ou nuvem (os backups ficam no mesmo disco do banco).
+13. **Conta de afiliado da Shopee** (gratuita, em `affiliate.shopee.com.br`) e as credenciais da API de afiliados no `app/.env`, se quiser a aba "mais vendidos da Shopee" e o "Semelhante no Brasil" automático. Raspagem direta (Playwright ou Firecrawl) foi testada em 08/10/2026 e a Shopee bloqueia. Opcional: aplicativo no portal de desenvolvedores do Mercado Livre para ter token da API de busca (também dá 403 sem token).
 
 ### Fases (conforme [[plano-de-implementacao]])
 | Fase | O que entrega | Situação |
