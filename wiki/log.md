@@ -255,3 +255,4 @@
 - Verificado: antes do commit, conferido que nenhum `.env`, `app/data/`, `node_modules` ou `dist` entrou na lista de arquivos.
 - Não feito: o push. Não há endereço remoto; falta o usuário informar (pendência 12 em [[estado-atual]]).
 - Entregue: repositório local pronto para o push.
+- Complemento (mesmo dia): o usuário indicou a conta `github.com/AbnerSantosss` e pediu repositório privado. Criado `https://github.com/AbnerSantosss/adspy-adminer` (privado) com `gh repo create`, remoto `origin`, ramo `main` enviado. Pendência 12 encerrada.
