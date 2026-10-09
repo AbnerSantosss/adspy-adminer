@@ -1,6 +1,45 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiJson } from '@/lib/api'
-import type { JobQueued, SettingItem } from '@/lib/types'
+import type { AiKeyStatus, AiKeyTestResult, JobQueued, SettingItem } from '@/lib/types'
+
+// ------------------------------------------------------------------ chave da IA
+
+export function useAiKey() {
+  return useQuery({
+    queryKey: ['ai-key'],
+    queryFn: () => api<AiKeyStatus>('/settings/ai-key'),
+    staleTime: 30_000,
+    retry: false,
+  })
+}
+
+function invalidarChave(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['ai-key'] })
+  qc.invalidateQueries({ queryKey: ['health'] })
+}
+
+export function useSaveAiKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string) => apiJson.put<AiKeyStatus>('/settings/ai-key', { key }),
+    onSuccess: () => invalidarChave(qc),
+  })
+}
+
+export function useDeleteAiKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiJson.del<AiKeyStatus>('/settings/ai-key'),
+    onSuccess: () => invalidarChave(qc),
+  })
+}
+
+/** Testa uma chave digitada (ou, com texto vazio, a que está em uso). Não gasta créditos. */
+export function useTestAiKey() {
+  return useMutation({
+    mutationFn: (key: string) => apiJson.post<AiKeyTestResult>('/settings/ai-key/test', { key }),
+  })
+}
 
 export function useSettings() {
   return useQuery({

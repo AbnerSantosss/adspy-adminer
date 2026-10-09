@@ -2,7 +2,10 @@
 
 Contrato usado por `analyze.py`, `brief.py` e pelas rotas:
 
-- `is_enabled()`: há chave (`DEEPSEEK_API_KEY` no `.env`). Sem chave a IA está desligada.
+- `is_enabled()`: há chave. A chave vem da tela de Configurações (tabela `settings`, chave
+  `ai_api_key`) ou, se não houver uma gravada lá, de `DEEPSEEK_API_KEY` no `.env`. Sem chave a IA
+  está desligada. `check_available(session)` e `status(session)` leem o banco e guardam a chave em
+  memória para as chamadas sem sessão (`complete`, cliente).
 - `check_available(session)`: levanta `LLMDisabledError` (sem chave) ou `LLMBudgetError`
   (teto mensal atingido). As rotas convertem ambos em HTTP 409 com a mensagem em português.
 - `complete(messages, *, json=False, client=None) -> (texto, custo_usd)`: uma chamada.
@@ -35,9 +38,11 @@ BUDGET_MESSAGE = (
     "Teto mensal de gasto com IA atingido (US$ {cap:.2f}). Ajuste o limite em Configurações."
 )
 INVALID_KEY_MESSAGE = (
-    "Chave de IA recusada pelo fornecedor. Confira DEEPSEEK_API_KEY no arquivo .env e reinicie."
+    "Chave de IA recusada pelo fornecedor. Confira a chave em Configurações → Inteligência "
+    "artificial."
 )
 DEFAULT_MONTHLY_CAP_USD = 5.0
+API_KEY_SETTING = "ai_api_key"  # chave gravada pela tela de Configurações
 
 # Preço de tabela do DeepSeek (deepseek-chat), US$ por milhão de tokens, sem desconto de cache.
 # Serve só para estimar o gasto; ajuste aqui se o fornecedor mudar os valores.
@@ -82,8 +87,53 @@ def looks_like_api_key(value: str) -> bool:
     return len(key) >= 32 and any(ch.isdigit() for ch in key)
 
 
-def is_enabled() -> bool:
-    return looks_like_api_key(settings.deepseek_api_key)
+_db_key: str = ""  # última chave lida do banco neste processo ("" = nenhuma)
+
+
+def refresh_db_key(session: Session) -> str:
+    """Lê a chave gravada em Configurações e guarda em memória. Devolve "" se não houver."""
+    global _db_key
+    valor = get_setting(session, API_KEY_SETTING, "")
+    _db_key = valor.strip() if isinstance(valor, str) and looks_like_api_key(valor) else ""
+    return _db_key
+
+
+def forget_db_key() -> None:
+    """Esquece a chave em memória (testes e remoção pela tela)."""
+    global _db_key
+    _db_key = ""
+
+
+def resolved_key(session: Session | None = None) -> str:
+    """Chave em uso: a gravada em Configurações tem prioridade; senão, a do `.env`."""
+    if session is not None:
+        refresh_db_key(session)
+    if _db_key:
+        return _db_key
+    env = settings.deepseek_api_key
+    return env.strip() if looks_like_api_key(env) else ""
+
+
+def key_source(session: Session | None = None) -> str | None:
+    """De onde vem a chave em uso: "app" (Configurações), "env" (`.env`) ou None (nenhuma)."""
+    if session is not None:
+        refresh_db_key(session)
+    if _db_key:
+        return "app"
+    return "env" if looks_like_api_key(settings.deepseek_api_key) else None
+
+
+def mask_key(key: str) -> str | None:
+    """`sk-1…cd45`: o começo e os 4 últimos caracteres, para a tela. None sem chave."""
+    key = key.strip()
+    if not key:
+        return None
+    inicio = key[:4] if key.startswith("sk-") else key[:2]
+    return f"{inicio}…{key[-4:]}"
+
+
+def is_enabled(session: Session | None = None) -> bool:
+    return bool(resolved_key(session))
 
 
 def model_name() -> str:
@@ -119,7 +169,8 @@ def status(session: Session, now: datetime | None = None) -> dict[str, Any]:
     cap = monthly_cap_usd(session)
     spent = monthly_spent_usd(session, now)
     return {
-        "enabled": is_enabled(),
+        "enabled": is_enabled(session),
+        "key_source": key_source(),
         "model": model_name(),
         "spent_month_usd": round(spent, 4),
         "cap_usd": cap,
@@ -129,7 +180,7 @@ def status(session: Session, now: datetime | None = None) -> dict[str, Any]:
 
 def check_available(session: Session, now: datetime | None = None) -> None:
     """Levanta `LLMDisabledError` ou `LLMBudgetError` quando a IA não pode ser usada agora."""
-    if not is_enabled():
+    if not is_enabled(session):
         raise LLMDisabledError()
     cap = monthly_cap_usd(session)
     spent = monthly_spent_usd(session, now)
@@ -140,13 +191,27 @@ def check_available(session: Session, now: datetime | None = None) -> None:
 # ------------------------------------------------------------------ cliente
 
 
-def _default_client_factory() -> Any:
+def build_client(api_key: str) -> Any:
+    """Cliente do fornecedor para uma chave específica (testes trocam esta função)."""
     from openai import OpenAI  # import tardio: só quando a IA é usada de verdade
 
-    return OpenAI(api_key=settings.deepseek_api_key, base_url=settings.llm_base_url)
+    return OpenAI(api_key=api_key, base_url=settings.llm_base_url)
+
+
+def _default_client_factory() -> Any:
+    return build_client(resolved_key())
 
 
 _client_factory: Callable[[], Any] = _default_client_factory
+
+
+def check_key(api_key: str) -> dict[str, Any]:
+    """Confere a chave no fornecedor listando os modelos (sem custo). Erros sobem ao chamador."""
+    client = build_client(api_key)
+    modelos = client.models.list()
+    nomes = [getattr(m, "id", "") for m in getattr(modelos, "data", []) or []]
+    disponivel = model_name() in nomes if nomes else True
+    return {"ok": True, "models": nomes, "model": model_name(), "model_available": disponivel}
 
 
 def set_client_factory(factory: Callable[[], Any] | None) -> None:

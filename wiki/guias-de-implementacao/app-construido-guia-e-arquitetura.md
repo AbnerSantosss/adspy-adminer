@@ -169,6 +169,7 @@ Como usar o que é novo:
 | Filtros novos | `backend/adspy/api/routes/_creative_filters.py` | Barra em três níveis com chips (`components/filters/FilterBar.tsx`) |
 | Contagem por aba | `GET /api/creatives/counts` | Número ao lado de cada aba em Criativos |
 | Lojas vencedoras | `GET /api/stores` | Menu "Lojas vencedoras" (`pages/Stores.tsx`, rota `/lojas`) |
+| Para modelar (09/10/2026, ver [[aba-para-modelar]]) | `GET /api/modelable` (`routes/modelable.py`) | Menu "Para modelar" (`pages/Modelable.tsx`, rota `/modelar`): nota de modelagem, um criativo por produto, Prontos agora |
 | Reler páginas de venda com erro | `POST /api/ops/retry-landings` | Coleta → Saúde → "Páginas de venda" |
 
 ## Ajustes de 08/10/2026: nichos na Quentes e "Semelhante no Brasil"

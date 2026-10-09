@@ -27,6 +27,14 @@ Você precisa do **Docker Desktop** instalado e aberto e do **Node.js** (para mo
 - **Ver se está tudo bem:** abra a aba **Saúde** da interface. Ela mostra o estado da coleta, as
   tarefas com falha (com "tentar de novo"), o orçamento do dia, o espaço em disco e o último backup.
 
+## Atalho na área de trabalho
+
+O atalho **Adminer Abner** na área de trabalho roda `app\abrir.cmd`: liga o Docker Desktop se
+estiver desligado, sobe os quatro serviços, espera a API responder e abre http://127.0.0.1:8000.
+O ícone está em `app\icone\` (`adminer-abner.svg` é o desenho; o `.ico` é gerado a partir dele,
+porque o Windows só aceita `.ico` em atalhos). Se o atalho sumir, crie outro apontando para
+`abrir.cmd` e escolha o `.ico` como ícone.
+
 ## Iniciar junto com o Windows
 
 Os quatro serviços (banco, API, worker geral e worker de coleta) já estão configurados com
@@ -120,9 +128,12 @@ dos concorrentes, os 10 produtos mais quentes e os avisos de saúde. O horário 
 
 ## Chave da IA
 
-A IA (análises e roteiros) fica desligada até você colocar a chave no `.env`, na linha
-`DEEPSEEK_API_KEY=`. Depois rode `docker compose up -d`. O teto de gasto por mês está em
-**Configurações**, grupo "IA"; ao chegar nele, a IA para sozinha e a aba Saúde mostra um aviso.
+A IA (análises e roteiros) fica desligada até você colar a chave em **Configurações →
+Inteligência artificial**: cole, clique em "Testar esta chave" (não gasta créditos) e em "Salvar".
+Vale na hora, sem reiniciar; a chave fica no banco do app, só no seu computador, e a tela nunca
+mostra a chave inteira. A linha `DEEPSEEK_API_KEY=` do `.env` continua funcionando como reserva: a
+chave gravada na tela tem prioridade sobre ela. O teto de gasto por mês está no mesmo tópico; ao
+chegar nele, a IA para sozinha e a aba Saúde mostra um aviso.
 
 ## O que fazer se a coleta for bloqueada
 

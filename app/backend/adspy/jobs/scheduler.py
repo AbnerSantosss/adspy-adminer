@@ -324,7 +324,13 @@ def _enqueue_keywords(session: Session, now: datetime) -> int:
                 Keyword.active.is_(True),
                 or_(Keyword.next_run_at.is_(None), Keyword.next_run_at <= now),
             )
-            .order_by(Keyword.next_run_at.asc().nulls_first(), Keyword.id)
+            # rodízio: quem nunca rodou vai primeiro, depois quem rodou há mais tempo. Sem isso,
+            # as palavras de id menor (MX) gastavam a fatia do grupo e CO/CL/PE/AR nunca rodavam.
+            .order_by(
+                Keyword.last_run_at.asc().nulls_first(),
+                Keyword.next_run_at.asc().nulls_first(),
+                Keyword.id,
+            )
         )
         .scalars()
         .all()

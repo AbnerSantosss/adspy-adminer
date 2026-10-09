@@ -1,0 +1,40 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { api, qs } from '@/lib/api'
+import type { ModelableList, ModelableSortKey } from '@/lib/types'
+
+export const MODELABLE_PAGE_SIZE = 24
+
+export interface ModelableParams {
+  /** Países do mercado escolhido; vazio = todos. */
+  country?: string[]
+  offerType?: string
+  format?: string
+  q?: string
+  minDays?: number
+  minScore?: number
+  ready?: boolean
+  sort?: ModelableSortKey
+  page?: number
+}
+
+/** Criativos com alta chance de modelar e vender (`GET /modelable`). */
+export function useModelable(p: ModelableParams) {
+  const params = {
+    country: p.country?.length ? p.country : undefined,
+    offer_type: p.offerType || undefined,
+    format: p.format || undefined,
+    q: p.q || undefined,
+    min_days: p.minDays || undefined,
+    min_score: p.minScore || undefined,
+    ready: p.ready ? 'true' : undefined,
+    sort: p.sort ?? 'modeling',
+    page: p.page ?? 1,
+    page_size: MODELABLE_PAGE_SIZE,
+  }
+  return useQuery({
+    queryKey: ['modelable', params],
+    queryFn: () => api<ModelableList>(`/modelable${qs(params)}`),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  })
+}

@@ -1,6 +1,6 @@
 ---
 tipo: controle
-atualizado: 2026-10-08
+atualizado: 2026-10-09
 tags: [estado, retomada, checkpoint, pendencias]
 ---
 
@@ -28,7 +28,19 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ---
 
-## 📍 Onde parou (08/10/2026)
+## 📍 Onde parou (09/10/2026)
+
+**09/10/2026 — Aba "Para modelar".** Tela nova no menu (rota `/modelar`, `GET /api/modelable`): criativos com alta chance de modelar e vender, nota de modelagem 0–100 (vende até 60 + dá para modelar até 40), um criativo por produto, abas Todos / Prontos agora, filtros e o que falta em cada cartão. Tudo em [[aba-para-modelar]]. 12 testes novos, ruff/lint/build ok, conferido no navegador com dados reais (Brasil: 613 criativos, 116 prontos, maior nota 81). Entrada no [[log]].
+
+**09/10/2026 — Coleta: por que 08/10 ficou sem coleta e por que CO/CL/PE/AR estavam em zero.** O PC/Docker ficou desligado das 07:00 de 08/10 até 00:30 de 09/10 (sem coleta de palavra-chave naquele dia; vale a pendência 9). CO, CL, PE e AR nunca rodavam porque a fila era por id e as palavras do México consumiam a fatia da América Latina; corrigido com rodízio (quem nunca rodou vai primeiro). O estouro de ~7 % da fatia é esperado (no máximo um `max_ads`). Entrada no [[log]].
+
+**09/10/2026 — Commit e push feitos** do trabalho de 08/10 e 09/10 (ver [[log]]).
+
+### Sessão anterior (08/10/2026)
+
+**08/10/2026 — Chave da IA pela tela.** Em Configurações → Inteligência artificial dá para colar a chave da DeepSeek, testar (sem custo) e salvar; fica no banco e vale na hora, sem reiniciar. A do `.env` vira reserva. Entrada no [[log]]. Testes, lint e build ok; conferido no navegador. Sem commit ainda.
+
+**08/10/2026 — Atalho na área de trabalho.** `Adminer Abner.lnk` no Desktop roda `app/abrir.cmd` (liga o Docker, sobe o app, abre o navegador); ícone em SVG em `app/icone/` convertido para `.ico`. Entrada no [[log]]. Sem commit ainda.
 
 **08/10/2026 — Experimento Firecrawl contra a Shopee: não funciona.** Entrada completa no [[log]]. Testados o Playwright do app e o Firecrawl local (Docker, imagens prontas): a busca e o `top_products` da Shopee caem em página de verificação ("Login Necessário" / captcha), a API interna dá 403; a lista do Mercado Livre pede login e a API pública dele dá 403 sem token. O Firecrawl em si funciona (Wikipédia veio inteira), mas não resolve bloqueio de loja. Firecrawl derrubado; nada mudou no app. **Caminho recomendado:** conta de afiliado da Shopee (pendência 13) para "mais vendidos" e para automatizar o "Semelhante no Brasil"; no Mercado Livre, aplicativo gratuito no portal de desenvolvedores para ter token.
 
@@ -115,14 +127,14 @@ Feito até agora:
 1. ~~Decidir quem executa a Fase 1~~ — em execução pelo Claude (orquestrador + subagentes) desde 04/10/2026.
 2. **Mandar links de 3 a 20 páginas de concorrentes** no Facebook. Não bloqueia: dá para cadastrar depois, pela tela.
 3. **Mandar palavras-chave dos nichos** dele. Não bloqueia: o plano tem palavras-chave provisórias para começar.
-4. **Chave da API da DeepSeek** no `.env` (`DEEPSEEK_API_KEY`): hoje o arquivo tem um valor de exemplo e a IA aparece como desligada. Com a chave, testar a anatomia em 10 campeões reais e avaliar se faz sentido (F4-03).
+4. **Chave da API da DeepSeek**: colar em Configurações → Inteligência artificial, clicar em "Testar esta chave" e em "Salvar" (desde 08/10/2026 não precisa mais mexer no `.env` nem reiniciar). Com a chave, testar a anatomia em 10 campeões reais e avaliar se faz sentido (F4-03).
 5. **Um ou mais produtos próprios** (nome, público, promessa, preço, prova) cadastrados em Configurações → Meus produtos, para o roteiro modelado.
 7. **Teste de ponta a ponta (F4-07):** escolher um campeão real, gerar o roteiro para um produto seu e exportar a ficha; anotar o que atrapalhou.
 8. **Pasta do Obsidian** para as fichas (hoje saem em `app/data/export/`).
 6. ~~Dados de e-mail (SMTP)~~ — configurado em 08/10/2026: envio pelo Gmail (`smtp.gmail.com`, porta 587, conta de notificações com senha de app, só no `app/.env`, fora do git); destinatário é o e-mail pessoal do usuário. A saúde do app mostra SMTP ligado. Teste enviado em 08/10/2026 a pedido do usuário: o Gmail aceitou e o usuário confirmou que o e-mail chegou. Se a senha de app mudar, atualizar o `.env` e rodar `docker compose up -d`.
-9. **Ligar "Iniciar o Docker Desktop ao entrar"** no Docker Desktop (passo a passo no `app/README.md`), para a coleta rodar sozinha depois de reiniciar o PC.
+9. **Ligar "Iniciar o Docker Desktop ao entrar"** no Docker Desktop (passo a passo no `app/README.md`), para a coleta rodar sozinha depois de reiniciar o PC. **Em 08/10/2026 não houve coleta nenhuma por isso**: o PC ficou desligado das 07:00 às 00:30 e a janela de coleta (08:00–23:00) passou em branco.
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
-12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir.
+12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir (último push: 09/10/2026).
 10. **Copiar `app/data/backups/`** de vez em quando para um pen drive ou nuvem (os backups ficam no mesmo disco do banco).
 13. **Conta de afiliado da Shopee** (gratuita, em `affiliate.shopee.com.br`) e as credenciais da API de afiliados no `app/.env`, se quiser a aba "mais vendidos da Shopee" e o "Semelhante no Brasil" automático. Raspagem direta (Playwright ou Firecrawl) foi testada em 08/10/2026 e a Shopee bloqueia. Opcional: aplicativo no portal de desenvolvedores do Mercado Livre para ter token da API de busca (também dá 403 sem token).
 
@@ -142,8 +154,9 @@ Feito até agora:
 
 ### Pendências técnicas (viraram tarefas no plano)
 - Sete hipóteses ainda não provadas (H1 a H7), cada uma com tarefa de verificação e plano B: coleta dentro do Docker, estabilidade do `collation_id`, fim de lista, validade dos links de mídia, `country=ALL`, volume diário sem bloqueio, busca por pegadas de plataforma.
-- EUA e México já com anúncios lidos em 07/10/2026. CO, CL, PE e AR ligados, mas ainda com zero: conferir em Coleta → Execuções; se continuar, dividir a fatia da América Latina por país.
-- A fatia diária por mercado foi ultrapassada em cerca de 7 % no primeiro dia: conferir o corte no agendador.
+- EUA e México já com anúncios lidos em 07/10/2026. CO, CL, PE e AR estavam em zero porque as palavras do México gastavam a fatia da LATAM antes: **corrigido em 09/10/2026** (rodízio no agendador). Conferir em Coleta → Execuções depois da próxima janela (08:00–23:00) se CO/CL/PE/AR apareceram; se a fatia continuar curta, dividir a LATAM por país.
+- A fatia diária por mercado ultrapassada em ~7 %: **explicado em 09/10/2026**, é o comportamento esperado (a última palavra entra com qualquer saldo; estouro máximo de um `max_ads`). Nada a corrigir.
+- A nota de modelagem ([[aba-para-modelar]]) só passa de ~85 quando a anatomia pela IA rodar: depende da pendência 4.
 - Medidas F-03 e F-04 do [[plano-v3-paises-em-alta-engajamento-ux]] para fazer 7 dias depois (a partir de 14/10/2026).
 
 ---

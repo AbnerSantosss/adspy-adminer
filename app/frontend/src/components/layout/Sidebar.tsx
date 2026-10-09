@@ -9,6 +9,7 @@ import {
   Settings,
   Store,
   Sun,
+  Wand2,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -23,6 +24,7 @@ interface Item {
 const PRINCIPAIS: Item[] = [
   { to: '/', label: 'Hoje', icon: Sun, end: true },
   { to: '/criativos', label: 'Criativos', icon: Clapperboard },
+  { to: '/modelar', label: 'Para modelar', icon: Wand2 },
   { to: '/produtos', label: 'Quentes', icon: Flame },
   { to: '/lojas', label: 'Lojas vencedoras', icon: Store },
   { to: '/concorrentes', label: 'Concorrentes', icon: Eye },

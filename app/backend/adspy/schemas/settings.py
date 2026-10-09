@@ -38,3 +38,23 @@ class SettingsReset(BaseModel):
 class RescoreOut(BaseModel):
     queued: bool
     job_id: int | None = None
+
+
+class AiKeyOut(BaseModel):
+    """Situação da chave da IA, sem nunca devolver a chave inteira."""
+
+    configured: bool
+    source: str | None = None  # "app", "env" ou None
+    masked: str | None = None
+    model: str
+
+
+class AiKeyIn(BaseModel):
+    key: str = Field(default="", max_length=500)
+
+
+class AiKeyTestOut(BaseModel):
+    ok: bool
+    message: str
+    model: str
+    model_available: bool = True

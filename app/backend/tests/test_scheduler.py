@@ -222,3 +222,29 @@ def test_paginas_watch_auto_e_none(db_session):
 def test_tick_nao_faz_commit_e_aceita_banco_vazio(db_session):
     r = scheduler.tick(db_session, AGORA)
     assert r.total == 0 and r.skipped is None
+
+
+def test_rodizio_no_grupo_quem_nunca_rodou_vai_primeiro(db_session, monkeypatch):
+    """A fatia da LATAM cabe uma palavra só: a de CO (nunca rodou) ganha da de MX (id menor,
+    rodou ontem). Antes, a ordem por id deixava CO/CL/PE/AR sempre para trás."""
+    monkeypatch.setattr(settings, "collect_daily_ad_budget", 2000)  # latam = 25% = 500 anúncios
+    mx = Keyword(
+        term="faja", country="MX", language="es", max_ads=500, interval_h=24,
+        next_run_at=AGORA - timedelta(hours=1), last_run_at=AGORA - timedelta(days=1),
+    )
+    co = Keyword(
+        term="faja", country="CO", language="es", max_ads=500, interval_h=24,
+        next_run_at=AGORA - timedelta(hours=1), last_run_at=None,
+    )
+    db_session.add_all([mx, co])
+    db_session.commit()
+    assert mx.id < co.id
+
+    r = scheduler.tick(db_session, AGORA)
+    db_session.commit()
+
+    assert r.keywords == 1
+    jobs = db_session.execute(select(Job)).scalars().all()
+    assert [j.payload for j in jobs] == [{"keyword_id": co.id}]
+    db_session.refresh(mx)
+    assert mx.next_run_at == AGORA - timedelta(hours=1)  # não perdeu a vez: continua devida

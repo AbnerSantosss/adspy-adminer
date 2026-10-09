@@ -1,4 +1,5 @@
 import { CheckCircle2, KeyRound, XCircle } from 'lucide-react'
+import { AiKeyForm } from '@/components/settings/AiKeyForm'
 import { useHealth } from '@/hooks/useHealth'
 import { formatUsd } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -12,9 +13,12 @@ export function AiStatusCard() {
 
   if (!ai) {
     return (
-      <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-        Não consegui saber se a IA está ligada. Confira se a API está no ar e atualizada.
-      </p>
+      <div className="grid gap-3">
+        <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          Não consegui saber se a IA está ligada. Confira se a API está no ar e atualizada.
+        </p>
+        <AiKeyForm />
+      </div>
     )
   }
 
@@ -22,7 +26,10 @@ export function AiStatusCard() {
   const pct = teto ? Math.min(100, Math.round((ai.spent_month_usd / teto) * 100)) : 0
 
   return (
-    <div className="grid gap-3 rounded-md border bg-muted/30 p-3 text-sm">
+    <div className="grid gap-3">
+      <AiKeyForm />
+
+      <div className="grid gap-3 rounded-md border bg-muted/30 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="flex items-center gap-2 font-medium">
           {ai.enabled ? (
@@ -30,7 +37,7 @@ export function AiStatusCard() {
           ) : (
             <XCircle className="size-4 text-red-500" />
           )}
-          {ai.enabled ? 'Chave configurada' : 'Sem chave'}
+          {ai.enabled ? 'IA ligada' : 'IA desligada'}
         </p>
         {ai.enabled ? (
           <p className="flex items-center gap-2 text-muted-foreground">
@@ -42,9 +49,8 @@ export function AiStatusCard() {
 
       {!ai.enabled ? (
         <p>
-          Sem chave — adicione <code className="rounded bg-muted px-1">DEEPSEEK_API_KEY</code> no arquivo{' '}
-          <code className="rounded bg-muted px-1">.env</code> e reinicie. Enquanto isso, a análise e os roteiros ficam
-          desligados; o resto do sistema funciona normalmente.
+          Sem chave, a análise e os roteiros ficam desligados; o resto do sistema funciona normalmente. Cole a chave
+          acima para ligar.
         </p>
       ) : null}
 
@@ -79,6 +85,7 @@ export function AiStatusCard() {
             O teto do mês foi atingido: a IA fica parada até o mês virar ou até você aumentar o teto abaixo.
           </p>
         ) : null}
+      </div>
       </div>
     </div>
   )

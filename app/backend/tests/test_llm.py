@@ -169,6 +169,7 @@ def test_status_resume_chave_gasto_e_teto(db_session, monkeypatch):
     st = llm.status(db_session)
     assert st == {
         "enabled": True,
+        "key_source": "env",
         "model": llm.model_name(),
         "spent_month_usd": 0.6,
         "cap_usd": 0.5,

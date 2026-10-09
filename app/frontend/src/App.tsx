@@ -12,6 +12,7 @@ const Collections = lazy(() => import('@/pages/Collections'))
 const CompetitorDetail = lazy(() => import('@/pages/CompetitorDetail'))
 const Competitors = lazy(() => import('@/pages/Competitors'))
 const CreativeDetail = lazy(() => import('@/pages/CreativeDetail'))
+const Modelable = lazy(() => import('@/pages/Modelable'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
 const PageDetail = lazy(() => import('@/pages/PageDetail'))
 const Pipeline = lazy(() => import('@/pages/Pipeline'))
@@ -37,6 +38,7 @@ export default function App() {
           <Route index element={<Today />} />
           <Route path="criativos" element={<Creatives />} />
           <Route path="criativos/:id" element={<CreativeDetail />} />
+          <Route path="modelar" element={<Modelable />} />
           <Route path="produtos" element={<Products />} />
           <Route path="produtos/:id" element={<ProductDetail />} />
           <Route path="lojas" element={<Stores />} />

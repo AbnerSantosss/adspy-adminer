@@ -17,8 +17,12 @@ from sqlalchemy.orm import Session
 from adspy.db import get_db
 from adspy.jobs.queue import enqueue
 from adspy.jobs.scheduler import get_setting, set_setting
-from adspy.models import Job
+from adspy.modeling import llm
+from adspy.models import Job, Setting
 from adspy.schemas.settings import (
+    AiKeyIn,
+    AiKeyOut,
+    AiKeyTestOut,
     RescoreOut,
     SettingGroup,
     SettingItem,
@@ -160,6 +164,83 @@ def reset_settings(
         _apply(db, mudancas)
     db.commit()
     return _snapshot(db)
+
+
+# ------------------------------------------------------------------ chave da IA
+
+
+def _ai_key_out(db: Session) -> AiKeyOut:
+    chave = llm.resolved_key(db)
+    return AiKeyOut(
+        configured=bool(chave),
+        source=llm.key_source(),
+        masked=llm.mask_key(chave),
+        model=llm.model_name(),
+    )
+
+
+@router.get("/settings/ai-key", response_model=AiKeyOut)
+def get_ai_key(db: Session = Depends(get_db)):
+    """Situação da chave da IA (nunca devolve a chave inteira)."""
+    return _ai_key_out(db)
+
+
+@router.put("/settings/ai-key", response_model=AiKeyOut)
+def put_ai_key(body: AiKeyIn, db: Session = Depends(get_db)):
+    """Grava a chave da IA no banco. Chave vazia remove a gravada (volta a valer a do `.env`)."""
+    chave = body.key.strip()
+    if not chave:
+        return delete_ai_key(db)
+    if not llm.looks_like_api_key(chave):
+        raise HTTPException(
+            status_code=422,
+            detail="Essa chave não parece válida. Copie a chave inteira do site do fornecedor "
+            "(as da DeepSeek começam com sk-).",
+        )
+    set_setting(db, llm.API_KEY_SETTING, chave)
+    db.commit()
+    llm.refresh_db_key(db)
+    return _ai_key_out(db)
+
+
+@router.delete("/settings/ai-key", response_model=AiKeyOut)
+def delete_ai_key(db: Session = Depends(get_db)):
+    """Apaga a chave gravada pela tela. Se houver chave no `.env`, ela volta a valer."""
+    linha = db.get(Setting, llm.API_KEY_SETTING)
+    if linha is not None:
+        db.delete(linha)
+        db.commit()
+    llm.forget_db_key()
+    return _ai_key_out(db)
+
+
+@router.post("/settings/ai-key/test", response_model=AiKeyTestOut)
+def test_ai_key(body: AiKeyIn | None = Body(default=None), db: Session = Depends(get_db)):
+    """Confere a chave no fornecedor sem gastar: a informada no corpo ou, se vazia, a em uso."""
+    chave = (body.key.strip() if body else "") or llm.resolved_key(db)
+    if not chave:
+        raise HTTPException(status_code=409, detail="Nenhuma chave para testar.")
+    if not llm.looks_like_api_key(chave):
+        raise HTTPException(status_code=422, detail="Essa chave não parece válida.")
+    try:
+        resultado = llm.check_key(chave)
+    except Exception as exc:  # noqa: BLE001 - qualquer erro do fornecedor vira mensagem
+        nome = type(exc).__name__
+        if "Authentication" in nome or "401" in str(exc):
+            raise HTTPException(
+                status_code=400, detail="O fornecedor recusou a chave. Confira se copiou inteira."
+            ) from exc
+        raise HTTPException(
+            status_code=502, detail=f"Não consegui falar com o fornecedor: {str(exc)[:200]}"
+        ) from exc
+    modelo = resultado["model"]
+    if resultado["model_available"]:
+        mensagem = f"Chave aceita. Modelo {modelo} disponível."
+    else:
+        mensagem = f"Chave aceita, mas o modelo {modelo} não está na lista do fornecedor."
+    return AiKeyTestOut(
+        ok=True, message=mensagem, model=modelo, model_available=resultado["model_available"]
+    )
 
 
 @router.post("/settings/rescore", response_model=RescoreOut)

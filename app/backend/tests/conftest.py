@@ -34,11 +34,15 @@ def db_session(test_engine, test_sessionmaker) -> Session:
     with test_engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tabelas} RESTART IDENTITY CASCADE"))
     session = test_sessionmaker()
+    from adspy.modeling import llm
+
+    llm.forget_db_key()  # a chave da IA lida do banco não pode vazar entre testes
     try:
         yield session
     finally:
         session.rollback()
         session.close()
+        llm.forget_db_key()
 
 
 @pytest.fixture

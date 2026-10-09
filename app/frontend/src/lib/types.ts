@@ -602,8 +602,24 @@ export interface HealthStatus {
   alerts?: HealthAlert[]
 }
 
+export interface AiKeyStatus {
+  configured: boolean
+  /** "app" (gravada em Configurações), "env" (arquivo .env) ou null */
+  source: 'app' | 'env' | null
+  masked: string | null
+  model: string
+}
+
+export interface AiKeyTestResult {
+  ok: boolean
+  message: string
+  model: string
+  model_available: boolean
+}
+
 export interface AiStatus {
   enabled: boolean
+  key_source?: 'app' | 'env' | null
   model: string
   spent_month_usd: number
   cap_usd: number
@@ -889,4 +905,33 @@ export interface StoreFollowResult {
   competitor_id: number
   competitor_name: string
   created: boolean
+}
+
+/* ------------------------------------------------------------------ Para modelar */
+
+export type ModelableSortKey = 'modeling' | 'score' | 'newest' | 'days'
+
+export interface ModelingBreakdown {
+  /** Até 60: nota do criativo, selo, crescimento, réplicas. */
+  sale: number
+  /** Até 40: formato, vídeo arquivado, transcrição, anatomia, página de venda, preço, funil, texto. */
+  modeling: number
+  /** O que conta a favor, em português, na ordem de peso. */
+  reasons: string[]
+  /** O que ainda falta para modelar com tudo na mão. */
+  missing: string[]
+}
+
+export interface ModelableItem extends CreativeListItem {
+  /** Nota de modelagem, 0 a 100. */
+  modeling_score: number
+  modeling_breakdown: ModelingBreakdown
+  has_transcript: boolean
+  /** Vídeo arquivado e transcrito: dá para modelar agora. */
+  ready: boolean
+}
+
+export interface ModelableList extends Paginated<ModelableItem> {
+  /** Quantos dos `total` já estão prontos (vídeo + transcrição). */
+  ready_total: number
 }
