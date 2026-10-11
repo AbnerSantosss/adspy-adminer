@@ -357,3 +357,9 @@
 - Pedido do usuário: "veja o que tem pra comitar e der o push".
 - Feito: conferidas as mudanças pendentes (63 arquivos alterados e 13 novos) e procurado por chaves ou senhas no que ia subir: nada encontrado (a chave do muapi está só no banco; `app/.env` e `app/data/` seguem fora do git). Commit no `main` e push para `origin` (GitHub `AbnerSantosss/adspy-adminer`) com: IA pelo muapi.ai com fornecedor trocável, dossiê do criativo em uma tela, polimento de UX (menu responsivo, filtros na URL, confirmações), banners ilustrados e ícones Phosphor na tela Hoje, Biblioteca com atalhos em botão e nova visualização do anúncio, wiki e registros de sessão.
 - Entregue: repositório remoto igual ao PC. Observação: a imagem de fundo `app/frontend/public/images/design/graphite-copper-radar.png` tem 2,1 MB; vale comprimir depois se o carregamento pesar.
+
+## [2026-10-10] análise | Layout da versão atual do app
+- Pedido do usuário: "analis a versão atual o layout preciso dele, parte tecnica deixe com pendencia" e, em seguida, "comit e de o push".
+- Feito: página nova [[layout-atual]] com o retrato do layout do commit `150e16f`: esqueleto (menu de 232 px, barra superior de 70 px, conteúdo com rolagem própria), cores dos dois temas, tamanhos de letra, cantos, botões, descrição tela por tela (Visão geral com alturas medidas, Biblioteca e cartão de criativo, dossiê em três colunas com a largura por faixa de janela, demais telas e telas menores), 11 achados de layout em ordem de impacto e 13 pendências técnicas (T1 a T13). Medido pelo código e pela tela inicial aberta em 1536×826, tema escuro.
+- Não feito: nenhuma mudança no código (pedido do usuário). A conferência no navegador ficou só na tela inicial; a captura de `/criativos` travou e depois a extensão do navegador desconectou. Virou a pendência T13.
+- Entregue: análise na wiki, pendências técnicas registradas em [[estado-atual]], commit e push no `main`.

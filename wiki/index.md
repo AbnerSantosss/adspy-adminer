@@ -23,6 +23,7 @@ O objetivo do projeto é minerar anúncios do Meta Ads em tempo real, identifica
 ### 0.0 App construído (Fases 1 a 5 em 04/10/2026, Fase 6 em 07/10/2026) — **o que existe hoje**
 O código está em `app/` (guia de uso em `app/README.md`). Interface em http://127.0.0.1:8000 com `docker compose up -d` dentro de `app/`.
 - [[app-construido-guia-e-arquitetura]] — Como ligar e usar, os 4 contêineres, mapa do código, o que cada tela faz, fluxo de ponta a ponta, operação (backup, e-mail, bloqueio).
+- [[layout-atual]] — **Layout atual do app (10/10/2026).** Esqueleto, medidas, cores, letras, cada tela, o que a análise encontrou e as pendências técnicas T1 a T13 (não mexidas).
 - [[aba-para-modelar]] — **Tela "Para modelar" (09/10/2026).** Criativos com alta chance de modelar e vender: nota de modelagem 0–100 (vende até 60 + dá para modelar até 40), um por produto, abas Todos/Prontos agora, filtros, o que falta em cada cartão.
 - [[resultado-fase-6-execucao]] — **Resultado da Fase 6 (07/10/2026).** Entregas por bloco (mercados, Em alta, alcance da Meta, página de venda e lojas, filtros), verificação, dados reais da coleta internacional, pontos de atenção e o que ficou aberto.
 - [[resultado-fases-1-a-5-execucao]] — Resultado da execução: testes e verificações, hipóteses H1–H7 e medidas, pendências (do usuário e técnicas), desvios do plano e incidente.

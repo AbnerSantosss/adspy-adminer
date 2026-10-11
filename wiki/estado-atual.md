@@ -30,6 +30,8 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ## Onde parou (10/10/2026)
 
+**10/10/2026 (noite) — Análise do layout atual.** Retrato completo do layout em [[layout-atual]]: esqueleto, medidas, cores, cada tela, 11 achados de layout e 13 pendências técnicas (T1 a T13). Nada foi alterado no código, a pedido do usuário. A conferência no navegador ficou só na tela inicial (o navegador automático caiu); as outras telas foram lidas pelo código. **Próximo passo:** o usuário decidir quais achados de layout quer atacar. Commit e push feitos.
+
 **10/10/2026 (noite) — Commit e push feitos** de tudo o que estava sem commit desde 09/10: IA pelo muapi.ai, dossiê em uma tela, polimento de UX, banners e ícones Phosphor, Biblioteca e visualização do anúncio, wiki e registros de sessão. Os avisos "Sem commit" das entradas abaixo já não valem. Ver [[log]].
 
 **10/10/2026 - Biblioteca e visualização do anúncio.** Os atalhos da Biblioteca de anúncios agora parecem botões independentes: cada um tem borda, área clicável e estado selecionado. Ao abrir um anúncio, a publicação aparece à esquerda (anunciante, texto recolhível, vídeo e links para a Biblioteca da Meta e página de venda); um painel de ações fica à direita, acima da lista de criativos do concorrente. Métricas, página de venda e abas do dossiê continuam no centro. O arranjo em três colunas se aplica a partir de 1180 px e empilha em janelas menores. Ícones de ação usam Phosphor duotone. Build e conferência visual no navegador concluídos; sem mudança no backend. Detalhes no [[log]]. Sem commit.
@@ -167,6 +169,7 @@ Feito até agora:
 - EUA e México já com anúncios lidos em 07/10/2026. CO, CL, PE e AR estavam em zero porque as palavras do México gastavam a fatia da LATAM antes: **corrigido em 09/10/2026** (rodízio no agendador). Conferir em Coleta → Execuções depois da próxima janela (08:00–23:00) se CO/CL/PE/AR apareceram; se a fatia continuar curta, dividir a LATAM por país.
 - A fatia diária por mercado ultrapassada em ~7 %: **explicado em 09/10/2026**, é o comportamento esperado (a última palavra entra com qualquer saldo; estouro máximo de um `max_ads`). Nada a corrigir.
 - A nota de modelagem ([[aba-para-modelar]]) só passa de ~85 nos criativos em que a anatomia pela IA rodou: a IA está ligada desde 09/10/2026, basta pedir a análise.
+- **Pendências técnicas da interface (T1 a T13)** levantadas na análise de 10/10/2026, listadas em [[layout-atual]] (seção 5): lentidão da grade de criativos, arte do banner que não aparece no tema escuro, imagem de fundo de 2,1 MB, textos abaixo de 11 px, cores fixas fora do tema, ícones Lucide restantes, entre outras. Nenhuma foi mexida.
 - Medidas F-03 e F-04 do [[plano-v3-paises-em-alta-engajamento-ux]] para fazer 7 dias depois (a partir de 14/10/2026).
 
 ---
