@@ -6,7 +6,7 @@ tags: [layout, interface, ux, analise, frontend]
 
 # Layout atual do app (revisto em 11/10/2026)
 
-Retrato do layout que está no ar depois da correção de 11/10/2026. A primeira versão desta página (10/10/2026, commit `150e16f`) listava 11 achados de layout e 13 pendências técnicas (T1 a T13). Quase todos foram resolvidos na madrugada de 11/10; a seção 4 diz o que aconteceu com cada um e a seção 6 lista o que continua aberto.
+Retrato do layout que está no ar depois da correção de 11/10/2026. A primeira versão desta página (10/10/2026, commit `150e16f`) listava 11 achados de layout e 13 pendências técnicas (T1 a T13). Quase todos foram resolvidos na madrugada de 11/10 e, numa segunda rodada no mesmo dia, também os itens que tinham ficado abertos; a seção 4 diz o que aconteceu com cada achado, a seção 6 o que foi feito na segunda rodada e a seção 7 o que continua aberto.
 
 Como foi medido: Playwright em 13 telas, nas larguras 1536, 1366, 1180 e 390 px, tema escuro, e também tema claro em 1536 px (65 capturas). As medidas abaixo são dessa rodada, com dados reais do banco.
 
@@ -52,10 +52,13 @@ Caixa com borda e cantos de 12 px, margem interna de 16×22 px, título de 26 px
 | Cor de destaque | laranja `hsl(24 95% 61%)` | cobre `hsl(20 85% 39%)` |
 
 - **Tudo por variável de tema.** `index.css` não tem mais cor fixa em hexadecimal; o banner usa as variáveis `--hero*` e segue a mesma paleta grafite e cobre do resto.
-- **Letra:** Inter, carregada pelo Google Fonts (antes o navegador caía na Segoe UI). Sem internet, volta à fonte do sistema. O título do banner continua serifado.
+- **Letra:** Inter, guardada dentro do próprio app (biblioteca `@fontsource-variable/inter`), então funciona sem internet. Antes o navegador caía na Segoe UI. O título do banner continua serifado.
 - **Texto mínimo: 11 px.** Não há texto visível abaixo disso em nenhuma das 65 capturas.
 - **Cantos:** escala única de 6, 8, 10 e 12 px.
-- **Botões:** 40 px (padrão), 36 px (pequeno), 44 px (grande). No celular, links em formato de botão têm no mínimo 44 px.
+- **Botões:** 40 px (padrão), 36 px (pequeno), 44 px (grande). No celular (abaixo de 640 px), botões e links em formato de botão têm no mínimo 44 px (classe `.tap-44`), e caixas de seleção e interruptores têm área de toque de 44 px sem mudar o desenho.
+- **Selos:** cores por variável de tema (`--selo-*` em `index.css`), com tons mais escuros no tema claro para dar leitura.
+- **País:** sigla em etiqueta ("CL", "BR"), com o nome do país na dica (`components/common/CountryTag.tsx`). Emoji de bandeira não é mais usado, porque o Windows não desenha.
+- **Rolagem lateral:** faixas e tabelas que rolam de lado esmaecem a borda do lado onde há mais conteúdo (`hooks/useScrollFade.ts`).
 - **Ícones:** só Phosphor (duotone; os pequenos em traço mais grosso). A biblioteca Lucide foi removida do projeto.
 - **Direção de arte:** grafite e aro de cobre nos dois temas. A imagem de fundo é `graphite-copper-radar.webp` (59 KB; era um PNG de 2,1 MB).
 - **Tema:** gravado no navegador na chave `adspy-tema` (`claro` ou `escuro`).
@@ -85,18 +88,18 @@ Cabeçalho, atalhos (Campeões, Em alta, Em ascensão, Validados…), caixa de f
 A grade carrega em cerca de 1,1 s e marcar uma caixa não trava mais (antes cada clique redesenhava os 48 cartões).
 
 ### Dossiê do anúncio (`/criativos/:id`)
-Três colunas a partir de 1180 px, cada uma rolando por dentro; cabe na altura da tela (756 px em 1536). Abaixo de 1180 px, empilha.
+Três colunas a partir de 1280 px, cada uma rolando por dentro; cabe na altura da tela (756 px em 1536). De 1180 a 1279 px são duas colunas e a página rola. Abaixo de 1180 px, empilha.
 
 | Largura da janela | Esquerda (anúncio) | Centro | Direita (ações + concorrente) |
 | :--- | :--- | :--- | :--- |
-| 1180 a 1279 px | 240 px | o que sobra | 280 px |
+| 1180 a 1279 px | 260 px, presa, rola por dentro | ações, números (4 por linha), página de venda, abas e concorrente, um abaixo do outro | (vai para a coluna do centro) |
 | 1280 a 1535 px | 260 px | o que sobra | 280 px |
 | 1536 px ou mais | 300 px | o que sobra | 320 px |
 
-Entre 1180 e 1535 px os números do centro ficam em 2 colunas. As abas (Evidência, Funil, Irmãos e réplicas, Anatomia, Transcrição, Roteiros) cabem em uma linha em 1536 px.
+Entre 1280 e 1535 px os números do centro ficam em 2 colunas. As abas (Evidência, Funil, Irmãos e réplicas, Anatomia, Transcrição, Roteiros) cabem em uma linha em todas as larguras; de 1280 a 1339 px "Irmãos e réplicas" encurta para "Irmãos (N)".
 
 ### Demais telas
-- **Produtos quentes**, **detalhe da coleção** e **Produto**: mesma grade da Biblioteca (mínimo 260 px, 18 px de espaço).
+- **Produtos quentes**, **detalhe da coleção** e **Produto**: mesma grade da Biblioteca (mínimo 260 px, 18 px de espaço). A tela de Produto mostra 24 criativos por vez, com o botão "Mostrar mais" (um produto com 100 criativos caiu de 17.913 para 5.809 px).
 - **Para modelar:** como a Biblioteca, com abas Todos / Prontos agora. Primeiro cartão a 370 px do topo.
 - **Concorrentes**, **Coleções** e **Esteira:** grade própria de colunas fixas, com os mesmos 18 px de espaço.
 - **Central de coleta:** abas alinhadas à esquerda; as tabelas rolam dentro da própria caixa, sem empurrar a página para o lado.
@@ -144,25 +147,32 @@ Entre 1180 e 1535 px os números do centro ficam em 2 colunas. As abas (Evidênc
 
 ---
 
-## 6. O que continua aberto
+## 6. Segunda rodada (11/10/2026): itens que tinham ficado abertos
 
-Nada disto quebra o uso; são melhorias para uma próxima rodada.
+Feita por um orquestrador em Fable 5.1 com executores em Opus 5.5, a pedido do usuário. Conferida com build, lint (0 erros, 0 avisos) e Playwright (65 de 65 capturas sem problema).
 
-**Layout**
+- **Dossiê:** abas em uma linha em todas as larguras; duas colunas entre 1180 e 1279 px.
+- **Rolagem lateral com sinal visual** nos atalhos da Biblioteca e em todas as tabelas.
+- **Tela de Produto** com "Mostrar mais" (24 por vez).
+- **Celular:** seletor de mercado da tela Lojas em largura total; área de toque de 44 px em caixas de seleção e interruptores.
+- **País em etiqueta** no lugar do emoji de bandeira.
+- **Miniaturas e arquivos do app com cache de 30 dias** (`Cache-Control: public, max-age=2592000, immutable` em `/media` e `/assets`; `app/backend/adspy/api/main.py`, com teste).
+- **Cartão mais leve:** favoritar, menu e dica da nota só são montados no primeiro uso. O número de nós da grade não caiu (cerca de 3.700); o ganho é em componentes React por cartão.
+- **Fonte Inter dentro do app**, sem Google Fonts.
+- **Lint sem avisos** (hooks de `MarketSelect.tsx` foram para `hooks/useMercado.ts`).
+- **Banner:** sem `border-left` e sem animar largura.
+- **Conferência no navegador** das telas de erro, vazio e carregando, de 10 janelas de diálogo, da gaveta do menu no celular e do tema claro em 1366, 1180 e 390 px. Corrigido no caminho: seção E-mail de Configurações sem tela de carregando nem de erro; foco que não voltava ao botão ao fechar um diálogo; "Receitas de filtro" cortando o botão "Aplicar" no celular; textos vermelhos, âmbar e verdes com pouco contraste no tema claro.
+- **Erro antigo corrigido:** favoritar e "não é campeão" não salvavam quando feitos na Biblioteca (`hooks/useCreatives.ts`).
+
+---
+
+## 7. O que continua aberto
+
 - **Nome único do app** (decisão do usuário).
-- Dossiê em 1366 px: as abas quebram em duas linhas; entre 1180 e 1279 px as três colunas ficam apertadas (duas colunas ficariam melhor).
-- Atalhos da Biblioteca e tabela de Lojas rolam de lado sem nenhum sinal visual de que há mais conteúdo.
-- Tela de Produto com muitos criativos fica muito longa (17.900 px com 100 cartões): falta paginar.
-- No celular: seletor de mercado da tela Lojas sem largura total; caixas de seleção (20 px) e interruptores (36×20 px) pequenos para o dedo.
-- Bandeiras de país não aparecem no Windows (sai "AR AR", "CL CL"): o sistema não desenha emoji de bandeira. Trocar por imagem ou só pela sigla (`countryFlag` em `lib/format.ts`).
-
-**Técnica**
-- Miniaturas (`/media/thumbs`) sem cabeçalho de cache: o navegador baixa de novo a cada visita.
-- Botão de favoritar, menu e dica da nota ainda são montados um por cartão; dá para aliviar mais a grade.
-- A fonte Inter vem do Google Fonts; para funcionar sem internet, guardar a fonte junto do app.
-- Regras de 44 px no celular usam seletores frágeis; trocar por uma classe própria.
-- Dois avisos antigos do lint em `MarketSelect.tsx` (não são erro).
-- O projeto não tem `PRODUCT.md` nem `DESIGN.md` para o Impeccable (`/impeccable init` cria os dois).
-
-**Não conferido no navegador**
-- Estados de vazio, erro e carregando; janelas de diálogo; a gaveta do menu aberta no celular; tema claro em 1366, 1180 e 390 px.
+- **Tons dos selos no tema claro:** foram escolhidos tons escuros para dar leitura; é questão de gosto (5 linhas `--selo-*` em `index.css`).
+- "Adicionar à coleção" aberto pelo menu do cartão: ao fechar, o foco do teclado não volta ao cartão.
+- Ícones e blocos que ainda usam cor fixa do Tailwind (coração vermelho, avisos, etiquetas da anatomia em `lib/anatomy.ts`): não são texto; padronizar por variável é trabalho à parte.
+- Abas do dossiê em 1280 px têm só 10 px de folga; uma contagem de 3 dígitos em "Irmãos (N)" pode quebrar a linha.
+- Área de toque de 44 px vale só abaixo de 640 px; tablet com toque fica como antes.
+- O projeto não tem `PRODUCT.md` nem `DESIGN.md` para o Impeccable (`/impeccable init` cria os dois, com perguntas ao usuário).
+- Não conferido: Firefox e Safari; a animação dos pontos do banner em movimento.

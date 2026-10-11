@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner'
 import { COR_ANUNCIOS, SeriesChart } from '@/components/charts/SeriesChart'
 import { CopyButton } from '@/components/common/CopyButton'
+import { CountryTags } from '@/components/common/CountryTag'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { PathsDialog } from '@/components/common/PathsDialog'
@@ -45,19 +46,29 @@ import { useCreativeMedia } from '@/hooks/useCreativeMedia'
 import { useCreative } from '@/hooks/useCreatives'
 import { ApiError, apiJson } from '@/lib/api'
 import { nomeDoProduto } from '@/lib/products'
-import { countryFlag, formatDate, formatName, formatNumber, SEM_DADO } from '@/lib/format'
+import { formatDate, formatName, formatNumber, SEM_DADO } from '@/lib/format'
 import { SELOS } from '@/lib/selos'
 import type { AdItem, CreativeListItem } from '@/lib/types'
 
 /**
  * Moldura e grade do dossiê, usadas tanto no esqueleto de carregamento quanto no conteúdo, para
- * que a tela não "pule" quando os dados chegam. Três colunas a partir de 1180 px
- * (240 / resto com mínimo de 320 / 280), 260/resto/280 a partir de 1280 e 300/resto/320 a partir
- * de 1536; abaixo de 1180 px as colunas empilham.
+ * que a tela não "pule" quando os dados chegam. Abaixo de 1180 px as colunas empilham.
+ * De 1180 a 1279 px são duas colunas (260 / resto) e a página rola: o anúncio fica preso à
+ * esquerda e, à direita, vêm as ações, o centro e os criativos do concorrente, nessa ordem.
+ * A partir de 1280 px são três colunas com a altura travada na tela, cada uma rolando por dentro
+ * (260/resto/280, e 300/resto/320 a partir de 1536).
  */
-const MOLDURA_DO_DOSSIE = 'flex flex-col gap-3 min-[1180px]:h-full min-[1180px]:min-h-0'
+const MOLDURA_DO_DOSSIE = 'flex flex-col gap-3 xl:h-full xl:min-h-0'
 const GRADE_DO_DOSSIE =
-  'grid gap-4 min-[1180px]:min-h-0 min-[1180px]:flex-1 min-[1180px]:grid-cols-[240px_minmax(320px,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px]'
+  'grid gap-4 min-[1180px]:grid-cols-[260px_minmax(0,1fr)] xl:min-h-0 xl:flex-1 xl:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px]'
+
+/**
+ * Faixa de duas colunas (1180 a 1279 px): a coluna do anúncio ocupa as três linhas da direita e
+ * fica presa no topo enquanto a página rola, para o vídeo continuar à vista ao ler as abas. O
+ * limite de altura desconta a barra do topo e as margens da área principal (7rem).
+ */
+const ANUNCIO_PRESO =
+  'min-[1180px]:sticky min-[1180px]:top-0 min-[1180px]:row-span-3 min-[1180px]:max-h-[calc(100dvh-7rem)] min-[1180px]:self-start min-[1180px]:overflow-y-auto min-[1180px]:pr-2 xl:static xl:row-span-1 xl:max-h-none xl:min-h-0 xl:self-auto'
 
 /** Atalho estreito da coluna esquerda (cerca de 100 px): o rótulo quebra em duas linhas em vez de estourar. */
 const ATALHO_ESTREITO = 'h-auto min-h-8 w-full justify-center whitespace-normal px-1 py-1 text-2xs leading-tight'
@@ -105,7 +116,8 @@ function ListaDeAnuncios({ anuncios }: { anuncios: AdItem[] }) {
             Começou em {a.start_date ? formatDate(a.start_date) : SEM_DADO}
             {a.end_date ? ` · terminou em ${formatDate(a.end_date)}` : ''}
             {a.impressions_text ? ` · ${a.impressions_text} impressões (Meta)` : ''}
-            {a.target_countries?.length ? ` · ${a.target_countries.map(countryFlag).join(' ')}` : ''}
+            {a.target_countries?.length ? ' · ' : ''}
+            {a.target_countries?.length ? <CountryTags codes={a.target_countries} /> : null}
           </span>
           <Badge variant={a.is_active ? 'success' : 'secondary'} className="ml-auto">
             {a.is_active ? 'Ativo' : 'Pausado'}
@@ -273,7 +285,7 @@ export default function CreativeDetail() {
 
       <div className={`detail-workspace ${GRADE_DO_DOSSIE}`}>
         {/* Esquerda: anúncio no formato de uma publicação, como aparece no feed. */}
-        <aside className="grid content-start gap-3 rounded-lg border p-3 min-[1180px]:min-h-0 min-[1180px]:overflow-y-auto min-[1180px]:pr-2">
+        <aside className={`grid content-start gap-3 rounded-lg border p-3 ${ANUNCIO_PRESO}`}>
           <div className="flex min-w-0 items-center gap-2">
             <span className="advertiser-avatar" aria-hidden="true">
               {(pagina?.name ?? 'A').slice(0, 1).toUpperCase()}
@@ -287,7 +299,8 @@ export default function CreativeDetail() {
                 <p className="truncate text-sm font-semibold">Anunciante não identificado</p>
               )}
               <p className="text-2xs text-muted-foreground">
-                Anúncio {c.is_active ? 'ativo' : 'pausado'} · {paises.map(countryFlag).join(' ') || 'Meta Ads'}
+                Anúncio {c.is_active ? 'ativo' : 'pausado'} ·{' '}
+                {paises.length > 0 ? <CountryTags codes={paises} max={6} /> : 'Meta Ads'}
               </p>
             </div>
             {c.is_active ? <span className="size-2 rounded-full bg-emerald-500" title="Anúncio ativo" /> : null}
@@ -383,8 +396,8 @@ export default function CreativeDetail() {
         </aside>
 
         {/* Centro: números, página de venda e abas */}
-        <section ref={painelCentralRef} className="flex min-w-0 flex-col gap-3 min-[1180px]:min-h-0 min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 min-[1180px]:grid-cols-2 2xl:grid-cols-4">
+        <section ref={painelCentralRef} className="flex min-w-0 flex-col gap-3 min-[1180px]:col-start-2 min-[1180px]:row-start-2 xl:col-start-auto xl:row-start-auto xl:min-h-0 xl:overflow-y-auto xl:pr-1">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
             <Numero rotulo="Dias ativo">{c.days_active !== null ? formatNumber(c.days_active) : SEM_DADO}</Numero>
             <Numero
               rotulo="Variações ativas"
@@ -400,7 +413,7 @@ export default function CreativeDetail() {
             </Numero>
             <Numero rotulo="Começou em">{c.start_date ? formatDate(c.start_date) : SEM_DADO}</Numero>
             <Numero rotulo="Países" title={paises.join(', ') || undefined}>
-              {paises.length > 0 ? paises.map((p) => `${countryFlag(p)} ${p}`).join('  ') : SEM_DADO}
+              {paises.length > 0 ? <CountryTags codes={paises} max={8} /> : SEM_DADO}
             </Numero>
             <Numero rotulo="Domínio" title={c.link_url ?? undefined}>
               {c.link_url ? (
@@ -446,11 +459,16 @@ export default function CreativeDetail() {
           </div>
 
           <Tabs value={aba} onValueChange={mudarAba}>
-            <TabsList className="h-auto flex-wrap justify-start [&>button]:px-2.5">
+            {/* De 1280 a 1535 px o centro é estreito: abas em 12 px e com menos respiro, para caberem em uma
+                linha em 1366 px; de 1280 a 1339 px o rótulo mais longo ainda encurta para "Irmãos". */}
+            <TabsList className="h-auto flex-wrap justify-start [&>button]:px-2.5 xl:[&>button]:px-1.5 xl:[&>button]:text-xs 2xl:[&>button]:px-2.5 2xl:[&>button]:text-sm">
               <TabsTrigger value="evidencia">Evidência</TabsTrigger>
               <TabsTrigger value="funil">Funil</TabsTrigger>
-              <TabsTrigger value="irmaos">
-                Irmãos e réplicas ({formatNumber(irmaos.length + replicas.length)})
+              <TabsTrigger value="irmaos" title="Irmãos e réplicas" className="gap-1">
+                <span>
+                  Irmãos<span className="xl:hidden min-[1340px]:inline"> e réplicas</span>
+                </span>
+                <span>({formatNumber(irmaos.length + replicas.length)})</span>
               </TabsTrigger>
               <TabsTrigger value="anatomia">Anatomia</TabsTrigger>
               <TabsTrigger value="transcricao">Transcrição</TabsTrigger>
@@ -590,14 +608,16 @@ export default function CreativeDetail() {
           </Tabs>
         </section>
 
-        {/* Direita: atalhos claros, como no painel de ações da referência, e outros anúncios do concorrente. */}
-        <aside className="flex flex-col gap-3 rounded-lg border p-3 min-[1180px]:min-h-0 min-[1180px]:overflow-hidden">
-          <section className="grid shrink-0 gap-2 rounded-lg border bg-background/60 p-3">
+        {/* Direita: atalhos claros, como no painel de ações da referência, e outros anúncios do concorrente.
+            Na faixa de duas colunas a moldura some (contents) e os dois blocos entram na coluna do centro:
+            as ações acima dele, o concorrente abaixo. */}
+        <aside className="flex flex-col gap-3 rounded-lg border p-3 min-[1180px]:contents xl:flex xl:min-h-0 xl:overflow-hidden">
+          <section className="grid shrink-0 gap-2 rounded-lg border bg-background/60 p-3 min-[1180px]:col-start-2 min-[1180px]:row-start-1">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ações do anúncio</h2>
               <span className="text-2xs text-muted-foreground">{c.is_active ? 'Em veiculação' : 'Pausado'}</span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 min-[1180px]:grid-cols-3 xl:grid-cols-2">
               {pagina ? (
                 <Button
                   asChild
@@ -658,8 +678,8 @@ export default function CreativeDetail() {
               </Button>
             </div>
           </section>
-          <section className="flex min-h-0 flex-1 flex-col rounded-lg border bg-background/60 p-3">
-            <CompetitorCreatives page={pagina} currentId={c.id} className="h-[28rem] min-[1180px]:h-full" />
+          <section className="flex min-h-0 flex-1 flex-col rounded-lg border bg-background/60 p-3 min-[1180px]:col-start-2 min-[1180px]:row-start-3">
+            <CompetitorCreatives page={pagina} currentId={c.id} className="h-[28rem] xl:h-full" />
           </section>
         </aside>
       </div>

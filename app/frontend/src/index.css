@@ -36,6 +36,12 @@
     --hero-muted: 240 4% 34%;
     --hero-border: 240 6% 82%;
     --success: 158 64% 34%;
+    /* Selos: tons escuros no tema claro, para o texto ter contraste sobre o fundo clarinho do selo. */
+    --selo-campeao: 40 88% 25%;
+    --selo-ascensao: 22 90% 36%;
+    --selo-validado: 142 72% 25%;
+    --selo-teste: 240 4% 40%;
+    --selo-excampeao: 258 30% 42%;
     --shadow: 220 25% 20%;
   }
 
@@ -65,6 +71,11 @@
     --hero-muted: 220 6% 72%;
     --hero-border: 220 6% 25%;
     --success: 158 56% 46%;
+    --selo-campeao: 44 80% 46%;
+    --selo-ascensao: 25 95% 53%;
+    --selo-validado: 142 71% 45%;
+    --selo-teste: 240 4% 46%;
+    --selo-excampeao: 258 25% 59%;
     --shadow: 0 0% 0%;
   }
 
@@ -82,7 +93,7 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family:
-      Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+      'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
       sans-serif;
   }
 }
@@ -112,7 +123,7 @@
   .sidebar-market { display: grid; gap: 6px; padding: 0 16px 14px; }
   .sidebar-market > span { color: hsl(var(--muted-foreground)); font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 650; margin-left: 9px; }
   .sidebar-market > div { max-width: none; width: 100%; }
-  .nav-item { display: flex; align-items: center; min-height: 43px; gap: 11px; padding: 10px 11px; border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 12px; font-weight: 550; color: hsl(var(--muted-foreground)); transition: color .15s, background .15s; }
+  .nav-item { display: flex; align-items: center; min-height: 44px; gap: 11px; padding: 10px 11px; border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 12px; font-weight: 550; color: hsl(var(--muted-foreground)); transition: color .15s, background .15s; }
   .nav-item:hover { color: hsl(var(--foreground)); background: hsl(var(--accent)); }
   .nav-item.is-active { background: hsl(var(--primary) / .10); color: hsl(var(--primary)); border-color: hsl(var(--primary) / .2); }
   .nav-item.is-active::after { content: ''; height: 5px; width: 5px; border-radius: 50%; background: currentColor; margin-left: auto; }
@@ -148,7 +159,7 @@
   .overview-carousel-copy { position: relative; z-index: 2; max-width: min(48%, 640px); padding: 22px 28px 22px 36px; }
   .overview-carousel-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin: 0 0 10px; color: hsl(var(--primary)); font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
   .overview-carousel-kicker > span { width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--primary)); box-shadow: 0 0 0 4px hsl(var(--primary) / .14); }
-  .overview-carousel-category { margin-left: 3px; padding-left: 10px; border-left: 2px solid hsl(var(--primary) / .7); color: hsl(var(--hero-muted)); font-size: 11px; font-weight: 650; letter-spacing: .9px; }
+  .overview-carousel-category { margin-left: 3px; padding-left: 12px; box-shadow: inset 2px 0 0 hsl(var(--primary) / .7); color: hsl(var(--hero-muted)); font-size: 11px; font-weight: 650; letter-spacing: .9px; }
   .overview-carousel-copy h1 { max-width: 24ch; min-height: 1.14em; margin: 0; color: hsl(var(--hero-foreground)); font-family: Georgia, 'Times New Roman', serif; font-size: clamp(25px, 2.1vw, 30px); font-weight: 500; letter-spacing: -.8px; line-height: 1.14; text-wrap: balance; animation: radar-copy-enter .34s ease-out both; }
   @keyframes radar-copy-enter { from { opacity: .5; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
   .overview-carousel-description { max-width: 500px; margin: 8px 0 14px; color: hsl(var(--hero-muted)); font-size: 12px; line-height: 1.55; }
@@ -159,8 +170,9 @@
   .overview-carousel-count i { margin: 0 4px; color: hsl(var(--hero-muted)); font-style: normal; }
   .overview-carousel-dots { display: flex; align-items: center; margin: 0 3px; }
   .overview-carousel-dots button { display: grid; place-items: center; width: 20px; height: 32px; padding: 0; border: 0; background: transparent; }
-  .overview-carousel-dots button::before { content: ''; width: 6px; height: 6px; border-radius: 99px; background: hsl(var(--hero-foreground) / .42); transition: width .2s, background .2s; }
-  .overview-carousel-dots button.is-active::before { width: 19px; background: hsl(var(--primary)); }
+  /* O ponto tem sempre 19 px; o recorte mostra só os 6 px do meio e abre no ativo (não anima largura). */
+  .overview-carousel-dots button::before { content: ''; width: 19px; height: 6px; clip-path: inset(0 6.5px round 99px); background: hsl(var(--hero-foreground) / .42); transition: clip-path .2s, background .2s; }
+  .overview-carousel-dots button.is-active::before { clip-path: inset(0 0 round 99px); background: hsl(var(--primary)); }
   .overview-carousel-arrow { display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid hsl(var(--hero-border)); border-radius: 50%; background: hsl(var(--hero-2) / .7); color: hsl(var(--hero-foreground)); transition: background .15s, border-color .15s; }
   .overview-carousel-arrow:hover { border-color: hsl(var(--primary) / .7); background: hsl(var(--primary) / .16); }
   .dashboard-panel { display: grid; min-width: 0; gap: 32px; }
@@ -277,12 +289,16 @@
   @media(max-width: 639px) {
     .page-heading { padding: 14px 16px; }
     .page-heading h1 { font-size: 22px; }
-    .creative-card > a[target=_blank] { min-height: 44px; }
-    a.inline-flex.h-9, a.inline-flex.h-10, a.inline-flex.min-h-8 { min-height: 44px; }
     .overview-carousel-cta { min-height: 44px; }
     .pagination-controls { width: 100%; justify-content: space-between; gap: 4px; }
     .pagination-controls button { padding-inline: 8px; gap: 4px; }
     .pagination-controls > span { min-width: 0; font-size: 12px; }
     .creative-card > div.absolute button { min-width: 40px; }
   }
+}
+
+/* Alvo de toque de 44 px no celular. Fica fora das camadas, depois dos utilitários, para valer
+   também sobre um `min-h-*` do próprio elemento. O Button já traz a classe; links soltos a recebem à mão. */
+@media(max-width: 639px) {
+  .tap-44 { min-height: 44px; }
 }

@@ -191,13 +191,6 @@ export function countryName(code: string): string {
   return PAISES[code.toUpperCase()] ?? code.toUpperCase()
 }
 
-/** Emoji de bandeira a partir do código de país de duas letras. */
-export function countryFlag(code: string): string {
-  const c = code.toUpperCase()
-  if (!/^[A-Z]{2}$/.test(c)) return '🌐'
-  return String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0)))
-}
-
 const FORMATOS: Record<string, string> = {
   video: 'Vídeo',
   image: 'Imagem',

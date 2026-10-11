@@ -382,3 +382,172 @@
   - Rodada final do Playwright, refeita pelo orquestrador depois de novo build: 65 de 65 capturas sem problema (sem erro de console, sem texto abaixo de 11 px, sem rolagem horizontal de página); tela inicial com 2.017 px e primeiro criativo a 489 px do topo; Biblioteca em 1,1 s e sem tarefa longa ao marcar caixa. Build ok; lint com 0 erros e os 2 avisos antigos de `MarketSelect.tsx`. Nenhuma referência a `lucide-react` no código.
 - Não feito: o nome único do app (decisão do usuário). Itens que ficaram abertos estão em [[layout-atual]], seção 6 (abas do dossiê em duas linhas em 1366 px, tela de Produto sem paginação, bandeiras de país no Windows, miniaturas sem cache, alvos de toque pequenos no celular). Não conferidos no navegador: estados de vazio, erro e carregando, diálogos, gaveta do menu no celular e tema claro abaixo de 1536 px.
 - Entregue: interface corrigida e no ar em http://127.0.0.1:8000 (só frontend; backend e banco intactos), [[layout-atual]] reescrita com o estado novo, [[estado-atual]] atualizado, commit e push no `main`.
+
+## [2026-10-11] interface | Correção dos itens que ficaram abertos em layout-atual
+- Pedido do usuário: "liguei o doker faça todas as correções utilixe o Playwright ou o claude in crome para te ajudar crie umagente orquetrador usando o fabel 5.1 e os agentes que vão executar que sejam opus 5.5".
+- Plano: um orquestrador em Fable 5.1 (pedido explícito do usuário, exceção à regra de não delegar em Fable) dispara executores em Opus 5.5 com arquivos que não se cruzam. Escopo: os itens da seção 6 de [[layout-atual]] (abas e colunas do dossiê, sinal de rolagem lateral, paginação da tela de Produto, toque no celular, bandeiras no Windows, cache das miniaturas, peso por cartão, fonte Inter local, seletores de 44 px, avisos de lint, avisos do banner) e a conferência das telas não vistas. Fora: nome do app (decisão do usuário). Validação com Playwright. Sem commit (não pedido).
+- Andamento: orquestrador disparado; app no ar (Docker ligado pelo usuário).
+- Feito (4 executores Opus em paralelo e mais 1 em segunda onda): dossiê com abas em uma linha e duas colunas entre 1180 e 1279 px; borda esmaecida nas faixas e tabelas que rolam de lado; tela de Produto com "Mostrar mais" (de 17.913 para 5.809 px); seletor de mercado de Lojas em largura total e área de toque de 44 px no celular; país em etiqueta no lugar do emoji de bandeira; cache de 30 dias em `/media` e `/assets` (`app/backend/adspy/api/main.py`, com teste; API reiniciada); favoritar, menu e dica da nota montados só no primeiro uso; fonte Inter dentro do app (`@fontsource-variable/inter` 5.3.0, única biblioteca instalada); classe `.tap-44`; lint sem avisos; banner sem `border-left` e sem animar largura. Na conferência das telas não vistas, corrigidos: seção E-mail sem tela de carregando e de erro, foco que não voltava ao fechar diálogo, "Receitas de filtro" cortando "Aplicar" no celular, selos e textos coloridos com pouco contraste no tema claro. Erro antigo corrigido: favoritar e "não é campeão" não salvavam na Biblioteca.
+- Conferido pelo orquestrador principal: build ok; lint com 0 erros e 0 avisos; Playwright 65 de 65 capturas sem problema; `curl -I` numa miniatura mostra o cabeçalho de cache; capturas do dossiê em 1366 e 1180 px, Lojas em 390 px e Biblioteca no tema claro olhadas.
+- Não feito: nome do app (decisão do usuário); `PRODUCT.md` e `DESIGN.md` do Impeccable (pedem perguntas ao usuário); o que mais ficou aberto está em [[layout-atual]], seção 7. Não conferido: Firefox e Safari.
+- Entregue: interface no ar em http://127.0.0.1:8000, [[layout-atual]] e [[estado-atual]] atualizados. Commit e push feitos no `main` logo depois, a pedido do usuário. Sobra de teste: 3 fichas do criativo 37184 em `app/data/export/`.
+
+## [2026-10-11] sessao | Correção dos itens abertos do layout (orquestrador Fable 5.1, executores Opus 5.5)
+
+### Pedido
+- [madrugada] "pode disparar um agente orquetrador e uma onda de subagentes para realiar todas as tarefas" (os 11 achados e as pendências T1 a T13 de [[layout-atual]]). Acréscimos na mesma rodada: agente de UX com o Impeccable no fim; autorização para concluir sem o usuário e instalar o que fosse preciso; validar com Playwright; commit e push ao final. **Tudo isso foi concluído** (commit `3bd7925`, já no GitHub); detalhes na entrada "interface | Correção dos achados de layout e das pendências T1 a T13" acima.
+- [dia] "liguei o doker faça todas as correções utilixe o Playwright ou o claude in crome para te ajudar crie umagente orquetrador usando o fabel 5.1 e os agentes que vão executar que sejam opus 5.5"
+- [01:03] Usuário chamou /pc-desligou: salvar na wiki o que ele pedir, o que for respondido e o que for sendo feito, para continuar se o PC travar ou desligar.
+
+### Andamento
+- [dia] App conferido no ar (http://127.0.0.1:8000 responde 200; contêineres api, db, worker-coleta e worker-geral rodando).
+- [dia] Linha "Entrega esperada" acrescentada em `registro/sessoes/2026-10-10_2342_86007170.md`.
+- [dia] Orquestrador disparado em Fable 5.1 (tarefa completa na tabela de agentes abaixo). Decisão: usar Fable no orquestrador por pedido explícito do usuário, apesar da regra antiga de só delegar em Opus ou Haiku; executores continuam em Opus.
+- [dia] Entrada "interface | Correção dos itens que ficaram abertos em layout-atual (em andamento)" criada neste log e nota "EM ANDAMENTO" em `wiki/estado-atual.md`.
+- [01:03] Modo /pc-desligou ligado; esta entrada criada com o passado reconstituído.
+
+### Resposta
+- [dia] Ao usuário: rodada em andamento; escopo = seção 6 de [[layout-atual]] menos o nome do app; validação com build, lint e Playwright; sem commit nem push porque não foi pedido desta vez.
+- [01:03] Ao usuário: modo ligado, gravando em `wiki/log.md`.
+
+### Estado
+Gravado em: 2026-10-11 01:03
+
+**Plano**
+- [x] Rodada 1 (achados e T1 a T13) — no ar e no GitHub, commit `3bd7925`; estado descrito em `wiki/guias-de-implementacao/layout-atual.md`.
+- [~] Rodada 2: corrigir os itens da seção 6 de `layout-atual.md` — orquestrador rodando; nenhum resultado recebido ainda. Não se sabe quais arquivos ele já alterou: conferir com `git status`.
+- [ ] Conferir o resultado por conta própria: `npm run build` e `npm run lint` em `app/frontend`; Playwright; olhar capturas.
+- [ ] Atualizar `wiki/guias-de-implementacao/layout-atual.md` (seções 3 e 6), `wiki/estado-atual.md` (trocar "EM ANDAMENTO" por concluído) e fechar a entrada "interface" deste log.
+- [ ] Resumo final ao usuário. Commit e push só se ele pedir.
+
+**Agentes**
+| Agente | Modelo | Tarefa | Grava em | Situação | Resultado |
+|--------|--------|--------|----------|----------|-----------|
+| Orquestrador das correções abertas | Fable 5.1 | Não edita código: divide o trabalho entre executores Opus 5.5 com arquivos que não se cruzam, integra e valida. Itens: (1) dossiê `pages/CreativeDetail.tsx`: abas em uma linha em 1366 px e duas colunas entre 1180 e 1279 px; (2) sinal visual de rolagem lateral nos atalhos da Biblioteca e na tabela de Lojas; (3) paginar ou "mostrar mais" na tela de Produto (`/produtos/2895`, 100 cartões); (4) celular 390 px: seletor de mercado de Lojas em largura total, área de toque maior em caixas de seleção e interruptores; (5) bandeiras de país no Windows (`countryFlag` em `src/lib/format.ts`), sem depender de internet; (6) `Cache-Control` em `/media/thumbs` (backend); (7) `FavoriteButton`, `CreativeMenu`, `ScoreHover` montados sob demanda; (8) fonte Inter guardada no app em vez do Google Fonts; (9) regras de 44 px do `index.css` por classe própria; (10) dois avisos de lint em `MarketSelect.tsx`; (11) banner: `border-left` de `.overview-carousel-category` e `transition: width` dos pontos; (12) conferir no navegador estados vazio, erro, carregando, diálogos, gaveta do menu no celular e tema claro em 1366, 1180 e 390 px. Regras: só ícones Phosphor, cores por variável de tema, texto mínimo 11 px, LF, sem tocar no nome do app, em `app/.env`, `app/data/`, wiki ou `registro/`; sem commit. Validação: build, lint (meta 0 avisos), `node validar.mjs rodada4 completo` na pasta temporária do Playwright, `curl -I` numa miniatura. | código em `app/frontend` e `app/backend`; relatório só na conversa | rodando | aguardando |
+
+**Processos em segundo plano**
+- Docker Desktop com o compose de `app/` (api, db, worker-coleta, worker-geral): rodando. Se o PC reiniciar, abrir o Docker Desktop e rodar `docker compose up -d` em `app/`.
+
+**Decisões e pendências com o usuário**
+- Orquestrador em Fable 5.1 e executores em Opus 5.5: pedido explícito do usuário para esta rodada.
+- Pode instalar o que for preciso (autorização dada na madrugada).
+- Commit e push: NÃO pedidos nesta rodada; perguntar ou esperar o pedido.
+- Nome único do app ("AdSpy." ou "Adminer Abner"): decisão do usuário, sem resposta; não mexer.
+
+**Para continuar**
+Se a sessão cair aqui, o orquestrador e os executores morrem junto e o relatório deles se perde. Passos: (1) `git status` e `git diff --stat` na raiz para ver o que já foi alterado desde o commit `3bd7925`; (2) em `app/frontend`, `npx tsc -b --noEmit`, `npm run build` e `npm run lint` para saber se o que ficou está inteiro; (3) comparar com os 12 itens da tabela acima e disparar de novo só o que faltar, com a mesma tarefa; (4) o Playwright fica numa pasta temporária da sessão (`%LOCALAPPDATA%Tempclaude...scratchpadpw`, roteiro `validar.mjs`); se ela tiver sumido, reinstalar com `npm i playwright` e `npx playwright install chromium` numa pasta fora do projeto e refazer o roteiro (13 telas listadas em [[layout-atual]], larguras 1536, 1366, 1180 e 390, temas claro e escuro); (5) atualizar a wiki e avisar o usuário.
+
+### Pedido
+- [01:04] "ok vc tem permissão pra baixar instalar bibliotecas se necessario, que deixe o projeto mais profissional"
+
+### Andamento
+- [01:04] Autorização repassada ao orquestrador (que continua rodando): pode instalar bibliotecas quando resolverem um item da lista de forma mais sólida; sem trocar a base do projeto nem instalar por instalar.
+
+### Resposta
+- [01:04] Ao usuário: autorização registrada e repassada ao orquestrador; cada biblioteca instalada vai aparecer no resumo final com o motivo.
+
+### Andamento
+- [02:16] Orquestrador concluiu (4 executores Opus em paralelo + 1 na segunda onda). Relato dele, ainda NÃO reconferido por mim:
+  - 1 Dossiê: abas em uma linha em todas as larguras; de 1180 a 1279 px passou a duas colunas (anúncio preso à esquerda, 260 px; resto à direita, página rola). `pages/CreativeDetail.tsx`.
+  - 2 Rolagem lateral: `hooks/useScrollFade.ts` novo (esmaece a borda do lado que tem conteúdo escondido), nos atalhos da Biblioteca e em toda tabela (`ui/table.tsx`).
+  - 3 Tela de Produto: 24 cartões por vez com "Mostrar mais"; `/produtos/2895` de 17.913 para 5.809 px. `pages/ProductDetail.tsx`.
+  - 4 Celular: seletor de mercado de Lojas em largura total; caixas de seleção e interruptores com área de toque de 44 px abaixo de 640 px (`ui/checkbox.tsx`, `ui/switch.tsx`).
+  - 5 Bandeiras: `components/common/CountryTag.tsx` novo (sigla em etiqueta com o nome do país na dica); `countryFlag` removida de `lib/format.ts`.
+  - 6 Cache: `app/backend/adspy/api/main.py` com `Cache-Control: public, max-age=2592000, immutable` em `/media` e `/assets`; teste em `app/backend/tests/test_media_range.py`; `docker compose restart api`.
+  - 7 Favoritar, menu e dica da nota montados só no primeiro uso (`CreativeActions.tsx`, `ScoreBreakdown.tsx`). Nós da grade não caíram (3.596 para 3.695 por causa das etiquetas de país); ganho é em componentes React.
+  - 8 Fonte Inter local: biblioteca `@fontsource-variable/inter` 5.3.0 (única instalada); `index.html` sem Google Fonts.
+  - 9 Classe `.tap-44` no lugar dos seletores frágeis. 10 Lint: hooks de `MarketSelect.tsx` movidos para `hooks/useMercado.ts`, 0 avisos. 11 Banner: `box-shadow` no lugar de `border-left`, `clip-path` no lugar de `transition: width`.
+  - 12 Conferência no navegador (erro, vazio, carregando, 10 diálogos, gaveta do menu, tema claro em 1366/1180/390) com correções: seção E-mail de Configurações sem esqueleto nem erro; foco não voltava ao botão ao fechar diálogo (`ui/dialog.tsx`, `ui/sheet.tsx`); "Receitas de filtro" cortava "Aplicar" em 390; selos com cor fixa viraram variáveis `--selo-*`; textos vermelho/âmbar/verde com contraste ruim no claro ajustados em 13 arquivos.
+  - Bug antigo achado e corrigido: favoritar e "não é campeão" não salvavam na Biblioteca (`hooks/useCreatives.ts` quebrava ao atualizar a consulta de contagens).
+  - Validação relatada: build ok; lint 0 erros e 0 avisos; Playwright `rodada6` 65 de 65 ok; `curl -I` com o cabeçalho de cache.
+  - Ficou aberto: nome do app; tons dos selos no tema claro (gosto, 5 linhas `--selo-*` em `index.css`); foco ao fechar "Adicionar à coleção" aberto pelo menu do cartão; ícones com cor fixa do Tailwind; `PRODUCT.md`/`DESIGN.md`; folga de 10 px nas abas do dossiê em 1280 px; toque de 44 px só abaixo de 640 px; não visto em Firefox/Safari.
+  - Efeito colateral do teste: o clique em "Exportar ficha" gravou 3 fichas do criativo 37184 em `app/data/export/` (não apagadas).
+
+### Estado
+Gravado em: 2026-10-11 02:16
+
+**Plano**
+- [x] Rodada 1 — commit `3bd7925`, no GitHub.
+- [x] Rodada 2: orquestrador e executores terminaram — mudanças no disco, sem commit (ver `git status`).
+- [~] Conferir por conta própria: build, lint, Playwright, cabeçalho de cache, capturas — começando agora.
+- [ ] Atualizar `wiki/guias-de-implementacao/layout-atual.md` (seções 2, 3 e 6), `wiki/estado-atual.md` e fechar a entrada "interface" deste log.
+- [ ] Resumo final ao usuário. Commit e push só se ele pedir.
+
+**Agentes**
+| Agente | Modelo | Tarefa | Grava em | Situação | Resultado |
+|--------|--------|--------|----------|----------|-----------|
+| Orquestrador das correções abertas | Fable 5.1 (executores Opus 5.5) | os 12 itens da seção 6 de layout-atual | código em `app/frontend` e `app/backend` | concluído | 12 de 12 relatados como resolvidos; resumo no Andamento acima |
+
+**Processos em segundo plano**
+- Docker com o compose de `app/`: rodando (a API foi reiniciada pelo executor do item 6).
+
+**Decisões e pendências com o usuário**
+- Pode instalar bibliotecas que deixem o projeto mais profissional (dito às 01:0x).
+- Commit e push: não pedidos nesta rodada.
+- Nome único do app e tons dos selos no tema claro: decisão do usuário.
+
+**Para continuar**
+Nenhum agente rodando. Se cair aqui: em `app/frontend` rodar `npm run build` e `npm run lint`; conferir http://127.0.0.1:8000; atualizar a wiki com o Andamento acima (layout-atual seções 2, 3 e 6; estado-atual; entrada "interface" deste log) e dar o resumo ao usuário, perguntando se quer commit e push.
+
+### Andamento
+- [02:21] Reconferido por mim: `npm run build` ok; `npm run lint` com 0 erros e 0 avisos; `node validar.mjs conferencia completo` com 65 de 65 linhas ok; `curl -I` em `/media/thumbs/10001.webp` com `cache-control: public, max-age=2592000, immutable`; nenhuma referência a `lucide-react` nem ao Google Fonts. Capturas olhadas: dossiê 1366 e 1180, Lojas 390, Biblioteca 1536 no tema claro.
+- [02:21] Wiki atualizada: `wiki/guias-de-implementacao/layout-atual.md` (seções 2 e 3 corrigidas; seção 6 nova com a segunda rodada; seção 7 com o que continua aberto), `wiki/estado-atual.md` (rodada concluída; pendências 15 e 16), `wiki/index.md`, e a entrada "interface" deste log fechada.
+
+### Resposta
+- [02:21] Ao usuário: os 12 itens foram resolvidos e reconferidos; uma biblioteca instalada (Inter local); erro antigo de favoritar corrigido; ficam com ele o nome do app, os tons dos selos no tema claro e a decisão de commit e push.
+
+### Estado
+Gravado em: 2026-10-11 02:21
+
+**Plano**
+- [x] Rodada 1 — commit `3bd7925`, no GitHub.
+- [x] Rodada 2 — código no disco, sem commit.
+- [x] Conferência própria (build, lint, Playwright, cache, capturas).
+- [x] Wiki atualizada.
+- [x] Resumo final ao usuário.
+- [ ] Commit e push da rodada 2 — só se o usuário pedir.
+
+**Agentes**
+| Agente | Modelo | Tarefa | Grava em | Situação | Resultado |
+|--------|--------|--------|----------|----------|-----------|
+| Orquestrador das correções abertas | Fable 5.1 (executores Opus 5.5) | os 12 itens abertos | código em `app/frontend` e `app/backend` | concluído | 12 de 12 resolvidos e reconferidos |
+
+**Processos em segundo plano**
+- Docker com o compose de `app/`: rodando.
+
+**Decisões e pendências com o usuário**
+- Sem resposta ainda: quer commit e push da rodada 2? Qual o nome único do app? Gostou dos tons dos selos no tema claro?
+
+**Para continuar**
+Nada em andamento. Se o usuário pedir commit e push: conferir que `app/.env` e `app/data/` não entram, `git add -A`, commit com a linha de coautoria e `git push origin main`.
+
+### Pedido
+- [09:03] "comit e salve tudo na wiki e de o push, assim que abrir novamente vc me lembra exatamente \" o que fica pra vc\""
+
+### Andamento
+- [09:03] `wiki/estado-atual.md`: bloco novo "O que fica para você (11/10/2026)" no topo das Pendências, com a instrução de lembrar o usuário primeiro ao abrir a sessão (nome do app, tons dos selos no tema claro, 3 fichas de teste em `app/data/export/`, olhar as telas, detalhes abertos da seção 7 de [[layout-atual]], Docker ao entrar).
+- [09:03] Conferido que `app/.env` e `app/data/` não entram; commit da segunda rodada e `git push origin main`.
+
+### Resposta
+- [09:03] Ao usuário: commit e push feitos; a lista "O que fica para você" está gravada e será a primeira coisa mostrada na próxima sessão.
+
+### Estado
+Gravado em: 2026-10-11 09:03
+
+**Plano**
+- [x] Rodada 1 — commit `3bd7925`.
+- [x] Rodada 2 — corrigida, conferida, commit e push no `main` (conferir com `git log -1` e `git status -sb`).
+- [x] Wiki atualizada, com o lembrete para a próxima sessão.
+
+**Agentes**
+nenhum rodando.
+
+**Processos em segundo plano**
+- Docker com o compose de `app/`: rodando.
+
+**Decisões e pendências com o usuário**
+- Ao abrir a próxima sessão, lembrar exatamente o bloco "O que fica para você" de `wiki/estado-atual.md`.
+- Sem resposta ainda: nome único do app; se gostou dos tons dos selos no tema claro.
+
+**Para continuar**
+Nada em andamento. Se `git status -sb` mostrar commits à frente do `origin/main`, rodar `git push origin main`. Na próxima sessão: mostrar ao usuário o bloco "O que fica para você".

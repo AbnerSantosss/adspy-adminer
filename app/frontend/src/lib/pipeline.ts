@@ -11,7 +11,7 @@ export const ETAPAS: { key: PipelineStageKey; label: string; ajuda: string }[] =
 
 export const PRIORIDADES: { value: PipelinePriority; label: string; curto: string; classe: string }[] = [
   { value: 'baixa', label: 'Prioridade baixa', curto: 'Baixa', classe: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' },
-  { value: 'media', label: 'Prioridade média', curto: 'Média', classe: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
+  { value: 'media', label: 'Prioridade média', curto: 'Média', classe: 'bg-amber-500/15 text-amber-700 dark:text-amber-400' },
   { value: 'alta', label: 'Prioridade alta', curto: 'Alta', classe: 'bg-red-500/15 text-red-600 dark:text-red-400' },
 ]
 

@@ -27,7 +27,8 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
 import { CompactCreativeCard } from '@/components/creative/CompactCreativeCard'
 import { CreativeCard } from '@/components/creative/CreativeCard'
-import { MarketSelect, useNomeDoMercado } from '@/components/layout/MarketSelect'
+import { MarketSelect } from '@/components/layout/MarketSelect'
+import { useNomeDoMercado } from '@/hooks/useMercado'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { OverviewIntro } from '@/components/layout/OverviewIntro'
 import { ProductImage } from '@/components/product/ProductCardView'
@@ -288,13 +289,13 @@ function ResumoDaColeta({ coleta }: { coleta: NonNullable<TodayData['collect']> 
         Situação:{' '}
         <span className="font-semibold">
           {pausada ? (
-            <span className="text-red-500">bloqueada até {formatDateTime(pausa)}</span>
+            <span className="text-destructive">bloqueada até {formatDateTime(pausa)}</span>
           ) : (coleta.failing_streak ?? 0) > 0 ? (
-            <span className="text-amber-500">
+            <span className="text-amber-700 dark:text-amber-400">
               {coleta.failing_streak} {coleta.failing_streak === 1 ? 'falha seguida' : 'falhas seguidas'}
             </span>
           ) : (
-            <span className="text-emerald-500">tudo certo</span>
+            <span className="text-emerald-700 dark:text-emerald-400">tudo certo</span>
           )}
         </span>
       </span>
@@ -553,11 +554,11 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
                   >
                     <span className="min-w-0 truncate font-medium">{c.name}</span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">
-                      <span className="text-emerald-500">+{c.new_ads} {c.new_ads === 1 ? 'novo' : 'novos'}</span>
+                      <span className="text-emerald-700 dark:text-emerald-400">+{c.new_ads} {c.new_ads === 1 ? 'novo' : 'novos'}</span>
                       {' · '}
                       <span className="text-red-500">−{c.paused_ads} {c.paused_ads === 1 ? 'pausado' : 'pausados'}</span>
                       {' · '}
-                      <span className="text-amber-500">↑{c.scaled} {c.scaled === 1 ? 'escalado' : 'escalados'}</span>
+                      <span className="text-amber-700 dark:text-amber-400">↑{c.scaled} {c.scaled === 1 ? 'escalado' : 'escalados'}</span>
                     </span>
                   </Link>
                 </li>

@@ -159,7 +159,7 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
       </div>
 
       <div className="mt-auto border-t pt-4">
-        <Button variant="ghost" className="text-red-500 hover:text-red-500" onClick={() => setConfirmando(true)}>
+        <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmando(true)}>
           <Trash weight="duotone" />
           Tirar da esteira
         </Button>

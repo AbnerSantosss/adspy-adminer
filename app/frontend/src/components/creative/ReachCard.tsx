@@ -1,5 +1,6 @@
+import { CountryTag, CountryTags } from '@/components/common/CountryTag'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { countryFlag, countryName, formatActiveTime, formatNumber, SEM_DADO } from '@/lib/format'
+import { countryName, formatActiveTime, formatNumber, SEM_DADO } from '@/lib/format'
 import type { ReachInfo } from '@/lib/types'
 
 function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
@@ -58,7 +59,7 @@ export function ReachCard({ reach }: { reach: ReachInfo | null | undefined }) {
             {reach?.page_like_count != null ? formatNumber(reach.page_like_count) : <SemDado />}
           </Linha>
           <Linha rotulo="Países confirmados">
-            {confirmados.length ? confirmados.map((p) => `${countryFlag(p)} ${p}`).join('  ') : <SemDado />}
+            {confirmados.length ? <CountryTags codes={confirmados} /> : <SemDado />}
           </Linha>
         </dl>
 
@@ -74,8 +75,8 @@ export function ReachCard({ reach }: { reach: ReachInfo | null | undefined }) {
                 <ul className="grid gap-1.5">
                   {paisesEu.slice(0, 8).map(([pais, n]) => (
                     <li key={pais} className="grid grid-cols-[9rem_1fr_5rem] items-center gap-2 text-xs">
-                      <span className="truncate">
-                        {countryFlag(pais)} {countryName(pais)}
+                      <span className="truncate" title={countryName(pais)}>
+                        <CountryTag code={pais} withName />
                       </span>
                       <span className="h-1.5 overflow-hidden rounded-full bg-muted">
                         <span

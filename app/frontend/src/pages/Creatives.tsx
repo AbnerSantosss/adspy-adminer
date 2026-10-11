@@ -8,7 +8,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
 import { FilterBar } from '@/components/filters/FilterBar'
 import { RecipesMenu } from '@/components/filters/RecipesMenu'
-import { useNomeDoMercado } from '@/components/layout/MarketSelect'
+import { useNomeDoMercado } from '@/hooks/useMercado'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -16,6 +16,7 @@ import { Select } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCreativeCounts, useCreatives } from '@/hooks/useCreatives'
+import { useScrollFade } from '@/hooks/useScrollFade'
 import {
   abaRapidaAtual,
   activeFilterCount,
@@ -42,6 +43,8 @@ export default function Creatives() {
   const { data, isPending, isError, error, refetch, isPlaceholderData } = useCreatives(filters)
   const contagens = useCreativeCounts(filters).data
   const [selecionados, setSelecionados] = useState<Set<number>>(() => new Set())
+  // Os atalhos rolam de lado quando não cabem: a borda esmaece do lado que ainda tem mais.
+  const [guardarAtalhos, esmaecerAtalhos] = useScrollFade<HTMLDivElement>()
 
   const alternar = useCallback((id: number) => {
     setSelecionados((atual) => {
@@ -111,7 +114,11 @@ export default function Creatives() {
         onValueChange={(v) => atualizar(patchDaAba(v as AbaRapida, filters))}
         className="mb-3 min-w-0"
       >
-        <TabsList className="creative-tabs h-auto w-full gap-1.5 bg-transparent p-0 pb-0.5" aria-label="Atalhos de filtro">
+        <TabsList
+          ref={guardarAtalhos}
+          className={cn('creative-tabs h-auto w-full gap-1.5 bg-transparent p-0 pb-0.5', esmaecerAtalhos)}
+          aria-label="Atalhos de filtro"
+        >
           {ABAS_RAPIDAS.map((a) => (
             <Tooltip key={a.value}>
               <TooltipTrigger asChild>

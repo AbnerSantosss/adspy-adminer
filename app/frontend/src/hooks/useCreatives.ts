@@ -53,8 +53,11 @@ export function useUpdateCreative() {
     onMutate: async ({ id, patch }) => {
       await qc.cancelQueries({ queryKey: ['creatives'] })
       const anteriores = qc.getQueriesData<Paginated<CreativeListItem>>({ queryKey: ['creatives'] })
+      // `['creatives', 'counts', ...]` também casa com a chave e não tem `items`: só mexe em quem é lista.
       qc.setQueriesData<Paginated<CreativeListItem>>({ queryKey: ['creatives'] }, (atual) =>
-        atual ? { ...atual, items: atual.items.map((c) => (c.id === id ? { ...c, ...patch } : c)) } : atual,
+        Array.isArray(atual?.items)
+          ? { ...atual, items: atual.items.map((c) => (c.id === id ? { ...c, ...patch } : c)) }
+          : atual,
       )
       const detalhe = qc.getQueryData<CreativeDetail>(['creative', String(id)])
       if (detalhe) {

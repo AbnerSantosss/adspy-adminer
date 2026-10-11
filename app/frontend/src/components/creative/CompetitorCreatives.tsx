@@ -3,12 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowSquareOut, CaretLeft, CaretRight, ThumbsUp } from '@phosphor-icons/react'
 import { BadgeSelo } from './BadgeSelo'
 import { CreativeThumb } from './CreativeThumb'
+import { CountryTag } from '@/components/common/CountryTag'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
 import { Button } from '@/components/ui/button'
 import { usePageCreatives } from '@/hooks/useCreatives'
-import { countryFlag, formatNumber } from '@/lib/format'
+import { formatNumber } from '@/lib/format'
 import type { CreativeListItem, PageFull, PageRef } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -81,7 +82,14 @@ export function CompetitorCreatives({ page, currentId, className }: CompetitorCr
   const proximo = indice >= 0 && indice < itens.length - 1 ? itens[indice + 1] : null
 
   useEffect(() => {
-    listaRef.current?.querySelector('[data-atual]')?.scrollIntoView({ block: 'nearest' })
+    // Rola só a lista. `scrollIntoView` rolava também a página do dossiê quando ela tinha rolagem.
+    const lista = listaRef.current
+    const item = lista?.querySelector('[data-atual]')
+    if (!lista || !item || lista.scrollHeight <= lista.clientHeight) return
+    const caixa = lista.getBoundingClientRect()
+    const alvo = item.getBoundingClientRect()
+    if (alvo.top < caixa.top) lista.scrollTop -= caixa.top - alvo.top
+    else if (alvo.bottom > caixa.bottom) lista.scrollTop += alvo.bottom - caixa.bottom
   }, [currentId, itens.length])
 
   useEffect(() => {
@@ -119,9 +127,7 @@ export function CompetitorCreatives({ page, currentId, className }: CompetitorCr
         </Link>
         <p className="flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground">
           {cheia?.home_country ? (
-            <span>
-              {countryFlag(cheia.home_country)} {cheia.home_country}
-            </span>
+            <CountryTag code={cheia.home_country} withName />
           ) : null}
           {page.like_count !== null && page.like_count !== undefined ? (
             <span className="inline-flex items-center gap-0.5">

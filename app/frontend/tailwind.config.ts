@@ -47,11 +47,12 @@ const config: Config = {
         },
         success: 'hsl(var(--success))',
         selo: {
-          campeao: '#d4a017',
-          ascensao: '#f97316',
-          validado: '#22c55e',
-          teste: '#71717a',
-          excampeao: '#8b7bb0',
+          // Ligadas ao tema (index.css): no claro são mais escuras, para o texto do selo ter contraste.
+          campeao: 'hsl(var(--selo-campeao) / <alpha-value>)',
+          ascensao: 'hsl(var(--selo-ascensao) / <alpha-value>)',
+          validado: 'hsl(var(--selo-validado) / <alpha-value>)',
+          teste: 'hsl(var(--selo-teste) / <alpha-value>)',
+          excampeao: 'hsl(var(--selo-excampeao) / <alpha-value>)',
         },
       },
       fontFamily: {

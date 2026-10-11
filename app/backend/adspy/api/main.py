@@ -69,6 +69,21 @@ def api_not_found(rest: str):
 # ---- arquivos de mídia ----
 mimetypes.add_type("image/webp", ".webp")  # a imagem base não conhece .webp
 mimetypes.add_type("video/mp4", ".mp4")
+mimetypes.add_type("font/woff2", ".woff2")  # fonte Inter servida em /assets
+
+
+# Miniaturas e vídeos são gravados uma vez por id e não mudam: o navegador pode guardar por 30 dias.
+CACHE_MEDIA = "public, max-age=2592000, immutable"
+
+
+class MediaFiles(StaticFiles):
+    """StaticFiles que acrescenta `Cache-Control` longo ao que foi encontrado (200, 206 e 304).
+    O 404 não passa por aqui, então não fica guardado."""
+
+    def file_response(self, *args, **kwargs):
+        resposta = super().file_response(*args, **kwargs)
+        resposta.headers.setdefault("Cache-Control", CACHE_MEDIA)
+        return resposta
 
 
 def mount_media(application: FastAPI, media_dir: Path | str) -> bool:
@@ -80,7 +95,7 @@ def mount_media(application: FastAPI, media_dir: Path | str) -> bool:
     pasta = Path(media_dir)
     if not pasta.is_dir():
         return False
-    application.mount("/media", StaticFiles(directory=str(pasta)), name="media")
+    application.mount("/media", MediaFiles(directory=str(pasta)), name="media")
     return True
 
 
@@ -98,7 +113,8 @@ _index = _static_dir / "index.html"
 if _index.is_file():
     _assets = _static_dir / "assets"
     if _assets.is_dir():
-        app.mount("/assets", StaticFiles(directory=str(_assets)), name="assets")
+        # Os arquivos de /assets levam hash no nome (Vite): versão nova, nome novo. Cache longo é seguro.
+        app.mount("/assets", MediaFiles(directory=str(_assets)), name="assets")
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):

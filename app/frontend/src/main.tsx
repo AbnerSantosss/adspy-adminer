@@ -6,6 +6,8 @@ import { Toaster } from 'sonner'
 import App from './App'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
+// Inter variável servida pelo próprio app (funciona sem internet).
+import '@fontsource-variable/inter'
 import './index.css'
 
 const queryClient = new QueryClient({

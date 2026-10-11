@@ -125,7 +125,7 @@ function FiltroDeLista({
 
 function Chave({ rotulo, ligado, onChange }: { rotulo: string; ligado: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm">
+    <label className="flex cursor-pointer items-center gap-2 text-sm max-sm:min-h-11">
       <Switch checked={ligado} onCheckedChange={onChange} aria-label={rotulo} />
       {rotulo}
     </label>
@@ -478,10 +478,10 @@ export function FilterBar({ filters, onChange, onClear, extra }: FilterBarProps)
 
             <Secao titulo="Oferta" ajuda="Gatilhos procurados no texto do anúncio, em português, espanhol e inglês.">
               {gatilhos.length ? (
-                <fieldset className="grid w-full gap-2 sm:grid-cols-2">
+                <fieldset className="grid w-full gap-2 max-sm:gap-y-0 sm:grid-cols-2">
                   <legend className="sr-only">Gatilhos de oferta</legend>
                   {gatilhos.map((g) => (
-                    <label key={g.value} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <label key={g.value} className="flex cursor-pointer items-center gap-2 text-sm max-sm:min-h-11">
                       <Checkbox checked={filters.trigger.includes(g.value)} onChange={() => alternarGatilho(g.value)} />
                       {g.label}
                     </label>

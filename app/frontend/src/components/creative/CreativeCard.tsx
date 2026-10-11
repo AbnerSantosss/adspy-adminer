@@ -1,13 +1,14 @@
 import { memo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowSquareOut, Eye, FilmStrip, ShieldWarning, ThumbsUp, TrendUp } from '@phosphor-icons/react'
+import { CountryTags } from '@/components/common/CountryTag'
 import { Skeleton } from '@/components/common/Skeleton'
 import { BadgeSelo } from './BadgeSelo'
 import { Checkbox } from '@/components/ui/checkbox'
 import { CreativeMenu, FavoriteButton } from './CreativeActions'
 import { CreativeThumb } from './CreativeThumb'
 import { ScoreBar } from './ScoreBar'
-import { countryFlag, formatCompact, formatDayMonth, formatMoney, formatNumber, SEM_DADO } from '@/lib/format'
+import { countryName, formatCompact, formatDayMonth, formatMoney, formatNumber, SEM_DADO } from '@/lib/format'
 import { infoDaBanda } from '@/lib/products'
 import type { CreativeListItem, FunnelTagsData } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -242,12 +243,10 @@ function CreativeCardBase({
           />
           <Numero
             valor={
-              paises.length
-                ? `${paises.slice(0, 2).map(countryFlag).join(' ')}${paises.length > 2 ? ` +${paises.length - 2}` : ''}`
-                : null
+              paises.length ? <CountryTags codes={paises} max={2} className="align-middle font-semibold" /> : null
             }
             rotulo={paises.length === 1 ? 'país' : 'países'}
-            ajuda={paises.join(', ')}
+            ajuda={paises.map(countryName).join(', ')}
           />
         </dl>
 
@@ -333,7 +332,7 @@ function CreativeCardBase({
           target="_blank"
           rel="noopener noreferrer"
           title={`Abrir a página de venda em outra aba: ${c.landing_url}`}
-          className="mx-3 mb-2 inline-flex min-w-0 items-center gap-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="tap-44 mx-3 mb-2 inline-flex min-w-0 items-center gap-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowSquareOut weight="regular" className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{dominio ?? 'Abrir página de venda'}</span>

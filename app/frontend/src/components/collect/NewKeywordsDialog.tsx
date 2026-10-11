@@ -14,7 +14,7 @@ import { Select } from '@/components/ui/select'
 import { useCreateKeyword } from '@/hooks/useKeywords'
 import { useMetaOptions } from '@/hooks/useMetaOptions'
 import { ApiError } from '@/lib/api'
-import { countryFlag, countryName } from '@/lib/format'
+import { countryName } from '@/lib/format'
 
 const PAISES_PADRAO = ['BR', 'US', 'PT', 'MX', 'AR', 'ES']
 const IDIOMAS = [
@@ -119,7 +119,7 @@ export function NewKeywordsDialog({ open, onOpenChange }: Props) {
               <Select value={pais} onChange={(e) => mudarPais(e.target.value)} className="w-full">
                 {paises.map((c) => (
                   <option key={c} value={c}>
-                    {countryFlag(c)} {countryName(c)}
+                    {countryName(c) === c ? c : `${countryName(c)} (${c})`}
                   </option>
                 ))}
               </Select>

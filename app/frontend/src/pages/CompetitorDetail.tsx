@@ -383,7 +383,7 @@ function PaginasDoConcorrente({ concorrenteId, paginas }: { concorrenteId: numbe
             dela. Se o link do Facebook não funcionar, use o da biblioteca de anúncios, que sempre tem o número.
           </p>
           {erro ? (
-            <p role="alert" className="text-sm text-red-500">
+            <p role="alert" className="text-sm text-destructive">
               {erro}
             </p>
           ) : null}

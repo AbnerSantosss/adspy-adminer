@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCreative } from '@/hooks/useCreatives'
 import { formatDateTime, formatNumber, SEM_DADO } from '@/lib/format'
@@ -98,35 +98,91 @@ interface ScoreHoverProps {
 /**
  * Ao passar o mouse (ou focar, ou clicar) mostra a decomposição da nota.
  * Se o cartão não trouxe a decomposição, busca no dossiê só quando a janelinha abre.
+ *
+ * A janelinha (e a busca) só são montadas quando o mouse ou o foco chegam na nota: na grade são
+ * dezenas de notas e quase nenhuma é consultada. O elemento da nota é sempre o mesmo, para não
+ * perder o foco nem o clique na hora de montar.
  */
 export function ScoreHover({ creativeId, breakdown, score, confidence, children }: ScoreHoverProps) {
+  const [montado, setMontado] = useState(false)
   const [aberto, setAberto] = useState(false)
+  const [descricao, setDescricao] = useState<string | undefined>(undefined)
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-describedby={descricao}
+      className="relative cursor-help rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onPointerEnter={montado ? undefined : () => setMontado(true)}
+      onFocus={() => {
+        setMontado(true)
+        setAberto(true)
+      }}
+      onBlur={() => setAberto(false)}
+      onClick={(e) => {
+        // Dentro de um cartão que é link: clicar na nota só abre a explicação.
+        e.preventDefault()
+        e.stopPropagation()
+        setMontado(true)
+        setAberto(true)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          setMontado(true)
+          setAberto((v) => !v)
+        }
+      }}
+    >
+      {children}
+      {montado ? (
+        <JanelaDaNota
+          creativeId={creativeId}
+          breakdown={breakdown}
+          score={score}
+          confidence={confidence}
+          aberto={aberto}
+          onAberto={setAberto}
+          onDescricao={setDescricao}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+interface JanelaDaNotaProps extends Omit<ScoreHoverProps, 'children'> {
+  aberto: boolean
+  onAberto: (aberto: boolean) => void
+  onDescricao: (id: string | undefined) => void
+}
+
+/** A janelinha em si. A âncora cobre a nota inteira e é ela que recebe o mouse. */
+function JanelaDaNota({ creativeId, breakdown, score, confidence, aberto, onAberto, onDescricao }: JanelaDaNotaProps) {
+  const ancora = useRef<HTMLSpanElement>(null)
   const precisaBuscar = aberto && !temDecomposicao(breakdown)
   const detalhe = useCreative(creativeId, precisaBuscar)
   const efetivo = temDecomposicao(breakdown) ? breakdown : (detalhe.data?.creative.score_breakdown ?? null)
 
+  // A janelinha nasce com o mouse já em cima da nota. Se ele parar ali sem se mexer de novo, a
+  // âncora não recebe movimento nenhum: abre depois da mesma espera das outras janelinhas (200 ms).
+  useEffect(() => {
+    const espera = window.setTimeout(() => {
+      if (ancora.current?.parentElement?.matches(':hover')) onAberto(true)
+    }, 200)
+    return () => window.clearTimeout(espera)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // O leitor de tela está na nota (que tem o foco), não na âncora: repassa a ligação com a janelinha.
+  useEffect(() => {
+    onDescricao(aberto ? (ancora.current?.getAttribute('aria-describedby') ?? undefined) : undefined)
+  }, [aberto, onDescricao])
+
   return (
-    <Tooltip open={aberto} onOpenChange={setAberto}>
+    <Tooltip open={aberto} onOpenChange={onAberto}>
       <TooltipTrigger asChild>
-        <div
-          role="button"
-          tabIndex={0}
-          className="cursor-help rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={(e) => {
-            // Dentro de um cartão que é link: clicar na nota só abre a explicação.
-            e.preventDefault()
-            e.stopPropagation()
-            setAberto(true)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              setAberto((v) => !v)
-            }
-          }}
-        >
-          {children}
-        </div>
+        <span ref={ancora} aria-hidden="true" className="absolute inset-0" />
       </TooltipTrigger>
       <TooltipContent className="w-72 max-w-[90vw] px-3 py-2.5" side="bottom" align="start">
         {precisaBuscar && detalhe.isPending ? (

@@ -88,3 +88,15 @@ def test_mount_media_sem_pasta_nao_monta(tmp_path):
     app = FastAPI()
     assert mount_media(app, tmp_path / "nao-existe") is False
     assert TestClient(app).get("/media/x").status_code == 404
+
+
+def test_midia_sai_com_cache_longo(cliente):
+    esperado = "public, max-age=2592000, immutable"
+    assert cliente.get(URL).headers["cache-control"] == esperado
+    assert cliente.head(URL).headers["cache-control"] == esperado
+    assert cliente.get(URL, headers={"Range": "bytes=0-99"}).headers["cache-control"] == esperado
+    etag = cliente.get(URL).headers["etag"]
+    r = cliente.get(URL, headers={"If-None-Match": etag})
+    assert r.status_code == 304
+    assert r.headers["cache-control"] == esperado
+    assert "cache-control" not in cliente.get("/media/7/7/nao-existe.mp4").headers

@@ -98,7 +98,7 @@ export function RecipesMenu({ filters, onApply }: RecipesMenuProps) {
                 Você ainda não tem receitas. Escolha os filtros que quiser e salve abaixo.
               </p>
             ) : (
-              <ul className="grid max-h-72 gap-1.5 overflow-y-auto pr-1">
+              <ul className="grid max-h-72 grid-cols-[minmax(0,1fr)] gap-1.5 overflow-y-auto pr-1">
                 {data.map((r) => (
                   <li key={r.id} className="flex items-center gap-2 rounded-md border px-3 py-2">
                     <div className="flex min-w-0 flex-1 items-center gap-2">

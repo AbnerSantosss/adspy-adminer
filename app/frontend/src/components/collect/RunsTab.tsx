@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ClockCounterClockwise } from '@phosphor-icons/react'
+import { CountryTag, CountryTags } from '@/components/common/CountryTag'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
@@ -8,7 +9,6 @@ import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useRunMarkets, useRuns } from '@/hooks/useRuns'
 import {
-  countryFlag,
   formatDateTime,
   formatDuration,
   formatNumber,
@@ -54,9 +54,7 @@ function CartaoDeMercado({ m }: { m: MarketUsage }) {
     <li className={cn('grid gap-1.5 rounded-lg border bg-card p-3 text-sm', m.stale && 'border-amber-500/50')}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{m.label}</span>
-        <span className="text-xs text-muted-foreground" title={m.countries.join(', ')}>
-          {m.countries.map(countryFlag).join(' ')}
-        </span>
+        <CountryTags codes={m.countries} />
       </div>
       <p className="tabular-nums">
         <strong>{formatNumber(m.used)}</strong> de {formatNumber(m.budget)} anúncios hoje
@@ -79,7 +77,7 @@ function CartaoDeMercado({ m }: { m: MarketUsage }) {
         {formatNumber(m.ads_7d)} anúncios lidos em 7 dias
       </p>
       {m.stale ? (
-        <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+        <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
           Tem palavra-chave ligada, mas nada foi lido em 7 dias.
         </p>
       ) : null}
@@ -171,7 +169,7 @@ function ListaDeExecucoes() {
                   <span className="font-medium">{alvo(r)}</span>
                   <span className="ml-2 text-xs text-muted-foreground">{runKindLabel(r.kind)}</span>
                 </TableCell>
-                <TableCell>{r.country ? `${countryFlag(r.country)} ${r.country}` : '—'}</TableCell>
+                <TableCell>{r.country ? <CountryTag code={r.country} /> : '—'}</TableCell>
                 <TableCell>
                   <Badge variant={variantDaSituacao(r.status)} title={r.error ?? undefined}>
                     {runStatusLabel(r.status)}

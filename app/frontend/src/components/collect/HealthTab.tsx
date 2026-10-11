@@ -274,7 +274,7 @@ export function HealthTab() {
                   <p className="font-medium">{nomeDaFila(f)}</p>
                   <p className="text-xs text-muted-foreground">
                     {pendentes[f] ?? 0} esperando ·{' '}
-                    <span className={cn((falhasPorFila[f] ?? 0) > 0 && 'font-semibold text-red-500')}>
+                    <span className={cn((falhasPorFila[f] ?? 0) > 0 && 'font-semibold text-destructive')}>
                       {falhasPorFila[f] ?? 0} com falha
                     </span>
                   </p>

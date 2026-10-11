@@ -286,7 +286,7 @@ function FormularioDaAssinatura({
             <Switch id="assinatura-ativa" checked={ativa} onCheckedChange={setAtiva} />
           </div>
           {erro ? (
-            <p role="alert" className="text-sm text-red-500">
+            <p role="alert" className="text-sm text-destructive">
               {erro}
             </p>
           ) : null}

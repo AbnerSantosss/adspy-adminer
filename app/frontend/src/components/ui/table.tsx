@@ -1,12 +1,17 @@
 import * as React from 'react'
+import { useScrollFade } from '@/hooks/useScrollFade'
 import { cn } from '@/lib/utils'
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props} />
-    </div>
-  ),
+  ({ className, ...props }, ref) => {
+    // Esmaece a borda do lado em que a tabela ainda tem colunas escondidas.
+    const [guardarRolagem, esmaecer] = useScrollFade<HTMLDivElement>()
+    return (
+      <div ref={guardarRolagem} className={cn('relative w-full overflow-x-auto overflow-y-hidden', esmaecer)}>
+        <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props} />
+      </div>
+    )
+  },
 )
 Table.displayName = 'Table'
 

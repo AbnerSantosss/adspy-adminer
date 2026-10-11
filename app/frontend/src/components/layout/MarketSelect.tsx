@@ -1,52 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Select } from '@/components/ui/select'
-import { useMetaOptions } from '@/hooks/useMetaOptions'
-import { countryFlag, countryName, formatNumber } from '@/lib/format'
-import { gravarMercado, lerMercado, MERCADOS_PADRAO, mesmoMercado, normalizarPaises, useMarket } from '@/lib/market'
+import { chaveDoMercado as chave, useGruposDeMercado } from '@/hooks/useMercado'
+import { formatNumber } from '@/lib/format'
+import { gravarMercado, lerMercado, mesmoMercado, normalizarPaises, useMarket } from '@/lib/market'
 import { cn } from '@/lib/utils'
-
-interface Grupo {
-  group: string
-  label: string
-  paises: { code: string; name: string; ativos: number | null }[]
-}
-
-const chave = (paises: string[]) => [...paises].sort().join(',')
-
-/** Mercados em grupos, com quantos criativos ativos cada país tem agora (quando a API informa). */
-export function useGruposDeMercado(): Grupo[] {
-  const { data } = useMetaOptions()
-  return useMemo(() => {
-    const mercados = data?.markets ?? []
-    if (mercados.length === 0) {
-      return MERCADOS_PADRAO.map((g) => ({
-        group: g.group,
-        label: g.label,
-        paises: g.countries.map((c) => ({ code: c, name: countryName(c), ativos: null })),
-      }))
-    }
-    const grupos: Grupo[] = []
-    for (const m of mercados) {
-      let g = grupos.find((x) => x.group === m.group)
-      if (!g) {
-        g = { group: m.group, label: m.group_label, paises: [] }
-        grupos.push(g)
-      }
-      g.paises.push({ code: m.code, name: m.name, ativos: m.active_creatives })
-    }
-    return grupos
-  }, [data])
-}
-
-/** Nome curto do mercado escolhido: "Estados Unidos", "América Latina", "MX, CO". */
-export function useNomeDoMercado(paises: string[]): string {
-  const grupos = useGruposDeMercado()
-  if (paises.length === 0) return 'Todos os mercados'
-  if (paises.length === 1) return countryName(paises[0])
-  const grupo = grupos.find((g) => chave(g.paises.map((p) => p.code)) === chave(paises))
-  return grupo ? grupo.label : paises.join(', ')
-}
 
 /**
  * Seletor "Mercado" (plano v3, A-05). Um só para o app inteiro: fica no topo e na barra de filtros.
@@ -96,7 +54,7 @@ export function MarketSelect({ className, sincronizarUrl = false }: { className?
       value={atual}
       onChange={(e) => escolher(e.target.value)}
     >
-      <option value="">🌐 Todos os mercados</option>
+      <option value="">Todos os mercados</option>
       {!conhecidos.has(atual) ? <option value={atual}>Vários: {mercado.join(', ')}</option> : null}
       {grupos.map((g) =>
         g.paises.length === 1 ? (
@@ -121,6 +79,6 @@ export function MarketSelect({ className, sincronizarUrl = false }: { className?
 }
 
 function rotulo(p: { code: string; name: string; ativos: number | null }): string {
-  const base = `${countryFlag(p.code)} ${p.name}`
+  const base = `${p.code.toUpperCase()} ${p.name}`
   return p.ativos === null ? base : `${base} (${formatNumber(p.ativos)})`
 }

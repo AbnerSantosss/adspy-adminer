@@ -17,8 +17,9 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useDeleteKeyword, useKeywords, useRunKeyword, useUpdateKeyword } from '@/hooks/useKeywords'
+import { CountryTag } from '@/components/common/CountryTag'
 import { ApiError } from '@/lib/api'
-import { countryFlag, formatDateTime, formatNumber, formatRelative, SEM_DADO } from '@/lib/format'
+import { formatDateTime, formatNumber, formatRelative, SEM_DADO } from '@/lib/format'
 import type { Keyword } from '@/lib/types'
 import { NewKeywordsDialog } from './NewKeywordsDialog'
 import { rendimentoPercentual } from '@/lib/yield'
@@ -119,7 +120,7 @@ export function KeywordsTab() {
                 <TableRow key={k.id} className={k.active ? undefined : 'opacity-60'}>
                   <TableCell className="font-medium">{k.term}</TableCell>
                   <TableCell>
-                    <span className="whitespace-nowrap">{countryFlag(k.country)} {k.country}</span>
+                    <CountryTag code={k.country} />
                   </TableCell>
                   <TableCell className="text-muted-foreground">{k.niche || '—'}</TableCell>
                   <TableCell>

@@ -89,7 +89,7 @@ export function AiStatusCard() {
           </div>
         ) : null}
         {ai.cap_reached ? (
-          <p role="alert" className="text-xs text-red-500">
+          <p role="alert" className="text-xs text-destructive">
             O teto do mês foi atingido: a IA fica parada até o mês virar ou até você aumentar o teto abaixo.
           </p>
         ) : null}

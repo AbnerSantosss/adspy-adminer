@@ -1,6 +1,7 @@
 import * as React from 'react'
 import * as SheetPrimitive from '@radix-ui/react-dialog'
 import { X } from '@phosphor-icons/react'
+import { GuardaFoco } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 
 /** Painel lateral (feito sobre o Dialog do Radix). */
@@ -14,7 +15,10 @@ interface SheetContentProps extends React.ComponentPropsWithoutRef<typeof SheetP
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ className, children, side = 'right', ...props }, ref) => (
+  ({ className, children, side = 'right', onCloseAutoFocus, ...props }, ref) => {
+  // Quem tinha o foco quando o painel abriu: sem `SheetTrigger`, o Radix não devolve o foco sozinho.
+  const anterior = React.useRef<HTMLElement | null>(null)
+  return (
   <SheetPrimitive.Portal>
     <SheetPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-black/60" />
     <SheetPrimitive.Content
@@ -24,8 +28,14 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         side === 'right' ? 'right-0 animate-slide-in-right border-l' : 'left-0 animate-slide-in-left border-r',
         className,
       )}
+      onCloseAutoFocus={(evento) => {
+        onCloseAutoFocus?.(evento)
+        const alvo = anterior.current
+        if (!evento.defaultPrevented && alvo?.isConnected && alvo !== document.body) alvo.focus()
+      }}
       {...props}
     >
+      <GuardaFoco alvoRef={anterior} />
       {children}
       <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
         <X weight="bold" className="size-4" />
@@ -33,7 +43,8 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>
   </SheetPrimitive.Portal>
-  ),
+  )
+  },
 )
 SheetContent.displayName = 'SheetContent'
 

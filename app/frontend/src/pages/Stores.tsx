@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowSquareOut, Eye, MagnifyingGlass, Storefront, Trophy } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { CountryTags } from '@/components/common/CountryTag'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
 import { Skeleton } from '@/components/common/Skeleton'
-import { MarketSelect, useNomeDoMercado } from '@/components/layout/MarketSelect'
+import { MarketSelect } from '@/components/layout/MarketSelect'
+import { useNomeDoMercado } from '@/hooks/useMercado'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,7 +18,7 @@ import { useMetaOptions } from '@/hooks/useMetaOptions'
 import { STORE_PAGE_SIZE, useFollowStore, useStores } from '@/hooks/useStores'
 import { useUrlFilters } from '@/hooks/useUrlFilters'
 import { ApiError } from '@/lib/api'
-import { countryFlag, formatCompact, formatDate, formatNumber, SEM_DADO } from '@/lib/format'
+import { formatCompact, formatDate, formatNumber, SEM_DADO } from '@/lib/format'
 import { useMarket } from '@/lib/market'
 import type { StoreItem, StoreSortKey } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -42,7 +44,7 @@ function Crescimento({ delta }: { delta: number | null }) {
   if (delta === null || delta === undefined) return <SemDado />
   if (delta === 0) return <span className="text-muted-foreground">0</span>
   return (
-    <span className={cn('font-medium', delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500')}>
+    <span className={cn('font-medium', delta > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive')}>
       {delta > 0 ? '+' : '−'}
       {formatNumber(Math.abs(delta))}
     </span>
@@ -84,10 +86,7 @@ function Linha({ loja, aoSeguir, seguindo }: { loja: StoreItem; aoSeguir: () => 
       </TableCell>
       <TableCell title={loja.countries.join(', ')}>
         {loja.countries.length ? (
-          <>
-            {loja.countries.slice(0, 4).map(countryFlag).join(' ')}
-            {loja.countries.length > 4 ? ` +${loja.countries.length - 4}` : ''}
-          </>
+          <CountryTags codes={loja.countries} max={4} className="flex-nowrap" />
         ) : (
           <SemDado />
         )}
@@ -140,7 +139,9 @@ function Linha({ loja, aoSeguir, seguindo }: { loja: StoreItem; aoSeguir: () => 
  */
 export default function Stores() {
   const mercado = useMarket()
-  const nomeDoMercado = useNomeDoMercado(mercado)
+  const nomeCheio = useNomeDoMercado(mercado)
+  // No meio de uma frase, "em Todos os mercados" fica estranho: sem mercado escolhido, vai em minúsculas.
+  const nomeDoMercado = mercado.length === 0 ? 'todos os mercados' : nomeCheio
   const { data: opcoes } = useMetaOptions()
   const [filtros, setFiltros] = useUrlFilters(FILTROS_PADRAO)
   const { q, categoria: pageCategory, minimo: minActiveCreatives, pagina: page } = filtros
@@ -209,7 +210,7 @@ export default function Stores() {
             className="pl-9"
           />
         </div>
-        <MarketSelect />
+        <MarketSelect className="max-sm:max-w-none" />
         <Select
           aria-label="Categoria da página"
           value={pageCategory}

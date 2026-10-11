@@ -373,7 +373,7 @@ function Campo({
       ) : null}
       {padrao !== null ? <p className="text-xs text-muted-foreground">Padrão: {padrao}</p> : null}
       {erro ? (
-        <p role="alert" className="text-xs text-red-500">
+        <p role="alert" className="text-xs text-destructive">
           {erro}
         </p>
       ) : null}

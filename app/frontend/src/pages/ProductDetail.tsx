@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowSquareOut, Eye, EyeSlash, Heart, Trophy } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowSquareOut, CaretDown, Eye, EyeSlash, Heart, Trophy } from '@phosphor-icons/react'
 import { ProductDailyChart } from '@/components/charts/ProductDailyChart'
+import { CountryTags } from '@/components/common/CountryTag'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
@@ -18,10 +20,13 @@ import { JobButton } from '@/components/common/JobButton'
 import { useProductActions } from '@/hooks/useProductActions'
 import { useProduct } from '@/hooks/useProducts'
 import { ApiError } from '@/lib/api'
-import { countryFlag, formatNumber, formatPrice, SEM_DADO } from '@/lib/format'
+import { formatNumber, formatPrice, SEM_DADO } from '@/lib/format'
 import { nomeDoProduto } from '@/lib/products'
 import { trackingLabel } from '@/lib/tracking'
 import { cn } from '@/lib/utils'
+
+/** Quantos criativos a tela mostra de início e a cada "Mostrar mais". */
+const CRIATIVOS_POR_VEZ = 24
 
 function Numero({ rotulo, valor }: { rotulo: string; valor: number | null | undefined }) {
   return (
@@ -38,6 +43,13 @@ export default function ProductDetail() {
   const { id } = useParams()
   const { data, isPending, isError, error, refetch } = useProduct(id)
   const acoes = useProductActions(id)
+  // Os criativos aparecem em lotes: com 100 cartões de uma vez a tela passava de 17.000 px.
+  const [visiveis, setVisiveis] = useState(CRIATIVOS_POR_VEZ)
+  const [idAnterior, setIdAnterior] = useState(id)
+  if (id !== idAnterior) {
+    setIdAnterior(id)
+    setVisiveis(CRIATIVOS_POR_VEZ)
+  }
 
   const voltar = (
     <Button asChild variant="ghost" size="sm" className="mb-3">
@@ -82,6 +94,8 @@ export default function ProductDetail() {
   const paginas = data.pages ?? []
   const criativos = [...(data.creatives ?? [])].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
   const melhorId = criativos.length > 1 && (criativos[0].score ?? null) !== null ? criativos[0].id : null
+  const criativosNaTela = criativos.slice(0, visiveis)
+  const faltam = criativos.length - criativosNaTela.length
   const paises = p.countries ?? []
   const linkDoSite = data.landing_page?.final_url ?? (p.domain ? `https://${p.domain}` : null)
 
@@ -121,7 +135,7 @@ export default function ProductDetail() {
             )}
             {paises.length > 0 || p.niche ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                {paises.length > 0 ? paises.slice(0, 6).map((c) => `${countryFlag(c)} ${c}`).join('  ') : null}
+                {paises.length > 0 ? <CountryTags codes={paises} max={6} /> : null}
                 {paises.length > 0 && p.niche ? ' · ' : null}
                 {p.niche ? `Nicho: ${p.niche}` : null}
               </p>
@@ -249,8 +263,9 @@ export default function ProductDetail() {
             description="Quando algum anúncio apontar para a página deste produto, ele aparece aqui, do melhor para o pior."
           />
         ) : (
+          <>
           <div className="creative-grid">
-            {criativos.map((c) => (
+            {criativosNaTela.map((c) => (
               <div
                 key={c.id}
                 className={cn('relative rounded-lg', c.id === melhorId && 'ring-2 ring-amber-400 ring-offset-2 ring-offset-background')}
@@ -265,6 +280,18 @@ export default function ProductDetail() {
               </div>
             ))}
           </div>
+          {faltam > 0 ? (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground" aria-live="polite">
+                Mostrando {formatNumber(criativosNaTela.length)} de {formatNumber(criativos.length)}, do melhor para o pior
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setVisiveis((n) => n + CRIATIVOS_POR_VEZ)}>
+                <CaretDown weight="bold" />
+                Mostrar mais {formatNumber(Math.min(CRIATIVOS_POR_VEZ, faltam))}
+              </Button>
+            </div>
+          ) : null}
+          </>
         )}
       </section>
 

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { PaperPlaneTilt } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { ErrorState } from '@/components/common/ErrorState'
 import { PathsDialog } from '@/components/common/PathsDialog'
+import { Skeleton } from '@/components/common/Skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,7 +14,7 @@ import { formatDateTime } from '@/lib/format'
 
 /** "E-mail": situação do resumo diário por e-mail e botão para enviar um teste. */
 export function EmailSection() {
-  const { data } = useHealth()
+  const { data, isPending, isError, error, refetch } = useHealth()
   const teste = useDigestTest()
   const [caminho, setCaminho] = useState<string | null>(null)
   const ligado = data?.smtp_enabled === true
@@ -41,13 +43,19 @@ export function EmailSection() {
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3 text-sm">
+        {isPending ? <Skeleton className="h-28" /> : null}
+        {isError && !data ? (
+          <ErrorState
+            className="py-6"
+            message={error instanceof Error ? error.message : undefined}
+            onRetry={() => refetch()}
+          />
+        ) : null}
+        {data ? (
+        <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-muted-foreground">Envio por e-mail</span>
-          {data ? (
-            <Badge variant={ligado ? 'success' : 'secondary'}>{ligado ? 'ligado' : 'desligado'}</Badge>
-          ) : (
-            <span>—</span>
-          )}
+          <Badge variant={ligado ? 'success' : 'secondary'}>{ligado ? 'ligado' : 'desligado'}</Badge>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-muted-foreground">Destinatário</span>
@@ -61,6 +69,8 @@ export function EmailSection() {
           <span className="text-muted-foreground">Último envio</span>
           <span className="font-medium">{resumo?.last_sent_at ? formatDateTime(resumo.last_sent_at) : '—'}</span>
         </div>
+        </>
+        ) : null}
         <p className="text-muted-foreground">
           Os dados do servidor de e-mail (endereço, usuário e senha) ficam no arquivo{' '}
           <code className="rounded bg-muted px-1">.env</code>, por segurança, e não são mostrados nem editados aqui.

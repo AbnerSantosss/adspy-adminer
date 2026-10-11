@@ -6,7 +6,8 @@ import { CreativeCard, CreativeCardSkeletonGrid } from '@/components/creative/Cr
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
-import { MarketSelect, useNomeDoMercado } from '@/components/layout/MarketSelect'
+import { MarketSelect } from '@/components/layout/MarketSelect'
+import { useNomeDoMercado } from '@/hooks/useMercado'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -55,7 +56,7 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
               <div className={cn('h-full rounded-full', corDaNota(n))} style={{ width: `${n}%` }} />
             </div>
             {item.ready ? (
-              <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
                 <Check weight="bold" className="size-3" aria-hidden="true" />
                 Pronto
               </span>
@@ -124,7 +125,9 @@ function Grade({ children, className }: { children: ReactNode; className?: strin
  */
 export default function Modelable() {
   const mercado = useMarket()
-  const nomeDoMercado = useNomeDoMercado(mercado)
+  const nomeCheio = useNomeDoMercado(mercado)
+  // No meio de uma frase, "em Todos os mercados" fica estranho: sem mercado escolhido, vai em minúsculas.
+  const nomeDoMercado = mercado.length === 0 ? 'todos os mercados' : nomeCheio
   const { data: opcoes } = useMetaOptions()
   const [filtros, setFiltros] = useUrlFilters(FILTROS_PADRAO)
   const { q, oferta: offerType, formato: format, nota: minScore, dias: minDays, prontos: ready, pagina: page } = filtros

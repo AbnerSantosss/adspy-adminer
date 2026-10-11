@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowSquareOut } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { DailyChart } from '@/components/charts/SeriesChart'
+import { CountryTag } from '@/components/common/CountryTag'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
@@ -15,7 +16,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { usePage, useUpdatePage } from '@/hooks/usePages'
 import { ApiError } from '@/lib/api'
 import {
-  countryFlag,
   formatDateTime,
   formatDuration,
   formatNumber,
@@ -97,7 +97,13 @@ export default function PageDetail() {
       {voltar}
       <PageHeader
         title={p.name}
-        description={`Página ${p.page_id}${p.home_country ? ` · ${countryFlag(p.home_country)} ${p.home_country}` : ''}`}
+        description={
+          <>
+            Página {p.page_id}
+            {p.home_country ? ' · ' : null}
+            {p.home_country ? <CountryTag code={p.home_country} withName /> : null}
+          </>
+        }
         actions={
           <>
             <Button asChild variant="outline" size="sm">

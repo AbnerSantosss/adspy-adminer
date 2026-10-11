@@ -37,7 +37,7 @@ export const SELOS: Record<Badge, SeloInfo> = {
     value: 'teste',
     emoji: '🧪',
     label: 'Em teste',
-    className: 'border-selo-teste/50 bg-selo-teste/15 text-zinc-400',
+    className: 'border-selo-teste/50 bg-selo-teste/15 text-muted-foreground',
     regra: 'Ativo, mas ainda sem prova: não se encaixa em nenhum selo acima.',
   },
   ex_campeao: {
