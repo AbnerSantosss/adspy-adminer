@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Trash2 } from 'lucide-react'
+import { ArrowSquareOut, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ProductImage } from '@/components/product/ProductCardView'
@@ -77,7 +77,7 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
             {card.product ? (
               <Button asChild variant="outline" size="sm">
                 <Link to={`/produtos/${card.product.id}`}>
-                  <ExternalLink />
+                  <ArrowSquareOut weight="duotone" />
                   Ver produto
                 </Link>
               </Button>
@@ -85,7 +85,7 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
             {card.creative ? (
               <Button asChild variant="outline" size="sm">
                 <Link to={`/criativos/${card.creative.id}`}>
-                  <ExternalLink />
+                  <ArrowSquareOut weight="duotone" />
                   Ver criativo
                 </Link>
               </Button>
@@ -160,7 +160,7 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
 
       <div className="mt-auto border-t pt-4">
         <Button variant="ghost" className="text-red-500 hover:text-red-500" onClick={() => setConfirmando(true)}>
-          <Trash2 />
+          <Trash weight="duotone" />
           Tirar da esteira
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { Download, FileText, Loader2, PenLine } from 'lucide-react'
+import { CircleNotch, DownloadSimple, FileText, PencilSimpleLine } from '@phosphor-icons/react'
 import { CopyButton } from '@/components/common/CopyButton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -57,7 +57,7 @@ function CartaoDoRoteiro({ creativeId, brief: b }: { creativeId: number; brief: 
         <div className="flex gap-2">
           <CopyButton text={b.output_md} label="Copiar" />
           <Button variant="outline" size="sm" onClick={() => baixarMarkdown(creativeId, b)}>
-            <Download />
+            <DownloadSimple weight="duotone" />
             Baixar .md
           </Button>
         </div>
@@ -81,14 +81,14 @@ export function BriefsTab({ creativeId, briefs, carregando, erro, onRetry, model
           Roteiros novos, escritos pela IA com a estrutura deste anúncio e o seu produto.
         </p>
         <Button onClick={onModelar} disabled={modelando}>
-          {modelando ? <Loader2 className="animate-spin" /> : <PenLine />}
+          {modelando ? <CircleNotch weight="duotone" className="animate-spin" /> : <PencilSimpleLine weight="duotone" />}
           {modelando ? 'Escrevendo o roteiro…' : 'Modelar para o meu produto'}
         </Button>
       </div>
 
       {modelando ? (
         <p role="status" className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-          <Loader2 className="size-4 animate-spin" />A IA está escrevendo o roteiro. Ele aparece aqui sozinho, em
+          <CircleNotch weight="duotone" className="size-4 animate-spin" />A IA está escrevendo o roteiro. Ele aparece aqui sozinho, em
           instantes.
         </p>
       ) : null}
@@ -105,7 +105,7 @@ export function BriefsTab({ creativeId, briefs, carregando, erro, onRetry, model
             description="Escolha um dos seus produtos (ou descreva um novo) e a IA adapta este anúncio para ele. Antes, o criativo precisa estar analisado na aba Anatomia."
             action={
               <Button onClick={onModelar}>
-                <PenLine />
+                <PencilSimpleLine weight="duotone" />
                 Modelar para o meu produto
               </Button>
             }

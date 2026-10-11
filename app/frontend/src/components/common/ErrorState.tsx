@@ -1,4 +1,4 @@
-import { AlertTriangle, RotateCw } from 'lucide-react'
+import { ArrowClockwise, Warning } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -19,7 +19,7 @@ export function ErrorState({ message, onRetry, className }: ErrorStateProps) {
       )}
     >
       <div className="flex size-12 items-center justify-center rounded-full bg-red-500/10 text-red-500">
-        <AlertTriangle className="size-6" />
+        <Warning weight="duotone" className="size-6" />
       </div>
       <h2 className="text-base font-semibold">Algo deu errado</h2>
       <p className="max-w-md text-sm text-muted-foreground">
@@ -27,7 +27,7 @@ export function ErrorState({ message, onRetry, className }: ErrorStateProps) {
       </p>
       {onRetry ? (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          <RotateCw />
+          <ArrowClockwise weight="duotone" />
           Tentar de novo
         </Button>
       ) : null}

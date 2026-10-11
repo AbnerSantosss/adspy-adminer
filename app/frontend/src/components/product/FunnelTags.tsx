@@ -1,4 +1,4 @@
-import { ShieldAlert } from 'lucide-react'
+import { ShieldWarning } from '@phosphor-icons/react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { FunnelTagsData } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -50,7 +50,7 @@ export function FunnelTags({ funnel, fallbackCheckout, className }: FunnelTagsPr
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-2xs font-medium leading-4 text-red-600 dark:text-red-400">
-              <ShieldAlert className="size-3" />
+              <ShieldWarning weight="bold" className="size-3" />
               Suspeita de cloaker
             </span>
           </TooltipTrigger>

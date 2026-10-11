@@ -28,10 +28,10 @@ export function Topbar() {
         <SheetTrigger asChild><Button variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Abrir o menu"><List size={21} weight="duotone" /></Button></SheetTrigger>
         <SheetContent side="left" className="w-[min(290px,90vw)] p-0" aria-describedby={undefined}>
           <SheetTitle className="sr-only">Menu principal</SheetTitle>
-          <Sidebar className="h-full w-full border-r-0" onNavigate={() => setMenuAberto(false)} />
+          <Sidebar className="h-full w-full border-r-0" onNavigate={() => setMenuAberto(false)} topo={<div className="sidebar-market sm:hidden"><span>Mercado</span><MarketSelect /></div>} />
         </SheetContent>
       </Sheet>
-      <div className="topbar-breadcrumb"><span>Workspace</span><CaretRight size={14} weight="duotone" aria-hidden="true" /><strong>{titles[pathname.split('/')[1]] ?? 'Visão geral'}</strong></div>
+      <div className="topbar-breadcrumb"><span>Workspace</span><CaretRight size={14} weight="bold" aria-hidden="true" /><strong>{titles[pathname.split('/')[1]] ?? 'Visão geral'}</strong></div>
       <form onSubmit={enviar} role="search" className="topbar-search">
         <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input data-busca-global value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar anúncios…" aria-label="Busca global" className="pl-9 pr-8" />

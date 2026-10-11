@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { History } from 'lucide-react'
+import { ClockCounterClockwise } from '@phosphor-icons/react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
@@ -137,7 +137,7 @@ function ListaDeExecucoes() {
   if (data.items.length === 0) {
     return (
       <EmptyState
-        icon={History}
+        icon={ClockCounterClockwise}
         title="Nenhuma execução ainda"
         description="Quando uma coleta rodar, ela aparece aqui. Na aba Palavras-chave, use “Rodar agora” para começar."
       />
@@ -145,7 +145,7 @@ function ListaDeExecucoes() {
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
       <p className="text-xs text-muted-foreground">Esta lista se atualiza sozinha a cada 10 segundos.</p>
       <div className="rounded-lg border">
         <Table>

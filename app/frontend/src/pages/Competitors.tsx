@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Eye, Plus } from 'lucide-react'
+import { Eye, Plus } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { CompetitorDialog } from '@/components/competitors/CompetitorDialog'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -66,7 +66,7 @@ export default function Competitors() {
 
   const botaoNovo = (
     <Button onClick={() => setAberto(true)}>
-      <Plus />
+      <Plus weight="duotone" />
       Novo concorrente
     </Button>
   )
@@ -82,7 +82,7 @@ export default function Competitors() {
       {isError ? (
         <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
       ) : isPending ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }, (_, i) => (
             <Skeleton key={i} className="h-36 w-full" />
           ))}
@@ -95,7 +95,7 @@ export default function Competitors() {
           action={botaoNovo}
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-3">
           {data.items.map((c) => (
             <CartaoConcorrente key={c.id} c={c} />
           ))}

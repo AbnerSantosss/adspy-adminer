@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Layers, Search } from 'lucide-react'
+import { MagnifyingGlass, Stack } from '@phosphor-icons/react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
@@ -35,10 +35,10 @@ export function PagesTab() {
   const filtrando = tracking !== '' || q !== ''
 
   return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[14rem] flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="grid min-w-0 grid-cols-1 gap-3">
+      <div className="filter-row flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
+          <MagnifyingGlass weight="duotone" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
@@ -74,7 +74,7 @@ export function PagesTab() {
         </div>
       ) : (data.items ?? []).length === 0 ? (
         <EmptyState
-          icon={Layers}
+          icon={Stack}
           title={filtrando ? 'Nenhuma página com esse filtro' : 'Nenhuma página ainda'}
           description={
             filtrando

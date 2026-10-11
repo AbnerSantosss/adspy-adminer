@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { DailyChart } from '@/components/charts/SeriesChart'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -56,7 +56,7 @@ export default function CompetitorDetail() {
   const voltar = (
     <Button asChild variant="ghost" size="sm" className="mb-3">
       <Link to="/concorrentes">
-        <ArrowLeft />
+        <ArrowLeft weight="duotone" />
         Voltar para os concorrentes
       </Link>
     </Button>
@@ -104,11 +104,11 @@ export default function CompetitorDetail() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => setEditando(true)}>
-              <Pencil />
+              <PencilSimple weight="duotone" />
               Editar
             </Button>
             <Button variant="outline" size="sm" onClick={() => setExcluindo(true)}>
-              <Trash2 />
+              <Trash weight="duotone" />
               Excluir
             </Button>
           </>
@@ -169,7 +169,7 @@ export default function CompetitorDetail() {
             onRetry={() => diff.refetch()}
           />
         ) : diff.isPending ? (
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-[18px] lg:grid-cols-3">
             {Array.from({ length: 3 }, (_, i) => (
               <Skeleton key={i} className="h-48 w-full" />
             ))}
@@ -181,7 +181,7 @@ export default function CompetitorDetail() {
                 Comparando com {formatDateTime(diff.data.since)}.
               </p>
             ) : null}
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-[18px] lg:grid-cols-3">
               <Coluna
                 titulo="Novos"
                 ajuda="Criativos que começaram a rodar no período."
@@ -374,7 +374,7 @@ function PaginasDoConcorrente({ concorrenteId, paginas }: { concorrenteId: numbe
               aria-describedby="ajuda-nova-pagina"
             />
             <Button type="submit" disabled={!texto.trim() || adicionar.isPending}>
-              <Plus />
+              <Plus weight="duotone" />
               {adicionar.isPending ? 'Adicionando…' : 'Adicionar'}
             </Button>
           </div>
@@ -420,7 +420,7 @@ function PaginasDoConcorrente({ concorrenteId, paginas }: { concorrenteId: numbe
                     title="Remover do concorrente"
                     onClick={() => setParaRemover(p)}
                   >
-                    <Trash2 />
+                    <Trash weight="duotone" />
                   </Button>
                 </div>
               </li>

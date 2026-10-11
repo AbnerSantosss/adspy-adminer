@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Flame, FilterX, Info } from 'lucide-react'
+import { Fire, FunnelX, Info } from '@phosphor-icons/react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils'
 
 function Grade({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4', className)}>
+    <div className={cn('creative-grid', className)}>
       {children}
     </div>
   )
@@ -72,7 +72,7 @@ export default function Products() {
   return (
     <div>
       <PageHeader
-        title="Quentes"
+        title="Produtos quentes"
         description="Os produtos que mais estão esquentando, do mais quente para o mais frio. Abra um para ver o funil e os melhores criativos."
       />
 
@@ -81,7 +81,7 @@ export default function Products() {
           role="status"
           className="mb-4 flex items-start gap-2 rounded-lg border bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground"
         >
-          <Info className="mt-0.5 size-4 shrink-0" />
+          <Info weight="duotone" className="mt-0.5 size-4 shrink-0" />
           <p>{avisoDeCrescimento}</p>
         </div>
       ) : null}
@@ -133,7 +133,7 @@ export default function Products() {
       ) : data.items.length === 0 ? (
         temFiltro ? (
           <EmptyState
-            icon={FilterX}
+            icon={FunnelX}
             title="Nenhum produto com esses filtros"
             description="Tente tirar algum filtro ou buscar por outro nome."
             action={
@@ -144,7 +144,7 @@ export default function Products() {
           />
         ) : (
           <EmptyState
-            icon={Flame}
+            icon={Fire}
             title="Ainda não há produtos por aqui"
             description="Os produtos aparecem depois que o sistema coleta anúncios e lê as páginas de venda. Cadastre palavras-chave e peça para rodar a coleta."
             action={

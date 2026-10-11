@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Image as ImageIcon, Images, Play, Video } from 'lucide-react'
+import { ImageSquare, Images, Play, VideoCamera } from '@phosphor-icons/react'
 import { formatName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -14,7 +14,10 @@ interface CreativeThumbProps {
   className?: string
 }
 
-/** Miniatura 4:5. Se faltar ou falhar, mostra um bloco neutro com o ícone do formato (nunca a imagem quebrada). */
+/**
+ * Miniatura 4:5 por padrão (a proporção pode ser trocada pelo `className`).
+ * Se faltar ou falhar, mostra um bloco neutro com o ícone do formato (nunca a imagem quebrada).
+ */
 export function CreativeThumb({ src, format, alt, muted, emptyLabel, className }: CreativeThumbProps) {
   const [falhou, setFalhou] = useState(false)
   const [srcAnterior, setSrcAnterior] = useState(src)
@@ -25,7 +28,7 @@ export function CreativeThumb({ src, format, alt, muted, emptyLabel, className }
 
   const f = (format ?? '').toLowerCase()
   const ehVideo = f === 'video'
-  const Icone = ehVideo ? Video : f === 'carousel' ? Images : ImageIcon
+  const Icone = ehVideo ? VideoCamera : f === 'carousel' ? Images : ImageSquare
 
   return (
     <div className={cn('relative aspect-[4/5] w-full overflow-hidden rounded-md bg-muted', className)}>
@@ -34,19 +37,21 @@ export function CreativeThumb({ src, format, alt, muted, emptyLabel, className }
           src={src}
           alt={alt}
           loading="lazy"
+          decoding="async"
+          draggable={false}
           onError={() => setFalhou(true)}
           className={cn('size-full object-cover', muted && 'grayscale opacity-70')}
         />
       ) : (
         <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
-          <Icone className="size-9" />
+          <Icone weight="duotone" className="size-9" aria-hidden="true" />
           <span className="text-xs">{emptyLabel ?? (f ? formatName(f) : 'Sem imagem')}</span>
         </div>
       )}
       {ehVideo && src && !falhou ? (
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <span className="flex size-10 items-center justify-center rounded-full bg-black/55 text-white">
-            <Play className="size-5 translate-x-0.5 fill-current" />
+            <Play weight="duotone" className="size-5 translate-x-0.5" aria-hidden="true" />
           </span>
         </span>
       ) : null}

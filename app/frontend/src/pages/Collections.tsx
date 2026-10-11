@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FolderOpen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { FolderOpen, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -33,7 +33,7 @@ function Capa({ capas }: { capas: string[] }) {
   if (fotos.length === 0) {
     return (
       <div className="flex aspect-[2/1] items-center justify-center rounded-md bg-muted text-muted-foreground">
-        <FolderOpen className="size-8" />
+        <FolderOpen weight="duotone" className="size-8" />
       </div>
     )
   }
@@ -107,7 +107,7 @@ export default function Collections() {
         description="Separe os criativos que merecem estudo, escreva uma nota em cada um e exporte as fichas para o Obsidian."
         actions={
           <Button onClick={() => setNovaAberta(true)}>
-            <Plus />
+            <Plus weight="duotone" />
             Nova coleção
           </Button>
         }
@@ -116,7 +116,7 @@ export default function Collections() {
       {isError ? (
         <ErrorState message={error.message} onRetry={() => refetch()} />
       ) : isPending ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }, (_, i) => (
             <Skeleton key={i} className="h-44 w-full" />
           ))}
@@ -129,7 +129,7 @@ export default function Collections() {
           action={
             <>
               <Button onClick={() => setNovaAberta(true)}>
-                <Plus />
+                <Plus weight="duotone" />
                 Criar a primeira coleção
               </Button>
               <Button asChild variant="outline">
@@ -139,7 +139,7 @@ export default function Collections() {
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
           {lista.map((c) => (
             <Card key={c.id} className="grid gap-3 p-3">
               <Link
@@ -163,11 +163,11 @@ export default function Collections() {
                     setNomeEditado(c.name)
                   }}
                 >
-                  <Pencil />
+                  <PencilSimple weight="duotone" />
                   Renomear
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setApagando(c)}>
-                  <Trash2 />
+                  <Trash weight="duotone" />
                   Excluir
                 </Button>
               </div>

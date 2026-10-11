@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ArrowLeft, ArrowSquareOut } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { DailyChart } from '@/components/charts/SeriesChart'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -57,7 +57,7 @@ export default function PageDetail() {
   const voltar = (
     <Button asChild variant="ghost" size="sm" className="mb-3">
       <Link to="/coleta?aba=paginas">
-        <ArrowLeft />
+        <ArrowLeft weight="duotone" />
         Voltar para as páginas
       </Link>
     </Button>
@@ -106,7 +106,7 @@ export default function PageDetail() {
             {p.profile_uri ? (
               <Button asChild variant="ghost" size="sm">
                 <a href={p.profile_uri} target="_blank" rel="noreferrer">
-                  <ExternalLink />
+                  <ArrowSquareOut weight="duotone" />
                   Abrir no Facebook
                 </a>
               </Button>

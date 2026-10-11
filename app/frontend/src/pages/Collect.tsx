@@ -21,7 +21,7 @@ export default function Collect() {
   return (
     <div>
       <PageHeader
-        title="Coleta"
+        title="Central de coleta"
         description="Aqui você diz ao sistema o que procurar e acompanha o que ele já buscou."
       />
       <Tabs value={aba} onValueChange={mudarAba}>

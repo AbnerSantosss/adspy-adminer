@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { MagnifyingGlass, Plus, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -66,13 +66,13 @@ export function KeywordsTab() {
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           O sistema busca anúncios por estes termos. O rendimento mostra quantos dos anúncios vistos servem de verdade.
         </p>
         <Button onClick={() => setNovoAberto(true)}>
-          <Plus />
+          <Plus weight="bold" />
           Nova palavra-chave
         </Button>
       </div>
@@ -87,12 +87,12 @@ export function KeywordsTab() {
         </div>
       ) : data.length === 0 ? (
         <EmptyState
-          icon={Search}
+          icon={MagnifyingGlass}
           title="Nenhuma palavra-chave cadastrada"
           description="Cadastre os termos que seus clientes pesquisam (por exemplo, “escova alisadora”). Pode colar vários de uma vez, um por linha."
           action={
             <Button onClick={() => setNovoAberto(true)}>
-              <Plus />
+              <Plus weight="duotone" />
               Cadastrar palavras-chave
             </Button>
           }
@@ -119,7 +119,7 @@ export function KeywordsTab() {
                 <TableRow key={k.id} className={k.active ? undefined : 'opacity-60'}>
                   <TableCell className="font-medium">{k.term}</TableCell>
                   <TableCell>
-                    {countryFlag(k.country)} {k.country}
+                    <span className="whitespace-nowrap">{countryFlag(k.country)} {k.country}</span>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{k.niche || '—'}</TableCell>
                   <TableCell>
@@ -168,7 +168,7 @@ export function KeywordsTab() {
                         title="Excluir"
                         onClick={() => setParaExcluir(k)}
                       >
-                        <Trash2 />
+                        <Trash weight="duotone" />
                       </Button>
                     </div>
                   </TableCell>

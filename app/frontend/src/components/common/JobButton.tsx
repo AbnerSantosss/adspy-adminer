@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { CircleNotch } from '@phosphor-icons/react'
 import { Button, type ButtonProps } from '@/components/ui/button'
 
 interface JobButtonProps extends Omit<ButtonProps, 'onClick'> {
@@ -37,7 +37,7 @@ export function JobButton({ onRun, queuedLabel = 'Na fila…', busy, children, d
   const ocupado = queued || !!busy
   return (
     <Button onClick={handle} disabled={disabled || ocupado} aria-busy={ocupado} {...props}>
-      {ocupado ? <Loader2 className="animate-spin" /> : null}
+      {ocupado ? <CircleNotch weight="bold" className="animate-spin" /> : null}
       {ocupado ? queuedLabel : children}
     </Button>
   )

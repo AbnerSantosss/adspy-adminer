@@ -1,4 +1,4 @@
-import { Camera, ExternalLink, FileSearch, Hourglass, ShieldAlert, TriangleAlert } from 'lucide-react'
+import { ArrowSquareOut, Camera, FileMagnifyingGlass, Hourglass, ShieldWarning, Warning } from '@phosphor-icons/react'
 import { JobButton } from '@/components/common/JobButton'
 import { Badge } from '@/components/ui/badge'
 import { formatPrice } from '@/lib/format'
@@ -35,7 +35,7 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
   if (!landing) {
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 py-3 text-sm">
-        <FileSearch className="size-5 shrink-0 text-muted-foreground" />
+        <FileMagnifyingGlass weight="duotone" className="size-5 shrink-0 text-muted-foreground" />
         <p className="min-w-0 flex-1 text-muted-foreground">
           A página de venda ainda não foi lida. Ao ler, o sistema descobre preço, checkout, plataforma e tira uma
           captura.
@@ -48,12 +48,12 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
             className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
           >
             Abrir link do anúncio
-            <ExternalLink className="size-3" />
+            <ArrowSquareOut weight="bold" className="size-3" />
           </a>
         ) : null}
         {onRead ? (
           <JobButton onRun={onRead} busy={reading} size="sm">
-            <FileSearch />
+            <FileMagnifyingGlass weight="duotone" />
             Ler página de venda
           </JobButton>
         ) : null}
@@ -92,7 +92,7 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
           </a>
         ) : (
           <div className="flex h-28 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-center text-2xs text-muted-foreground">
-            <Camera className="size-4" />
+            <Camera weight="duotone" className="size-4" />
             sem captura
           </div>
         )}
@@ -128,18 +128,18 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
 
       {landing.cloaker_suspect ? (
         <p className="flex items-start gap-1.5 rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1.5 text-xs text-red-700 dark:text-red-300">
-          <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+          <ShieldWarning weight="regular" className="mt-0.5 size-3.5 shrink-0" />
           Suspeita de cloaker: a página que o robô viu pode ser diferente da que o público vê.
         </p>
       ) : null}
       {pendente ? (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Hourglass className="size-3.5" /> Na fila para ser lida.
+          <Hourglass weight="regular" className="size-3.5" /> Na fila para ser lida.
         </p>
       ) : null}
       {falhou ? (
         <p className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
-          <TriangleAlert className="size-3.5" /> Não consegui ler esta página
+          <Warning weight="regular" className="size-3.5" /> Não consegui ler esta página
           {landing.http_status ? ` (código ${landing.http_status})` : ''}.
         </p>
       ) : null}
@@ -154,12 +154,12 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
             title={link}
           >
             <span className="truncate">{landing.domain ?? link}</span>
-            <ExternalLink className="size-3 shrink-0" />
+            <ArrowSquareOut weight="bold" className="size-3 shrink-0" />
           </a>
         ) : null}
         {onRead ? (
           <JobButton onRun={onRead} busy={reading} size="xs" variant="ghost">
-            <FileSearch />
+            <FileMagnifyingGlass weight="duotone" />
             {landing.status === 'ok' ? 'Ler de novo' : falhou ? 'Tentar de novo' : 'Ler página'}
           </JobButton>
         ) : null}

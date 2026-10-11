@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Download, Film, Play } from 'lucide-react'
+import { CaretLeft, CaretRight, DownloadSimple, FilmStrip, Play } from '@phosphor-icons/react'
 import { JobButton } from '@/components/common/JobButton'
 import { CreativeThumb } from '@/components/creative/CreativeThumb'
 import { formatSeconds } from '@/lib/format'
@@ -48,7 +48,7 @@ function ImagensEmCarrossel({ imagens, alt, muted }: { imagens: MediaItem[]; alt
         onClick={() => setIndice((i) => Math.max(0, i - 1))}
         className="absolute left-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white disabled:opacity-30"
       >
-        <ChevronLeft className="size-5" />
+        <CaretLeft weight="duotone" className="size-5" />
       </button>
       <button
         type="button"
@@ -57,7 +57,7 @@ function ImagensEmCarrossel({ imagens, alt, muted }: { imagens: MediaItem[]; alt
         onClick={() => setIndice((i) => Math.min(imagens.length - 1, i + 1))}
         className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white disabled:opacity-30"
       >
-        <ChevronRight className="size-5" />
+        <CaretRight weight="duotone" className="size-5" />
       </button>
       <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-black/70 px-2 py-0.5 text-2xs font-medium text-white">
         {indice + 1} de {imagens.length}
@@ -121,7 +121,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
             download
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:underline"
           >
-            <Download className="size-3.5" />
+            <DownloadSimple weight="regular" className="size-3.5" />
             Baixar o vídeo
             {video.duration_s ? ` (${formatSeconds(video.duration_s)})` : ''}
           </a>
@@ -146,8 +146,8 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
 
       {!temVideo && ehVideo ? (
         <div className="grid gap-1.5 rounded-lg border border-dashed p-3">
-          <JobButton variant="outline" size="sm" busy={archiving} onRun={onArchive}>
-            <Film />
+          <JobButton variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal py-1.5" busy={archiving} onRun={onArchive}>
+            <FilmStrip weight="duotone" />
             {mediaStatus === 'failed' || videoFalhou ? 'Tentar arquivar de novo' : 'Arquivar vídeo'}
           </JobButton>
           <p className="text-xs text-muted-foreground">
@@ -161,7 +161,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
       {temVideo && storyboard.length > 0 ? (
         <details open={!storyboardCollapsed} className="group grid gap-1.5">
           <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-medium marker:hidden">
-            <ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+            <CaretRight weight="duotone" className="size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
             <span>Storyboard ({storyboard.length} quadros)</span>
           </summary>
           <p className="text-xs text-muted-foreground">Clique num quadro para ir direto àquele momento do vídeo.</p>
@@ -181,7 +181,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
                     className="size-full object-cover transition-transform group-hover:scale-105"
                   />
                   <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100">
-                    <Play className="size-6 fill-white text-white" />
+                    <Play weight="fill" className="size-6 text-white" />
                   </span>
                   {q.time_s !== null && q.time_s !== undefined ? (
                     <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-2xs font-semibold text-white">

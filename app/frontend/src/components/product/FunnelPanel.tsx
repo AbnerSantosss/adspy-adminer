@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Camera, ExternalLink, FileSearch, Hourglass, ShieldAlert, TriangleAlert } from 'lucide-react'
+import { ArrowSquareOut, Camera, FileMagnifyingGlass, Hourglass, ShieldWarning, Warning } from '@phosphor-icons/react'
 import { JobButton } from '@/components/common/JobButton'
 import { Badge } from '@/components/ui/badge'
 import { formatDateTime, formatPrice } from '@/lib/format'
@@ -42,7 +42,7 @@ function Link({ href }: { href: string }) {
       className="inline-flex max-w-full items-start gap-1 break-all hover:underline"
     >
       <span className="min-w-0">{href}</span>
-      <ExternalLink className="mt-1 size-3 shrink-0" />
+      <ArrowSquareOut weight="bold" className="mt-1 size-3 shrink-0" />
     </a>
   )
 }
@@ -56,7 +56,7 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
         <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <FileSearch className="size-6" />
+          <FileMagnifyingGlass weight="duotone" className="size-6" />
         </div>
         <h2 className="text-base font-semibold">A página de venda ainda não foi lida</h2>
         <p className="max-w-md text-sm text-muted-foreground">
@@ -65,13 +65,13 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
         </p>
         {onRead ? (
           <JobButton onRun={onRead} busy={reading}>
-            <FileSearch />
+            <FileMagnifyingGlass weight="duotone" />
             {readLabel}
           </JobButton>
         ) : null}
         {onCapture ? (
           <JobButton onRun={onCapture} busy={capturing} variant="outline">
-            <Camera />
+            <Camera weight="duotone" />
             Capturar página
           </JobButton>
         ) : null}
@@ -98,7 +98,7 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
           role="alert"
           className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-700 dark:text-red-300"
         >
-          <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+          <ShieldWarning weight="duotone" className="mt-0.5 size-4 shrink-0" />
           <p>
             <strong>Suspeita de cloaker.</strong> A página que o robô viu pode ser diferente da que o público vê. Abra o
             link do anúncio num navegador comum para conferir.
@@ -108,7 +108,7 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
 
       {pendente ? (
         <div className="flex items-start gap-2 rounded-lg border bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
-          <Hourglass className="mt-0.5 size-4 shrink-0" />
+          <Hourglass weight="duotone" className="mt-0.5 size-4 shrink-0" />
           <p>Esta página está na fila para ser lida. Os dados aparecem aqui em instantes.</p>
         </div>
       ) : null}
@@ -117,7 +117,7 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
           role="alert"
           className="flex flex-wrap items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2.5 text-sm"
         >
-          <TriangleAlert className="size-4 shrink-0 text-red-500" />
+          <Warning weight="duotone" className="size-4 shrink-0 text-red-500" />
           <p className="min-w-0 flex-1">
             Não consegui ler esta página
             {landing.http_status ? ` (a página respondeu com o código ${landing.http_status})` : ''}.
@@ -145,11 +145,11 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
             </div>
           ) : (
             <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-              <Camera className="size-8" />
+              <Camera weight="duotone" className="size-8" />
               <p>Ainda não há captura de tela desta página.</p>
               {onCapture ? (
                 <JobButton onRun={onCapture} busy={capturing} size="sm" variant="outline">
-                  <Camera />
+                  <Camera weight="duotone" />
                   Capturar página
                 </JobButton>
               ) : null}
@@ -223,13 +223,13 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
             <div className="flex flex-wrap gap-2 pt-1">
               {onRead && !falhou ? (
                 <JobButton onRun={onRead} busy={reading} size="sm" variant="outline">
-                  <FileSearch />
+                  <FileMagnifyingGlass weight="duotone" />
                   {landing.status === 'ok' ? 'Ler página de novo' : readLabel}
                 </JobButton>
               ) : null}
               {onCapture && landing.screenshot_url ? (
                 <JobButton onRun={onCapture} busy={capturing} size="sm" variant="outline">
-                  <Camera />
+                  <Camera weight="duotone" />
                   Capturar página
                 </JobButton>
               ) : null}

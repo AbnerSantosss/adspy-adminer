@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Send } from 'lucide-react'
+import { PaperPlaneTilt } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { PathsDialog } from '@/components/common/PathsDialog'
 import { Badge } from '@/components/ui/badge'
@@ -69,7 +69,7 @@ export function EmailSection() {
         </p>
         <div>
           <Button variant="outline" onClick={enviarTeste} disabled={teste.isPending}>
-            <Send />
+            <PaperPlaneTilt weight="duotone" />
             {teste.isPending ? 'Enviando…' : 'Enviar teste'}
           </Button>
         </div>

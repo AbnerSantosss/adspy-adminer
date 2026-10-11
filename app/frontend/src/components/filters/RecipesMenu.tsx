@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { BookMarked, Save, Trash2 } from 'lucide-react'
+import { BookBookmark, FloppyDisk, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Skeleton } from '@/components/common/Skeleton'
@@ -76,7 +76,7 @@ export function RecipesMenu({ filters, onApply }: RecipesMenuProps) {
       <Dialog open={aberto} onOpenChange={setAberto}>
         <DialogTrigger asChild>
           <Button variant="outline" size="sm">
-            <BookMarked />
+            <BookBookmark weight="duotone" />
             Receitas
           </Button>
         </DialogTrigger>
@@ -122,7 +122,7 @@ export function RecipesMenu({ filters, onApply }: RecipesMenuProps) {
                         aria-label={`Apagar a receita ${r.name}`}
                         onClick={() => setApagando(r)}
                       >
-                        <Trash2 />
+                        <Trash weight="duotone" />
                       </Button>
                     )}
                   </li>
@@ -149,7 +149,7 @@ export function RecipesMenu({ filters, onApply }: RecipesMenuProps) {
                 placeholder="Ex.: Vídeos longos nos EUA"
               />
               <Button type="submit" disabled={!nomeLimpo || !temFiltro || criar.isPending}>
-                <Save />
+                <FloppyDisk weight="duotone" />
                 Salvar
               </Button>
             </div>

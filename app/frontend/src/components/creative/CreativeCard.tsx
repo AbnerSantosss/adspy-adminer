@@ -1,36 +1,31 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarDays, ExternalLink, Eye, Film, Repeat2, ThumbsUp, TrendingUp, Users } from 'lucide-react'
-import { FunnelTags } from '@/components/product/FunnelTags'
-import { Thermometer } from '@/components/product/Thermometer'
+import { ArrowSquareOut, Eye, FilmStrip, ShieldWarning, ThumbsUp, TrendUp } from '@phosphor-icons/react'
+import { Skeleton } from '@/components/common/Skeleton'
 import { BadgeSelo } from './BadgeSelo'
 import { Checkbox } from '@/components/ui/checkbox'
 import { CreativeMenu, FavoriteButton } from './CreativeActions'
 import { CreativeThumb } from './CreativeThumb'
 import { ScoreBar } from './ScoreBar'
-import { countryFlag, formatCompact, formatDayMonth, formatMoney, SEM_DADO } from '@/lib/format'
-import type { CreativeListItem } from '@/lib/types'
+import { countryFlag, formatCompact, formatDayMonth, formatMoney, formatNumber, SEM_DADO } from '@/lib/format'
+import { infoDaBanda } from '@/lib/products'
+import type { CreativeListItem, FunnelTagsData } from '@/lib/types'
 import { cn } from '@/lib/utils'
+
+/**
+ * Proporção da miniatura dentro do cartão. O esqueleto de carregamento usa a mesma, para a grade
+ * não "pular" quando os dados chegam.
+ */
+const PROPORCAO_DA_MINIATURA = 'aspect-[4/4.1]'
+
+/**
+ * O navegador só desenha os cartões que estão perto da área visível; os outros guardam o lugar
+ * com a altura estimada (e depois com a altura real, por causa do `auto`).
+ */
+const DESENHO_SOB_DEMANDA = '[content-visibility:auto] [contain-intrinsic-size:auto_620px]'
 
 function plural(n: number, um: string, varios: string) {
   return `${n} ${n === 1 ? um : varios}`
-}
-
-function Dado({
-  icon: Icon,
-  valor,
-  rotuloSemDado,
-}: {
-  icon: typeof CalendarDays
-  valor: string | null
-  rotuloSemDado: string
-}) {
-  return (
-    <span className={cn('inline-flex items-center gap-1', valor === null && 'text-muted-foreground/70')}>
-      <Icon className="size-3.5 shrink-0" />
-      {valor ?? `${rotuloSemDado}: ${SEM_DADO}`}
-    </span>
-  )
 }
 
 /** Domínio de um endereço, sem o www. null se o endereço não for válido. */
@@ -52,16 +47,75 @@ function textoDeCrescimento(c: CreativeListItem): string | null {
   return null
 }
 
+/** Um número-chave: valor em destaque e o nome embaixo. Sem valor, um traço com a explicação. */
+function Numero({ valor, rotulo, ajuda }: { valor: ReactNode | null; rotulo: string; ajuda?: string }) {
+  const semDado = valor === null
+  return (
+    <div className="flex min-w-0 flex-col-reverse" title={semDado ? `${rotulo}: ${SEM_DADO}` : ajuda}>
+      <dt className="truncate text-2xs text-muted-foreground">{rotulo}</dt>
+      <dd
+        className={cn(
+          'truncate text-sm font-semibold leading-5 tabular-nums',
+          semDado ? 'text-muted-foreground/70' : 'text-foreground',
+        )}
+      >
+        {semDado ? (
+          <>
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">{SEM_DADO}</span>
+          </>
+        ) : (
+          valor
+        )}
+      </dd>
+    </div>
+  )
+}
+
+/**
+ * Etiquetas do funil em versão leve: mesmo conteúdo de `FunnelTags`, mas com a explicação no
+ * `title` do navegador em vez de uma janelinha por etiqueta (eram até 5 por cartão na grade).
+ */
+function etiquetasDoFunil(funnel: FunnelTagsData | null | undefined, checkoutDoProduto: string | null | undefined) {
+  const checkout = funnel?.checkout ?? checkoutDoProduto ?? null
+  const itens: { texto: string; ajuda: string }[] = []
+  if (checkout) itens.push({ texto: checkout, ajuda: `Checkout (onde a compra é feita): ${checkout}` })
+  if (funnel?.info_platform)
+    itens.push({ texto: funnel.info_platform, ajuda: `Plataforma de infoproduto: ${funnel.info_platform}` })
+  if (funnel?.store_platform)
+    itens.push({ texto: funnel.store_platform, ajuda: `Plataforma da loja: ${funnel.store_platform}` })
+  if (funnel?.vsl_player)
+    itens.push({ texto: `Vídeo: ${funnel.vsl_player}`, ajuda: `Player do vídeo de vendas: ${funnel.vsl_player}` })
+  return itens
+}
+
 interface CreativeCardProps {
   creative: CreativeListItem
   /** Quando informado, o cartão mostra uma caixa de seleção (ações em lote). */
   selected?: boolean
   onToggleSelect?: () => void
+  /**
+   * Igual a `onToggleSelect`, mas recebe o número do criativo. Passe uma função estável
+   * (`useCallback`) para que marcar um cartão não redesenhe todos os outros da grade.
+   */
+  onToggleSelectId?: (id: number) => void
   /** Faixa extra no pé do cartão (a aba Para modelar põe a nota de modelagem aqui). */
   footer?: ReactNode
 }
 
-export function CreativeCard({ creative: c, selected = false, onToggleSelect, footer }: CreativeCardProps) {
+/**
+ * Cartão de criativo em três níveis:
+ * 1. principal: selo, miniatura e nota;
+ * 2. secundário: página/produto e quatro números-chave em uma linha;
+ * 3. terciário (discreto): texto do anúncio, crescimento, alcance, funil, produto e página de venda.
+ */
+function CreativeCardBase({
+  creative: c,
+  selected = false,
+  onToggleSelect,
+  onToggleSelectId,
+  footer,
+}: CreativeCardProps) {
   const texto = c.body_text || c.title || ''
   const pausadoEm = c.ended_at ?? c.last_seen_at ?? null
   const paises = c.countries ?? []
@@ -70,173 +124,238 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect, fo
   const curtidas = c.page?.like_count
   const dominio = dominioDe(c.landing_url) ?? produto?.domain ?? null
   const variosPrecos = !!c.price_note
+  const selecionavel = !!(onToggleSelect || onToggleSelectId)
+  const nomeDaPagina = c.page?.name ?? 'Página desconhecida'
+  const etiquetas = etiquetasDoFunil(c.funnel, produto?.checkout)
+  const temperatura =
+    produto && produto.temperature !== null && produto.temperature !== undefined && !Number.isNaN(produto.temperature)
+      ? Math.max(0, Math.min(100, produto.temperature))
+      : null
+  const faixa = temperatura === null ? null : infoDaBanda(null, temperatura)
+  const preco = !produto
+    ? null
+    : variosPrecos
+      ? 'vários preços'
+      : produto.price !== null && produto.price !== undefined
+        ? formatMoney(produto.price, produto.currency)
+        : null
+  const temAlcance = !!crescimento || !!c.impressions_text || typeof curtidas === 'number'
+  const temProduto = temperatura !== null || !!preco
 
   return (
     <div
       className={cn(
         'creative-card relative flex h-full flex-col rounded-lg border bg-card shadow-sm transition-colors hover:border-primary/60',
+        DESENHO_SOB_DEMANDA,
         selected && 'border-primary ring-1 ring-primary',
       )}
     >
-    <Link
-      to={`/criativos/${c.id}`}
-      className="group flex flex-1 flex-col gap-2 rounded-lg p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <div className={cn('creative-advertiser', onToggleSelect && 'pl-7')}>
-        <span className="advertiser-avatar" aria-hidden="true">{(c.page?.name ?? 'A').slice(0, 1).toUpperCase()}</span>
-        <span className="min-w-0"><strong>{c.page?.name ?? 'Anunciante'}</strong><small>{c.is_active ? 'Anúncio ativo' : 'Anúncio pausado'}</small></span>
-      </div>
-      <div className="flex min-h-7 flex-wrap items-center gap-2">
-        {c.badge ? (
-          <BadgeSelo
-            badge={c.badge}
-            days={c.days_active}
-            variations={c.active_ads}
-            rule={c.score_breakdown?.badge_rule}
+      <Link
+        to={`/criativos/${c.id}`}
+        className="group flex flex-1 flex-col gap-2.5 rounded-lg p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {/* Nível 1: selo, miniatura e nota */}
+        <div className={cn('flex min-h-8 flex-wrap items-center gap-x-2 gap-y-0.5 pr-[4.5rem]', selecionavel && 'pl-7')}>
+          {c.badge ? (
+            <BadgeSelo
+              badge={c.badge}
+              days={c.days_active}
+              variations={c.active_ads}
+              rule={c.score_breakdown?.badge_rule}
+            />
+          ) : (
+            <span className="text-xs text-muted-foreground">Sem selo ainda</span>
+          )}
+          {c.not_champion ? (
+            <span className="text-2xs text-muted-foreground" title="Você marcou este criativo como não campeão">
+              não é campeão
+            </span>
+          ) : null}
+        </div>
+
+        <div className="relative">
+          <CreativeThumb
+            src={c.thumb_url}
+            format={c.display_format}
+            alt={texto ? texto.slice(0, 80) : `Criativo ${c.id}`}
+            muted={!c.is_active}
+            className={cn('creative-thumb', PROPORCAO_DA_MINIATURA)}
           />
-        ) : (
-          <span className="text-xs text-muted-foreground">Sem selo ainda</span>
-        )}
-        {c.not_champion ? (
-          <span className="text-2xs text-muted-foreground" title="Você marcou este criativo como não campeão">
-            · não é campeão
-          </span>
-        ) : null}
-      </div>
-
-      <div className="relative">
-        <CreativeThumb
-          src={c.thumb_url}
-          format={c.display_format}
-          alt={texto ? texto.slice(0, 80) : `Criativo ${c.id}`}
-          muted={!c.is_active}
-          className="creative-thumb"
-        />
-        {c.has_video ? (
-          <span
-            className="absolute bottom-2 right-2 flex size-6 items-center justify-center rounded-full bg-black/70 text-white"
-            title="Vídeo arquivado no seu computador"
-          >
-            <Film className="size-3.5" aria-label="Vídeo arquivado" />
-          </span>
-        ) : null}
-        {!c.is_active ? (
-          <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-2xs font-medium text-white">
-            {pausadoEm ? `Pausado em ${formatDayMonth(pausadoEm)}` : 'Pausado'}
-          </span>
-        ) : null}
-      </div>
-
-      <ScoreBar score={c.score} creativeId={c.id} breakdown={c.score_breakdown} confidence={c.confidence} />
-
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <Dado
-          icon={CalendarDays}
-          valor={c.days_active === null || c.days_active === undefined ? null : plural(c.days_active, 'dia', 'dias')}
-          rotuloSemDado="dias"
-        />
-        <Dado
-          icon={Repeat2}
-          valor={c.active_ads === null || c.active_ads === undefined ? null : plural(c.active_ads, 'variação', 'variações')}
-          rotuloSemDado="variações"
-        />
-        <Dado
-          icon={Users}
-          valor={c.replicas === null || c.replicas === undefined ? null : plural(c.replicas, 'página', 'páginas')}
-          rotuloSemDado="páginas"
-        />
-        {paises.length ? (
-          <span title={paises.join(', ')}>
-            {paises.slice(0, 3).map(countryFlag).join(' ')}
-            {paises.length > 3 ? ` +${paises.length - 3}` : ''}
-          </span>
-        ) : null}
-      </div>
-
-      {crescimento || c.impressions_text || typeof curtidas === 'number' ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {crescimento ? (
-            <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
-              <TrendingUp className="size-3.5 shrink-0" />
-              {crescimento}
+          {c.has_video ? (
+            <span
+              className="absolute bottom-2 right-2 flex size-6 items-center justify-center rounded-full bg-black/70 text-white"
+              title="Vídeo arquivado no seu computador"
+            >
+              <FilmStrip weight="regular" className="size-3.5" aria-label="Vídeo arquivado" />
             </span>
           ) : null}
-          {c.impressions_text ? (
-            <span className="inline-flex items-center gap-1" title="Faixa de impressões publicada pela Meta. Não é estimativa do sistema.">
-              <Eye className="size-3.5 shrink-0" />
-              {c.impressions_text} impressões
-            </span>
-          ) : null}
-          {typeof curtidas === 'number' ? (
-            <span className="inline-flex items-center gap-1" title="Curtidas da página que anuncia">
-              <ThumbsUp className="size-3.5 shrink-0" />
-              {formatCompact(curtidas)}
+          {!c.is_active ? (
+            <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-2xs font-medium text-white">
+              {pausadoEm ? `Pausado em ${formatDayMonth(pausadoEm)}` : 'Pausado'}
             </span>
           ) : null}
         </div>
-      ) : null}
 
-      {texto ? (
-        <p className="line-clamp-2 text-sm leading-snug">{texto}</p>
-      ) : (
-        <p className="text-sm text-muted-foreground">Anúncio sem texto</p>
-      )}
+        <ScoreBar
+          size="md"
+          score={c.score}
+          creativeId={c.id}
+          breakdown={c.score_breakdown}
+          confidence={c.confidence}
+        />
 
-      <FunnelTags funnel={c.funnel} fallbackCheckout={produto?.checkout} />
-
-      {produto && produto.temperature !== null && produto.temperature !== undefined ? (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="shrink-0">Produto:</span>
-          <Thermometer temperature={produto.temperature} hideLabel className="w-28" />
+        {/* Nível 2: quem anuncia, o produto e os números-chave */}
+        <div className="min-w-0">
+          <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium leading-5">
+            <span
+              className={cn('size-1.5 shrink-0 rounded-full', c.is_active ? 'bg-emerald-500' : 'bg-muted-foreground/50')}
+              title={c.is_active ? 'Anúncio ativo' : 'Anúncio pausado'}
+              aria-hidden="true"
+            />
+            <span className="truncate" title={nomeDaPagina}>
+              {nomeDaPagina}
+            </span>
+            <span className="sr-only">{c.is_active ? '(anúncio ativo)' : '(anúncio pausado)'}</span>
+          </p>
+          {produto?.title ? (
+            <p className="truncate text-xs text-muted-foreground" title={`Produto: ${produto.title}`}>
+              {produto.title}
+            </p>
+          ) : null}
         </div>
-      ) : null}
 
-      <div className="mt-auto flex flex-col gap-0.5 text-xs text-muted-foreground">
-        <span className="truncate">
-          {c.page?.name ?? 'Página desconhecida'}
-        </span>
-        {produto && (produto.price !== null || produto.checkout || variosPrecos) ? (
-          <span className="truncate">
-            {[
-              variosPrecos
-                ? 'vários preços'
-                : produto.price !== null && produto.price !== undefined
-                  ? formatMoney(produto.price, produto.currency)
-                  : null,
-              produto.checkout,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        ) : null}
-      </div>
-    </Link>
+        <dl className="grid grid-cols-4 gap-2">
+          <Numero
+            valor={c.days_active === null || c.days_active === undefined ? null : formatNumber(c.days_active)}
+            rotulo={c.days_active === 1 ? 'dia' : 'dias'}
+            ajuda="Dias com o anúncio no ar"
+          />
+          <Numero
+            valor={c.active_ads === null || c.active_ads === undefined ? null : formatNumber(c.active_ads)}
+            rotulo={c.active_ads === 1 ? 'variação' : 'variações'}
+            ajuda="Variações deste criativo rodando agora"
+          />
+          <Numero
+            valor={c.replicas === null || c.replicas === undefined ? null : formatNumber(c.replicas)}
+            rotulo={c.replicas === 1 ? 'página' : 'páginas'}
+            ajuda="Páginas diferentes usando este criativo"
+          />
+          <Numero
+            valor={
+              paises.length
+                ? `${paises.slice(0, 2).map(countryFlag).join(' ')}${paises.length > 2 ? ` +${paises.length - 2}` : ''}`
+                : null
+            }
+            rotulo={paises.length === 1 ? 'país' : 'países'}
+            ajuda={paises.join(', ')}
+          />
+        </dl>
+
+        {/* Nível 3: o resto, discreto. O dossiê mostra tudo isto por extenso. */}
+        <div className="mt-auto flex flex-col gap-1.5 border-t border-border/60 pt-2 text-2xs text-muted-foreground">
+          <p className="line-clamp-1 text-xs" title={texto || undefined}>
+            {texto || 'Anúncio sem texto'}
+          </p>
+
+          {temAlcance ? (
+            <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              {crescimento ? (
+                <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                  <TrendUp weight="regular" className="size-3.5 shrink-0" aria-hidden="true" />
+                  {crescimento}
+                </span>
+              ) : null}
+              {c.impressions_text ? (
+                <span
+                  className="inline-flex items-center gap-1"
+                  title="Faixa de impressões publicada pela Meta. Não é estimativa do sistema."
+                >
+                  <Eye weight="regular" className="size-3.5 shrink-0" aria-hidden="true" />
+                  {c.impressions_text} impressões
+                </span>
+              ) : null}
+              {typeof curtidas === 'number' ? (
+                <span className="inline-flex items-center gap-1" title="Curtidas da página que anuncia">
+                  <ThumbsUp weight="regular" className="size-3.5 shrink-0" aria-hidden="true" />
+                  {formatCompact(curtidas)}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+
+          {etiquetas.length || c.funnel?.cloaker_suspect ? (
+            <p className="flex min-w-0 flex-wrap items-center gap-1">
+              {etiquetas.map((e) => (
+                <span
+                  key={e.texto}
+                  title={e.ajuda}
+                  className="max-w-full truncate rounded-full border bg-muted/40 px-1.5 leading-4"
+                >
+                  {e.texto}
+                </span>
+              ))}
+              {c.funnel?.cloaker_suspect ? (
+                <span
+                  title="A página que o robô viu pode ser diferente da que o público vê. Confira abrindo o link do anúncio."
+                  className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-1.5 font-medium leading-4 text-red-600 dark:text-red-400"
+                >
+                  <ShieldWarning weight="bold" className="size-3 shrink-0" aria-hidden="true" />
+                  Suspeita de cloaker
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+
+          {temProduto ? (
+            <p className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0">Produto</span>
+              {temperatura !== null && faixa ? (
+                <span
+                  className={cn('shrink-0 font-semibold tabular-nums', faixa.text)}
+                  title={`Temperatura do produto: ${Math.round(temperatura)} °C (${faixa.label}). A decomposição está na página do produto.`}
+                >
+                  {formatNumber(Math.round(temperatura))} °C
+                </span>
+              ) : null}
+              {preco ? (
+                <span className="truncate" title={variosPrecos ? (c.price_note ?? undefined) : 'Preço na página de venda'}>
+                  {temperatura !== null ? '· ' : ''}
+                  {preco}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+      </Link>
       {c.landing_url ? (
         <a
           href={c.landing_url}
           target="_blank"
           rel="noopener noreferrer"
           title={`Abrir a página de venda em outra aba: ${c.landing_url}`}
-          className="mx-3 mb-3 inline-flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mx-3 mb-2 inline-flex min-w-0 items-center gap-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ExternalLink className="size-3.5 shrink-0" />
+          <ArrowSquareOut weight="regular" className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{dominio ?? 'Abrir página de venda'}</span>
         </a>
       ) : dominio ? (
         <span className="mx-3 mb-3 truncate text-xs text-muted-foreground">{dominio}</span>
       ) : null}
       {footer}
-      {onToggleSelect ? (
-        <div className="absolute left-3 top-4">
+      {selecionavel ? (
+        <div className="absolute left-3 top-[1.125rem]">
           <Checkbox
             checked={selected}
-            onChange={onToggleSelect}
+            onChange={() => {
+              onToggleSelectId?.(c.id)
+              onToggleSelect?.()
+            }}
             aria-label={`Selecionar o criativo ${c.id}`}
             className="size-5"
           />
         </div>
       ) : null}
-      <div className="absolute right-2 top-4 flex items-center">
+      <div className="absolute right-2 top-3 flex items-center">
         <FavoriteButton id={c.id} favorite={c.favorite} />
         <CreativeMenu id={c.id} notChampion={!!c.not_champion} />
       </div>
@@ -244,16 +363,36 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect, fo
   )
 }
 
+/**
+ * Memorizado: com `creative` vindo do cache e `onToggleSelectId` estável, marcar um cartão ou
+ * digitar num filtro não redesenha os outros cartões da grade.
+ */
+export const CreativeCard = memo(CreativeCardBase)
+
+/** Esqueleto com as mesmas faixas e a mesma proporção de miniatura do cartão real. */
 export function CreativeCardSkeletonGrid({ count = 12 }: { count?: number }) {
   return (
     <>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2 rounded-lg border bg-card p-3">
-          <div className="h-5 w-24 animate-pulse rounded-full bg-muted" />
-          <div className="aspect-[4/5] w-full animate-pulse rounded-md bg-muted" />
-          <div className="h-3 w-full animate-pulse rounded bg-muted" />
-          <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
-          <div className="h-8 w-full animate-pulse rounded bg-muted" />
+        <div key={i} className="flex flex-col gap-2.5 rounded-lg border bg-card p-3" aria-hidden="true">
+          <div className="flex min-h-8 items-center">
+            <Skeleton className="h-5 w-24 rounded-full" />
+          </div>
+          <Skeleton className={cn('w-full', PROPORCAO_DA_MINIATURA)} />
+          <Skeleton className="h-7 w-full" />
+          <div className="flex flex-col gap-1">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {Array.from({ length: 4 }, (_, j) => (
+              <Skeleton key={j} className="h-9" />
+            ))}
+          </div>
+          <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
         </div>
       ))}
     </>

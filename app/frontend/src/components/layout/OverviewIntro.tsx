@@ -2,21 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
-  Broadcast,
-  CalendarDots,
   CaretLeft,
   CaretRight,
-  Eye,
-  FilmSlate,
-  Flask,
   Pause,
   Play,
-  TrendUp,
-  Trophy,
-  type Icon,
 } from '@phosphor-icons/react'
-import type { TodayData } from '@/lib/types'
-import { formatNumber } from '@/lib/format'
 
 const DESTAQUES = [
   {
@@ -62,7 +52,7 @@ function proximoAleatorio(atual: number) {
   return opcoes[Math.floor(Math.random() * opcoes.length)]
 }
 
-export function OverviewIntro({ data }: { data?: TodayData }) {
+export function OverviewIntro() {
   const [indice, setIndice] = useState(() => Math.floor(Math.random() * DESTAQUES.length))
   const [pausado, setPausado] = useState(false)
   const [emFoco, setEmFoco] = useState(false)
@@ -86,14 +76,6 @@ export function OverviewIntro({ data }: { data?: TodayData }) {
     return () => window.clearInterval(temporizador)
   }, [emFoco, movimentoReduzido, pausado, retomadaSolicitada])
 
-  const stats: { label: string; value: number | null | undefined; hint: string; icon: Icon }[] = [
-    { label: 'Anúncios vistos hoje', value: data?.collect?.ads_seen_today, hint: 'Volume da coleta diária', icon: FilmSlate },
-    { label: 'Campeões em destaque', value: data?.new_champions?.length, hint: 'Seleção das últimas 24 horas', icon: Trophy },
-    { label: 'Concorrentes com novidades', value: data?.competitor_news?.length, hint: 'Páginas monitoradas no painel', icon: Eye },
-    { label: 'Coletas realizadas', value: data?.collect?.runs_today, hint: 'Execuções de hoje', icon: Broadcast },
-  ]
-  const dataReferencia = data?.date ? new Date(`${data.date.slice(0, 10)}T12:00:00`) : new Date()
-
   function trocarPara(indiceAlvo: number) {
     setIndice(indiceAlvo)
     setPausado(true)
@@ -114,8 +96,7 @@ export function OverviewIntro({ data }: { data?: TodayData }) {
     >
       <img key={destaque.imagem} className="overview-carousel-art" src={destaque.imagem} alt={destaque.alt} />
       <div className="overview-carousel-copy" aria-live="off">
-        <p className="overview-carousel-kicker"><span />Seu radar de oportunidades</p>
-        <p className="overview-carousel-category">{destaque.rotulo}</p>
+        <p className="overview-carousel-kicker"><span />Seu radar de oportunidades<b className="overview-carousel-category">{destaque.rotulo}</b></p>
         <h1 key={destaque.titulo}>{destaque.titulo}</h1>
         <p className="overview-carousel-description">{destaque.texto}</p>
         <Link className="overview-carousel-cta" to={destaque.link}>
@@ -151,17 +132,5 @@ export function OverviewIntro({ data }: { data?: TodayData }) {
         >{pausado || movimentoReduzido ? <Play size={16} weight="duotone" /> : <Pause size={16} weight="duotone" />}</button>
       </div>
     </section>
-    <div className="overview-intro-meta">
-      <span>Panorama do seu radar</span>
-      <span className="overview-date"><CalendarDots size={15} weight="duotone" aria-hidden="true" />{dataReferencia.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Fortaleza' })}</span>
-    </div>
-    <div className="overview-stats" aria-label="Resumo do dia">
-      {stats.map((stat) => <div key={stat.label} className="overview-stat"><div className="stat-top"><span>{stat.label}</span><span className="stat-icon"><stat.icon size={18} weight="duotone" aria-hidden="true" /></span></div><strong>{stat.value == null ? '-' : formatNumber(stat.value)}</strong><small>{stat.hint}</small></div>)}
-    </div>
-    <nav className="discovery-path" aria-label="Fluxo de trabalho">
-      <Link to="/criativos"><span className="path-icon"><FilmSlate size={20} weight="duotone" /></span><span><strong>Explore a biblioteca</strong><small>Descubra anúncios com sinais de escala</small></span><ArrowUpRight size={17} weight="duotone" /></Link>
-      <Link to="/modelar"><span className="path-icon"><TrendUp size={20} weight="duotone" /></span><span><strong>Modele uma ideia</strong><small>Da referência ao seu roteiro</small></span><ArrowUpRight size={17} weight="duotone" /></Link>
-      <Link to="/esteira"><span className="path-icon"><Flask size={20} weight="duotone" /></span><span><strong>Organize seus testes</strong><small>Acompanhe cada etapa da validação</small></span><ArrowUpRight size={17} weight="duotone" /></Link>
-    </nav>
   </>
 }

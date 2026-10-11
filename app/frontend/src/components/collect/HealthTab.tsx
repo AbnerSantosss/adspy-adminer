@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, DatabaseBackup, Play, RotateCw } from 'lucide-react'
+import { ArrowClockwise, Database, Play, Warning } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { CopyButton } from '@/components/common/CopyButton'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -153,7 +153,8 @@ export function HealthTab() {
                       : 'border-amber-500/40 bg-amber-500/5',
                   )}
                 >
-                  <AlertTriangle
+                  <Warning
+                    weight="duotone"
                     className={cn('mt-0.5 size-4 shrink-0', a.level === 'erro' ? 'text-red-500' : 'text-amber-500')}
                     aria-hidden="true"
                   />
@@ -186,7 +187,7 @@ export function HealthTab() {
                 Coleta pausada até <strong>{formatDateTime(pausa)}</strong>.
               </span>
               <Button size="sm" variant="outline" onClick={liberarColeta} disabled={liberar.isPending}>
-                <Play />
+                <Play weight="duotone" />
                 Liberar agora
               </Button>
             </div>
@@ -242,7 +243,7 @@ export function HealthTab() {
             onClick={relerPaginas}
             disabled={reler.isPending || !health.failed_landings}
           >
-            <RotateCw />
+            <ArrowClockwise weight="duotone" />
             {reler.isPending ? 'Pedindo…' : 'Reler páginas com erro'}
           </Button>
         </CardContent>
@@ -257,7 +258,7 @@ export function HealthTab() {
             </div>
             {totalFalhas > 0 ? (
               <Button size="sm" variant="outline" onClick={tentarTodas} disabled={repetirTodas.isPending}>
-                <RotateCw />
+                <ArrowClockwise weight="duotone" />
                 Repetir todas
               </Button>
             ) : null}
@@ -320,7 +321,7 @@ export function HealthTab() {
                           onClick={() => void tentarDeNovo(j.id)}
                           disabled={repetindoId === j.id}
                         >
-                          <RotateCw />
+                          <ArrowClockwise weight="duotone" />
                           Tentar de novo
                         </Button>
                       </TableCell>
@@ -365,7 +366,7 @@ export function HealthTab() {
           ) : null}
           <div>
             <Button size="sm" onClick={fazerBackup} disabled={backup.isPending}>
-              <DatabaseBackup />
+              <Database weight="duotone" />
               {backup.isPending ? 'Fazendo backup…' : 'Fazer backup agora'}
             </Button>
           </div>

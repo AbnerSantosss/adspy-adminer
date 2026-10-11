@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Eye, PowerOff, RefreshCw, Sparkles, Target } from 'lucide-react'
+import { ArrowsClockwise, Eye, Power, Sparkle, Target, Warning } from '@phosphor-icons/react'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { JobButton } from '@/components/common/JobButton'
@@ -206,7 +206,7 @@ function Conteudo({ a, onSeek }: { a: Anatomy; onSeek: (s: number) => boolean })
           <ul className="grid gap-1.5 text-sm">
             {modelar.map((m, i) => (
               <li key={i} className="flex gap-2">
-                <Target className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                <Target weight="duotone" className="mt-0.5 size-4 shrink-0 text-emerald-500" />
                 <span>{m}</span>
               </li>
             ))}
@@ -218,7 +218,7 @@ function Conteudo({ a, onSeek }: { a: Anatomy; onSeek: (s: number) => boolean })
         <Card className="border-amber-500/50 bg-amber-500/5">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <AlertTriangle className="size-4 text-amber-500" />
+              <Warning weight="duotone" className="size-4 text-amber-500" />
               Alertas de política
             </CardTitle>
           </CardHeader>
@@ -239,7 +239,7 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
 
   const aviso = (
     <p className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-      <Eye className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <Eye weight="duotone" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <span>{AVISO}</span>
     </p>
   )
@@ -250,7 +250,7 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
         {aviso}
         {iaBloqueada ? (
           <EmptyState
-            icon={PowerOff}
+            icon={Power}
             title={situacaoIa === 'teto' ? 'Teto mensal de IA atingido' : 'IA desligada'}
             description={
               situacaoIa === 'teto'
@@ -265,7 +265,7 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
           />
         ) : (
           <EmptyState
-            icon={Sparkles}
+            icon={Sparkle}
             title="Este anúncio ainda não foi analisado"
             description="A IA monta a anatomia do anúncio: gancho, promessa, provas, oferta e a estrutura bloco a bloco. Cada análise custa uns poucos centavos."
             action={
@@ -274,7 +274,7 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
                 queuedLabel={rotuloFila}
                 onRun={() => onAnalisar(false)}
               >
-                <Sparkles />
+                <Sparkle weight="duotone" />
                 Analisar com IA
               </JobButton>
             }
@@ -309,7 +309,7 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
             onRun={async () => setConfirmando(true)}
             disabled={enfileirando}
           >
-            <RefreshCw />
+            <ArrowsClockwise weight="duotone" />
             Analisar de novo
           </JobButton>
         )}

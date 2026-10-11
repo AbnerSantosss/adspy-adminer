@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { AlertTriangle, Info } from 'lucide-react'
+import { Info, Warning } from '@phosphor-icons/react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatDateTime, formatNumber, SEM_DADO } from '@/lib/format'
 import { BANDAS, infoDaBanda } from '@/lib/products'
@@ -84,13 +84,13 @@ export function TemperatureBreakdown({
 
       {breakdown.cap_applied ? (
         <p className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-400">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <Warning weight="regular" className="mt-0.5 size-3.5 shrink-0" />
           Menos de 3 anúncios ativos: limitado a 74 °C.
         </p>
       ) : null}
       {breakdown.growth_note ? (
         <p className="flex items-start gap-1.5 rounded-md bg-muted px-2 py-1.5 text-xs text-muted-foreground">
-          <Info className="mt-0.5 size-3.5 shrink-0" />
+          <Info weight="regular" className="mt-0.5 size-3.5 shrink-0" />
           {breakdown.growth_note}
         </p>
       ) : null}

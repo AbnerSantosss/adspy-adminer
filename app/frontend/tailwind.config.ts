@@ -39,6 +39,13 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        hero: {
+          DEFAULT: 'hsl(var(--hero))',
+          foreground: 'hsl(var(--hero-foreground))',
+          muted: 'hsl(var(--hero-muted))',
+          border: 'hsl(var(--hero-border))',
+        },
+        success: 'hsl(var(--success))',
         selo: {
           campeao: '#d4a017',
           ascensao: '#f97316',
@@ -47,14 +54,20 @@ const config: Config = {
           excampeao: '#8b7bb0',
         },
       },
+      fontFamily: {
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', "'Segoe UI'", 'Roboto', "'Helvetica Neue'", 'Arial', 'sans-serif'],
+      },
       fontSize: {
         // 11px: o menor tamanho permitido para texto. Troca os text-[10px]/text-[11px] soltos.
         '2xs': ['0.6875rem', { lineHeight: '1rem' }],
       },
       borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        // Escala curta: 12 / 10 / 8 px (e 6 px para selos miúdos), toda ligada a --radius.
+        xl: 'var(--radius-lg)',
+        lg: 'var(--radius-lg)',
+        md: 'var(--radius-md)',
+        sm: 'var(--radius-sm)',
+        DEFAULT: 'var(--radius-xs)',
       },
       keyframes: {
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },

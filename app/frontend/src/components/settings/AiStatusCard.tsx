@@ -1,4 +1,4 @@
-import { CheckCircle2, KeyRound, XCircle } from 'lucide-react'
+import { CheckCircle, Key, XCircle } from '@phosphor-icons/react'
 import { Skeleton } from '@/components/common/Skeleton'
 import { AiKeyForm } from '@/components/settings/AiKeyForm'
 import { useHealth } from '@/hooks/useHealth'
@@ -40,15 +40,15 @@ export function AiStatusCard() {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="flex items-center gap-2 font-medium">
           {ai.enabled ? (
-            <CheckCircle2 className="size-4 text-emerald-500" />
+            <CheckCircle weight="duotone" className="size-4 text-emerald-500" />
           ) : (
-            <XCircle className="size-4 text-red-500" />
+            <XCircle weight="duotone" className="size-4 text-red-500" />
           )}
           {ai.enabled ? 'IA ligada' : 'IA desligada'}
         </p>
         {ai.enabled ? (
           <p className="flex items-center gap-2 text-muted-foreground">
-            <KeyRound className="size-4" />
+            <Key weight="duotone" className="size-4" />
             {ai.provider === 'muapi' ? 'muapi.ai' : 'DeepSeek'} ·{' '}
             <span className="font-medium text-foreground">{ai.model}</span>
           </p>

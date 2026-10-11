@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FlaskConical, FolderPlus, Heart, MoreHorizontal, ShieldOff, Trophy } from 'lucide-react'
+import { DotsThree, Flask, FolderPlus, Heart, ShieldSlash, Trophy } from '@phosphor-icons/react'
 import { CollectionPicker } from '@/components/creative/CollectionPicker'
 import { Button } from '@/components/ui/button'
 import {
@@ -34,7 +34,7 @@ export function FavoriteButton({ id, favorite, className, withLabel }: FavoriteB
       className={cn(!withLabel && 'size-8', className)}
       onClick={() => favoritar(!favorite)}
     >
-      <Heart className={cn(favorite && 'fill-red-500 text-red-500')} />
+      <Heart weight={favorite ? 'fill' : 'duotone'} className={cn(favorite && 'text-red-500')} />
       {withLabel ? (favorite ? 'Favorito' : 'Favoritar') : null}
     </Button>
   )
@@ -56,26 +56,26 @@ export function CreativeMenu({ id, notChampion, className }: CreativeMenuProps) 
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className={cn('size-8', className)} aria-label="Mais ações">
-          <MoreHorizontal />
+          <DotsThree weight="duotone" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => setColecaoAberta(true)}>
-          <FolderPlus className="size-4" />
+          <FolderPlus weight="duotone" className="size-4" />
           Adicionar à coleção
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void enviar({ creativeId: id })}>
-          <FlaskConical className="size-4" />
+          <Flask weight="duotone" className="size-4" />
           Mandar para a esteira
         </DropdownMenuItem>
         {notChampion ? (
           <DropdownMenuItem onSelect={() => naoEhCampeao(false)}>
-            <Trophy className="size-4" />
+            <Trophy weight="duotone" className="size-4" />
             Voltar a considerar campeão
           </DropdownMenuItem>
         ) : (
           <DropdownMenuItem onSelect={() => naoEhCampeao(true)}>
-            <ShieldOff className="size-4" />
+            <ShieldSlash weight="duotone" className="size-4" />
             Não é campeão
           </DropdownMenuItem>
         )}
@@ -106,7 +106,7 @@ export function SendToPipelineButton({ creativeId, productId, className, label }
       disabled={pendente}
       onClick={() => void enviar({ creativeId, productId })}
     >
-      <FlaskConical />
+      <Flask weight="duotone" />
       {label ?? 'Mandar para a esteira'}
     </Button>
   )

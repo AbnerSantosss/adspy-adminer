@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eye, EyeOff, KeyRound, PlugZap, Save, Trash2 } from 'lucide-react'
+import { Eye, EyeSlash, FloppyDisk, Key, PlugsConnected, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Skeleton } from '@/components/common/Skeleton'
 import { Badge } from '@/components/ui/badge'
@@ -116,7 +116,7 @@ export function AiKeyForm() {
     <div className="grid gap-3 rounded-md border p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 font-medium">
-          <KeyRound className="size-4" />
+          <Key weight="duotone" className="size-4" />
           Fornecedor e chave da IA
         </p>
         {isPending ? (
@@ -206,11 +206,11 @@ export function AiKeyForm() {
             className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
             aria-label={mostrar ? 'Esconder a chave' : 'Mostrar a chave'}
           >
-            {mostrar ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {mostrar ? <EyeSlash weight="duotone" className="size-4" /> : <Eye weight="duotone" className="size-4" />}
           </button>
         </div>
         <Button onClick={aoSalvar} disabled={!digitada || ocupado}>
-          <Save />
+          <FloppyDisk weight="duotone" />
           {salvar.isPending ? 'Salvando…' : 'Salvar'}
         </Button>
         <Button
@@ -219,12 +219,12 @@ export function AiKeyForm() {
           disabled={ocupado || (!digitada && !fornecedor?.configured)}
           title={digitada ? 'Testa a chave digitada' : 'Testa a chave em uso'}
         >
-          <PlugZap />
+          <PlugsConnected weight="duotone" />
           {testar.isPending ? 'Testando…' : digitada ? 'Testar esta chave' : 'Testar conexão'}
         </Button>
         {fornecedor?.source === 'app' ? (
           <Button variant="ghost" onClick={aoRemover} disabled={ocupado}>
-            <Trash2 />
+            <Trash weight="duotone" />
             {remover.isPending ? 'Removendo…' : 'Remover'}
           </Button>
         ) : null}

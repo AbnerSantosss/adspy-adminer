@@ -1,14 +1,18 @@
-import { useRef, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Binoculars,
+  Broadcast,
+  CalendarDots,
   CaretDown,
   CaretLeft,
   CaretRight,
   SlidersHorizontal,
   ArrowUpRight,
   Eye,
+  FilmSlate,
   Fire,
+  Flask,
   Hourglass,
   RocketLaunch,
   Info,
@@ -21,6 +25,7 @@ import {
 } from '@phosphor-icons/react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
+import { CompactCreativeCard } from '@/components/creative/CompactCreativeCard'
 import { CreativeCard } from '@/components/creative/CreativeCard'
 import { MarketSelect, useNomeDoMercado } from '@/components/layout/MarketSelect'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -115,53 +120,117 @@ function PassoAPasso() {
   )
 }
 
-function Bloco({
-  titulo,
-  descricao,
-  icon: Icon,
+/** Mostra só os primeiros itens; o resto abre no lugar, sem sair da tela. */
+function ComMais<T>({
+  itens,
+  limite,
   children,
-  acao,
 }: {
-  titulo: string
-  descricao?: string
-  icon: Icon
-  children: ReactNode
-  acao?: ReactNode
+  itens: T[]
+  limite: number
+  children: (visiveis: T[]) => ReactNode
 }) {
+  const [tudo, setTudo] = useState(false)
+  const resto = itens.length - limite
   return (
-    <section className="dashboard-section">
-      <div className="section-heading">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <Icon className="size-4 text-muted-foreground" weight="duotone" />
-            {titulo}
-          </h2>
-          {descricao ? <p className="text-xs text-muted-foreground">{descricao}</p> : null}
-        </div>
-        {acao}
-      </div>
-      {children}
-    </section>
+    <>
+      {children(tudo ? itens : itens.slice(0, limite))}
+      {resto > 0 ? (
+        <Button variant="ghost" size="sm" className="mt-1" aria-expanded={tudo} onClick={() => setTudo((v) => !v)}>
+          {tudo ? 'Mostrar menos' : `Mostrar mais ${resto}`}
+          <CaretDown weight="duotone" className={cn('transition-transform', tudo && 'rotate-180')} />
+        </Button>
+      ) : null}
+    </>
   )
 }
 
-function FilaDeCriativos({ itens }: { itens: CreativeListItem[] }) {
+interface BlocoDoPainel {
+  chave: string
+  titulo: string
+  descricao: string
+  icon: Icon
+  /** Texto curto mostrado no rodapé quando o bloco não tem nada. */
+  vazio: string
+  temDados: boolean
+  acao?: ReactNode
+  /** Blocos de criativos: o primeiro com dado vira o trilho principal, os outros ficam compactos. */
+  criativos?: CreativeListItem[]
+  /** Conteúdo dos blocos que não são de criativos. */
+  conteudo?: ReactNode
+}
+
+/** Seção principal: trilho horizontal com o cartão completo. As setas ficam no cabeçalho. */
+function Trilho({ bloco, itens }: { bloco: BlocoDoPainel; itens: CreativeListItem[] }) {
   const rail = useRef<HTMLUListElement>(null)
   const scroll = (direction: number) => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rail.current?.scrollBy({ left: direction * (rail.current.clientWidth * .85), behavior: reduced ? 'auto' : 'smooth' })
   }
   return (
-    <div className="min-w-0">
-    <ul ref={rail} className="creative-rail" aria-label="Criativos em destaque" tabIndex={0}>
-      {itens.map((c) => (
-        <li key={c.id}>
-          <CreativeCard creative={c} />
-        </li>
-      ))}
-    </ul>
-    <div className="mt-2 flex items-center justify-between"><span className="text-xs text-muted-foreground">{itens.length} destaques nesta seleção</span><div className="flex gap-1"><Button variant="outline" size="icon" aria-label="Ver destaques anteriores" onClick={() => scroll(-1)}><CaretLeft weight="duotone" /></Button><Button variant="outline" size="icon" aria-label="Ver próximos destaques" onClick={() => scroll(1)}><CaretRight weight="duotone" /></Button></div></div>
-    </div>
+    <section className="dashboard-section">
+      <div className="section-heading mb-3">
+        <div className="min-w-0 flex-1 basis-80">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <bloco.icon className="size-4 text-muted-foreground" weight="duotone" />
+            {bloco.titulo}
+          </h2>
+          <p className="max-w-none text-xs text-muted-foreground">{bloco.descricao}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-xs text-muted-foreground">
+            {itens.length} {itens.length === 1 ? 'destaque' : 'destaques'}
+          </span>
+          <Button variant="outline" size="icon" aria-label="Ver destaques anteriores" onClick={() => scroll(-1)}>
+            <CaretLeft weight="bold" />
+          </Button>
+          <Button variant="outline" size="icon" aria-label="Ver próximos destaques" onClick={() => scroll(1)}>
+            <CaretRight weight="bold" />
+          </Button>
+          {bloco.acao}
+        </div>
+      </div>
+      <ul ref={rail} className="creative-rail" aria-label={bloco.titulo} tabIndex={0}>
+        {itens.map((c) => (
+          <li key={c.id}>
+            <CreativeCard creative={c} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Seção secundária: título menor e conteúdo enxuto, para dividir a linha com outra. */
+function BlocoCompacto({ bloco, className }: { bloco: BlocoDoPainel; className?: string }) {
+  return (
+    <section className={cn('min-w-0', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <bloco.icon className="size-4 text-primary" weight="duotone" />
+          {bloco.titulo}
+        </h2>
+        {bloco.acao}
+      </div>
+      <p className="mb-2 text-2xs text-muted-foreground">{bloco.descricao}</p>
+      {bloco.criativos ? <GradeCompacta itens={bloco.criativos} /> : bloco.conteudo}
+    </section>
+  )
+}
+
+function GradeCompacta({ itens }: { itens: CreativeListItem[] }) {
+  return (
+    <ComMais itens={itens} limite={4}>
+      {(visiveis) => (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-2">
+          {visiveis.map((c) => (
+            <li key={c.id} className="min-w-0">
+              <CompactCreativeCard creative={c} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </ComMais>
   )
 }
 
@@ -195,49 +264,44 @@ function Avisos({ alertas }: { alertas: NonNullable<TodayData['alerts']> }) {
   )
 }
 
+/** Uma linha só: os números do dia já estão na faixa do topo. */
 function ResumoDaColeta({ coleta }: { coleta: NonNullable<TodayData['collect']> }) {
   const pausa = coleta.paused_until ? new Date(coleta.paused_until) : null
   const pausada = pausa !== null && !Number.isNaN(pausa.getTime()) && pausa > new Date()
-  const dado = (rotulo: string, valor: ReactNode) => (
-    <div>
-      <dt className="text-xs text-muted-foreground">{rotulo}</dt>
-      <dd className="text-sm font-semibold">{valor}</dd>
-    </div>
-  )
   return (
-    <Card>
-      <CardContent className="pt-6">
-        <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {dado(
-            'Última coleta',
-            coleta.last_run_at ? (
-              <span title={formatDateTime(coleta.last_run_at)}>
-                {formatRelative(coleta.last_run_at)}
-                {coleta.last_status ? (
-                  <span className="font-normal text-muted-foreground"> · {runStatusLabel(coleta.last_status)}</span>
-                ) : null}
-              </span>
-            ) : (
-              <span className="font-normal text-muted-foreground">sem coleta ainda</span>
-            ),
+    <section
+      aria-label="Resumo da coleta"
+      className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-card px-4 py-2.5 text-xs"
+    >
+      <span className="text-muted-foreground">
+        Última coleta:{' '}
+        {coleta.last_run_at ? (
+          <span className="font-semibold text-foreground" title={formatDateTime(coleta.last_run_at)}>
+            {formatRelative(coleta.last_run_at)}
+            {coleta.last_status ? <span className="font-normal text-muted-foreground"> · {runStatusLabel(coleta.last_status)}</span> : null}
+          </span>
+        ) : (
+          'sem coleta ainda'
+        )}
+      </span>
+      <span className="text-muted-foreground">
+        Situação:{' '}
+        <span className="font-semibold">
+          {pausada ? (
+            <span className="text-red-500">bloqueada até {formatDateTime(pausa)}</span>
+          ) : (coleta.failing_streak ?? 0) > 0 ? (
+            <span className="text-amber-500">
+              {coleta.failing_streak} {coleta.failing_streak === 1 ? 'falha seguida' : 'falhas seguidas'}
+            </span>
+          ) : (
+            <span className="text-emerald-500">tudo certo</span>
           )}
-          {dado('Anúncios vistos hoje', coleta.ads_seen_today == null ? SEM_DADO : formatNumber(coleta.ads_seen_today))}
-          {dado('Execuções hoje', coleta.runs_today == null ? SEM_DADO : formatNumber(coleta.runs_today))}
-          {dado(
-            'Situação',
-            pausada ? (
-              <span className="text-red-500">bloqueada até {formatDateTime(pausa)}</span>
-            ) : (coleta.failing_streak ?? 0) > 0 ? (
-              <span className="text-amber-500">
-                {coleta.failing_streak} {coleta.failing_streak === 1 ? 'falha seguida' : 'falhas seguidas'}
-              </span>
-            ) : (
-              <span className="text-emerald-500">tudo certo</span>
-            ),
-          )}
-        </dl>
-      </CardContent>
-    </Card>
+        </span>
+      </span>
+      <Link to="/coleta?aba=execucoes" className="ml-auto font-medium underline underline-offset-2">
+        Ver as execuções
+      </Link>
+    </section>
   )
 }
 
@@ -245,12 +309,17 @@ const FORMATOS_PADRAO = ['video', 'image', 'carousel']
 const FORMATOS_ESCONDIDOS = ['page_like']
 const IDIOMAS_PADRAO = ['pt', 'es', 'en']
 
-/** Filtros do painel: valem para os criativos e para os produtos esquentando. Moram na URL. */
-function Filtros({
+/**
+ * Faixa do topo: os quatro números do dia em uma linha e o botão dos filtros.
+ * Os filtros valem para os criativos e para os produtos esquentando. Moram na URL.
+ */
+function FaixaDoDia({
+  dados,
   filtros,
   onChange,
   onClear,
 }: {
+  dados?: TodayData
   filtros: TodayFilters
   onChange: (chave: keyof TodayFilters, valor: string) => void
   onClear: () => void
@@ -261,79 +330,138 @@ function Filtros({
   )
   const idiomas = opcoes?.languages?.length ? opcoes.languages.map((l) => l.value) : IDIOMAS_PADRAO
   const ligados = TODAY_FILTER_KEYS.filter((k) => filtros[k]).length
+  // Com filtro ligado o painel já nasce aberto, para ficar claro por que a lista mudou.
+  const [aberto, setAberto] = useState(ligados > 0)
+  const idDoPainel = useId()
+
+  const numeros: { rotulo: string; valor: number | null | undefined; dica: string; icon: Icon }[] = [
+    { rotulo: 'anúncios vistos hoje', valor: dados?.collect?.ads_seen_today, dica: 'Volume da coleta diária', icon: FilmSlate },
+    { rotulo: 'campeões novos', valor: dados?.new_champions?.length, dica: 'Seleção das últimas 24 horas', icon: Trophy },
+    { rotulo: 'concorrentes com novidades', valor: dados?.competitor_news?.length, dica: 'Páginas monitoradas no painel', icon: Eye },
+    { rotulo: 'coletas hoje', valor: dados?.collect?.runs_today, dica: 'Execuções de hoje', icon: Broadcast },
+  ]
+  const dataReferencia = dados?.date ? new Date(`${dados.date.slice(0, 10)}T12:00:00`) : new Date()
 
   return (
-    <details className="filter-panel today-filters border bg-card" open={ligados > 0 || undefined}>
-      <summary><SlidersHorizontal size={17} weight="duotone" aria-hidden="true" />Personalizar resultados{ligados > 0 ? ` · ${ligados} ${ligados === 1 ? "filtro ativo" : "filtros ativos"}` : ''}<CaretDown size={17} weight="duotone" aria-hidden="true" /></summary>
-      <div className="filter-fields">
-      <MarketSelect />
-      <Select
-        aria-label="Tipo de oferta"
-        value={filtros.offer_type}
-        onChange={(e) => onChange('offer_type', e.target.value)}
-      >
-        <option value="">Todos os tipos de oferta</option>
-        {(opcoes?.offer_types?.length ? opcoes.offer_types : OFFER_TYPE_OPTIONS).map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </Select>
-      <Select
-        aria-label="Nicho adulto"
-        value={filtros.adult_niche}
-        onChange={(e) => onChange('adult_niche', e.target.value)}
-      >
-        <option value="">Nicho adulto: desligado</option>
-        {(opcoes?.adult_niches ?? []).map((n) => (
-          <option key={n.value} value={n.value}>
-            {n.label}
-          </option>
-        ))}
-      </Select>
-      <Select aria-label="Formato" value={filtros.format} onChange={(e) => onChange('format', e.target.value)}>
-        <option value="">Todos os formatos</option>
-        {formatos.map((f) => (
-          <option key={f} value={f}>
-            {formatName(f, opcoes?.format_labels)}
-          </option>
-        ))}
-      </Select>
-      <Select
-        aria-label="Idioma do anúncio"
-        value={filtros.language}
-        onChange={(e) => onChange('language', e.target.value)}
-      >
-        <option value="">Todos os idiomas</option>
-        {idiomas.map((l) => (
-          <option key={l} value={l}>
-            {languageName(l)}
-          </option>
-        ))}
-      </Select>
-      {ligados > 0 ? (
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
-          <X weight="duotone" />
-          Limpar filtros ({ligados})
+    <div className="mb-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border bg-card px-4 py-2 sm:flex-nowrap">
+        <dl
+          aria-label="Resumo do dia"
+          className="grid min-w-0 flex-1 grid-cols-2 gap-x-5 gap-y-1.5 sm:flex sm:flex-wrap sm:items-center"
+        >
+          {numeros.map((n) => (
+            <div key={n.rotulo} className="flex min-w-0 items-center gap-2" title={n.dica}>
+              <n.icon className="size-4 text-primary" weight="duotone" aria-hidden="true" />
+              <dt className="order-2 min-w-0 text-xs text-muted-foreground">{n.rotulo}</dt>
+              <dd className="text-base font-semibold tabular-nums">{n.valor == null ? '-' : formatNumber(n.valor)}</dd>
+            </div>
+          ))}
+        </dl>
+        <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground xl:flex">
+          <CalendarDots className="size-4 text-primary" weight="duotone" aria-hidden="true" />
+          {dataReferencia.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Fortaleza' })}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full shrink-0 sm:w-auto"
+          aria-expanded={aberto}
+          aria-controls={idDoPainel}
+          onClick={() => setAberto((v) => !v)}
+        >
+          <SlidersHorizontal weight="duotone" aria-hidden="true" />
+          Personalizar resultados
+          {ligados > 0 ? ` · ${ligados} ${ligados === 1 ? 'filtro ativo' : 'filtros ativos'}` : ''}
+          <CaretDown weight="bold" aria-hidden="true" className={cn('transition-transform', aberto && 'rotate-180')} />
         </Button>
-      ) : null}
       </div>
-    </details>
+      {aberto ? (
+        <div id={idDoPainel} className="filter-panel mt-2 border bg-card">
+          <div className="filter-fields pt-4">
+            <MarketSelect />
+            <Select
+              aria-label="Tipo de oferta"
+              value={filtros.offer_type}
+              onChange={(e) => onChange('offer_type', e.target.value)}
+            >
+              <option value="">Todos os tipos de oferta</option>
+              {(opcoes?.offer_types?.length ? opcoes.offer_types : OFFER_TYPE_OPTIONS).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Nicho adulto"
+              value={filtros.adult_niche}
+              onChange={(e) => onChange('adult_niche', e.target.value)}
+            >
+              <option value="">Nicho adulto: desligado</option>
+              {(opcoes?.adult_niches ?? []).map((n) => (
+                <option key={n.value} value={n.value}>
+                  {n.label}
+                </option>
+              ))}
+            </Select>
+            <Select aria-label="Formato" value={filtros.format} onChange={(e) => onChange('format', e.target.value)}>
+              <option value="">Todos os formatos</option>
+              {formatos.map((f) => (
+                <option key={f} value={f}>
+                  {formatName(f, opcoes?.format_labels)}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Idioma do anúncio"
+              value={filtros.language}
+              onChange={(e) => onChange('language', e.target.value)}
+            >
+              <option value="">Todos os idiomas</option>
+              {idiomas.map((l) => (
+                <option key={l} value={l}>
+                  {languageName(l)}
+                </option>
+              ))}
+            </Select>
+            {ligados > 0 ? (
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
+                <X weight="duotone" />
+                Limpar filtros ({ligados})
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
   )
 }
 
-interface BlocoDoPainel {
-  chave: string
-  titulo: string
-  descricao: string
-  icon: Icon
-  /** Texto curto mostrado no rodapé quando o bloco não tem nada. */
-  vazio: string
-  temDados: boolean
-  /** Bloco estreito: divide a linha com outro estreito. */
-  estreito?: boolean
-  acao?: ReactNode
-  conteudo: ReactNode
+const ATALHOS: { titulo: string; texto: string; to: string; icon: Icon }[] = [
+  { titulo: 'Explore a biblioteca', texto: 'Descubra anúncios com sinais de escala', to: '/criativos', icon: FilmSlate },
+  { titulo: 'Modele uma ideia', texto: 'Da referência ao seu roteiro', to: '/modelar', icon: TrendUp },
+  { titulo: 'Organize seus testes', texto: 'Acompanhe cada etapa da validação', to: '/esteira', icon: Flask },
+]
+
+/** Os três atalhos do fluxo de trabalho, em formato compacto, no pé da página. */
+function Atalhos() {
+  return (
+    <nav aria-label="Fluxo de trabalho" className="mt-6 grid gap-2 sm:grid-cols-3">
+      {ATALHOS.map((a) => (
+        <Link
+          key={a.to}
+          to={a.to}
+          className="flex min-w-0 items-center gap-3 rounded-lg border bg-card px-3 py-2 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <a.icon className="size-5 text-primary" weight="duotone" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-semibold">{a.titulo}</span>
+            <span className="block truncate text-2xs text-muted-foreground">{a.texto}</span>
+          </span>
+          <ArrowUpRight className="size-4 text-muted-foreground" weight="duotone" aria-hidden="true" />
+        </Link>
+      ))}
+    </nav>
+  )
 }
 
 /** Blocos sem nada: uma linha por bloco, no fim da página, para não empurrar o que tem dado. */
@@ -361,7 +489,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
   const campeoes = dados.new_champions ?? []
   const ascensao = dados.rising ?? []
   const concorrentes = dados.competitor_news ?? []
-  const produtos = (dados.heating_products ?? []).slice(0, 5)
+  const produtos = dados.heating_products ?? []
   const filtrado = TODAY_FILTER_KEYS.some((k) => filtros[k])
   const comFiltro = filtrado ? ' com estes filtros' : ''
   // Os atalhos para a grade levam os mesmos filtros do painel.
@@ -383,7 +511,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       vazio: `Nenhum criativo em alta${comFiltro}. O crescimento só aparece depois de duas coletas do mesmo anúncio.`,
       temDados: emAlta.length > 0,
       acao: atalho(grade({ growing: true, min_ads: 3, max_days: 14, sort: 'growth' }), 'Ver todos em alta'),
-      conteudo: <FilaDeCriativos itens={emAlta} />,
+      criativos: emAlta,
     },
     {
       chave: 'campeoes',
@@ -393,7 +521,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       vazio: `Nenhum campeão novo nas últimas 24 h${comFiltro}.`,
       temDados: campeoes.length > 0,
       acao: atalho(grade({ badge: 'campeao' }), 'Ver todos os campeões'),
-      conteudo: <FilaDeCriativos itens={campeoes} />,
+      criativos: campeoes,
     },
     {
       chave: 'ascensao',
@@ -403,7 +531,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       vazio: `Nenhum criativo em ascensão${comFiltro}.`,
       temDados: ascensao.length > 0,
       acao: atalho(grade({ badge: 'ascensao' }), 'Ver todos'),
-      conteudo: <FilaDeCriativos itens={ascensao} />,
+      criativos: ascensao,
     },
     {
       chave: 'concorrentes',
@@ -412,27 +540,31 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       icon: Binoculars,
       vazio: 'Nenhuma novidade dos concorrentes por enquanto.',
       temDados: concorrentes.length > 0,
-      estreito: true,
+      acao: atalho('/concorrentes', 'Ver concorrentes'),
       conteudo: (
-        <ul className="today-competitors divide-y rounded-lg border bg-card">
-          {concorrentes.map((c) => (
-            <li key={c.competitor_id}>
-              <Link
-                to={`/concorrentes/${c.competitor_id}`}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="min-w-0 truncate font-medium">{c.name}</span>
-                <span className="shrink-0 tabular-nums text-muted-foreground">
-                  <span className="text-emerald-500">+{c.new_ads} {c.new_ads === 1 ? 'novo' : 'novos'}</span>
-                  {' · '}
-                  <span className="text-red-500">−{c.paused_ads} {c.paused_ads === 1 ? 'pausado' : 'pausados'}</span>
-                  {' · '}
-                  <span className="text-amber-500">↑{c.scaled} {c.scaled === 1 ? 'escalado' : 'escalados'}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ComMais itens={concorrentes} limite={5}>
+          {(visiveis) => (
+            <ul className="today-competitors divide-y rounded-lg border bg-card">
+              {visiveis.map((c) => (
+                <li key={c.competitor_id}>
+                  <Link
+                    to={`/concorrentes/${c.competitor_id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="min-w-0 truncate font-medium">{c.name}</span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      <span className="text-emerald-500">+{c.new_ads} {c.new_ads === 1 ? 'novo' : 'novos'}</span>
+                      {' · '}
+                      <span className="text-red-500">−{c.paused_ads} {c.paused_ads === 1 ? 'pausado' : 'pausados'}</span>
+                      {' · '}
+                      <span className="text-amber-500">↑{c.scaled} {c.scaled === 1 ? 'escalado' : 'escalados'}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ComMais>
       ),
     },
     {
@@ -442,63 +574,68 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       icon: Fire,
       vazio: `Nenhum produto esquentando${comFiltro}.`,
       temDados: produtos.length > 0,
-      estreito: true,
+      acao: atalho('/produtos', 'Ver produtos quentes'),
       conteudo: (
-        <ul className="today-products divide-y rounded-lg border bg-card">
-          {produtos.map((p) => {
-            const nome = p.name?.trim() || `Produto ${p.id}`
-            const delta = p.delta_24h
-            return (
-              <li key={p.id} className="flex items-center gap-3 px-4 py-3">
-                <Link
-                  to={`/produtos/${p.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ProductImage src={p.image_url} alt={nome} className="size-10" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium hover:underline">{nome}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {p.ads_active == null
-                        ? `anúncios ativos: ${SEM_DADO}`
-                        : `${formatNumber(p.ads_active)} ${p.ads_active === 1 ? 'anúncio ativo' : 'anúncios ativos'}`}
+        <ComMais itens={produtos} limite={5}>
+          {(visiveis) => (
+            <ul className="today-products divide-y rounded-lg border bg-card">
+              {visiveis.map((p) => {
+                const nome = p.name?.trim() || `Produto ${p.id}`
+                const delta = p.delta_24h
+                return (
+                  <li key={p.id} className="flex items-center gap-3 px-4 py-2">
+                    <Link
+                      to={`/produtos/${p.id}`}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ProductImage src={p.image_url} alt={nome} className="size-10" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium hover:underline">{nome}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {p.ads_active == null
+                            ? `anúncios ativos: ${SEM_DADO}`
+                            : `${formatNumber(p.ads_active)} ${p.ads_active === 1 ? 'anúncio ativo' : 'anúncios ativos'}`}
+                        </span>
+                      </span>
+                    </Link>
+                    <div className="w-28 shrink-0">
+                      <Thermometer temperature={p.temperature} band={p.band} hideLabel />
+                    </div>
+                    <span
+                      className={cn(
+                        'w-16 shrink-0 text-right text-xs font-medium tabular-nums',
+                        delta == null ? 'text-muted-foreground' : delta > 0 ? 'text-emerald-500' : 'text-red-500',
+                      )}
+                      title="Variação da temperatura em 24 horas"
+                    >
+                      {delta == null ? '—' : `${delta > 0 ? '+' : ''}${formatNumber(Math.round(delta))} °C`}
                     </span>
-                  </span>
-                </Link>
-                <div className="w-28 shrink-0">
-                  <Thermometer temperature={p.temperature} band={p.band} hideLabel />
-                </div>
-                <span
-                  className={cn(
-                    'w-16 shrink-0 text-right text-xs font-medium tabular-nums',
-                    delta == null ? 'text-muted-foreground' : delta > 0 ? 'text-emerald-500' : 'text-red-500',
-                  )}
-                  title="Variação da temperatura em 24 horas"
-                >
-                  {delta == null ? '—' : `${delta > 0 ? '+' : ''}${formatNumber(Math.round(delta))} °C`}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </ComMais>
       ),
     },
   ]
 
-  const desenhar = (b: BlocoDoPainel) => (
-    <Bloco key={b.chave} titulo={b.titulo} descricao={b.descricao} icon={b.icon} acao={b.acao}>
-      {b.conteudo}
-    </Bloco>
-  )
   const cheios = blocos.filter((b) => b.temDados)
-  const largos = cheios.filter((b) => !b.estreito)
-  const estreitos = cheios.filter((b) => b.estreito)
+  // O primeiro bloco de criativos com dado ganha o trilho grande; o resto fica compacto, dois por linha.
+  const principal = cheios.find((b) => b.criativos)
+  const secundarios = cheios.filter((b) => b !== principal)
+  const impar = secundarios.length % 2 === 1
 
   // Ordem da página: primeiro o que tem dado; blocos vazios, coleta e avisos de erro ficam no fim.
   return (
-    <div className="dashboard-panel">
-      {largos.map(desenhar)}
-      {estreitos.length > 0 ? (
-        <div className={cn('grid gap-6', estreitos.length > 1 && 'lg:grid-cols-2')}>{estreitos.map(desenhar)}</div>
+    <div className="dashboard-panel gap-7">
+      {principal?.criativos ? <Trilho bloco={principal} itens={principal.criativos} /> : null}
+      {secundarios.length > 0 ? (
+        <div className="grid gap-x-6 gap-y-7 lg:grid-cols-2">
+          {secundarios.map((b, i) => (
+            <BlocoCompacto key={b.chave} bloco={b} className={impar && i === 0 ? 'lg:col-span-2' : undefined} />
+          ))}
+        </div>
       ) : null}
       <SemNovidades blocos={blocos.filter((b) => !b.temDados)} />
       {dados.collect ? <ResumoDaColeta coleta={dados.collect} /> : null}
@@ -547,8 +684,8 @@ export default function Today() {
       <div>
         <PageHeader title="Hoje" description="O resumo do que mudou desde a última vez." />
         <div className="grid gap-4">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-96 w-full" />
           <Skeleton className="h-40 w-full" />
         </div>
       </div>
@@ -557,16 +694,17 @@ export default function Today() {
 
   if (data?.empty) return <PassoAPasso />
 
-  // Erro ao carregar: os filtros continuam em cima e a mensagem de erro vai para o fim.
+  // Erro ao carregar: a faixa do topo continua em cima e a mensagem de erro vai para o fim.
   return (
     <div>
-      <OverviewIntro data={data} />
+      <OverviewIntro />
       <div className="min-w-0">
-        <Filtros filtros={filtros} onChange={mudar} onClear={limpar} />
+        <FaixaDoDia dados={data} filtros={filtros} onChange={mudar} onClear={limpar} />
         {data ? <Painel dados={data} mercado={nomeDoMercado} filtros={filtros} /> : null}
         {isError ? (
           <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
         ) : null}
+        <Atalhos />
       </div>
     </div>
   )

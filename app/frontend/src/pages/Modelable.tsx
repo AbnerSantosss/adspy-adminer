@@ -1,6 +1,6 @@
 import { FilterDisclosure } from '@/components/filters/FilterDisclosure'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Search, Wand2 } from 'lucide-react'
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, MagicWand, MagnifyingGlass } from '@phosphor-icons/react'
 import { BatchBar } from '@/components/creative/BatchBar'
 import { CreativeCard, CreativeCardSkeletonGrid } from '@/components/creative/CreativeCard'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -56,7 +56,7 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
             </div>
             {item.ready ? (
               <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-emerald-600 dark:text-emerald-400">
-                <Check className="size-3" />
+                <Check weight="bold" className="size-3" aria-hidden="true" />
                 Pronto
               </span>
             ) : null}
@@ -85,6 +85,29 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
     </div>
   )
 }
+
+/**
+ * Cartão da grade com a nota de modelagem no pé. Memorizado: digitar na busca ou marcar outro
+ * cartão não redesenha este.
+ */
+const CartaoParaModelar = memo(function CartaoParaModelar({
+  item,
+  selected,
+  onToggle,
+}: {
+  item: ModelableItem
+  selected: boolean
+  onToggle: (id: number) => void
+}) {
+  return (
+    <CreativeCard
+      creative={item}
+      selected={selected}
+      onToggleSelectId={onToggle}
+      footer={<NotaDeModelagem item={item} />}
+    />
+  )
+})
 
 function Grade({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -135,14 +158,14 @@ export default function Modelable() {
     page,
   })
 
-  function alternar(id: number) {
+  const alternar = useCallback((id: number) => {
     setSelecionados((atual) => {
       const novo = new Set(atual)
       if (novo.has(id)) novo.delete(id)
       else novo.add(id)
       return novo
     })
-  }
+  }, [])
 
   function irPara(p: number) {
     setFiltros({ pagina: p })
@@ -210,7 +233,11 @@ export default function Modelable() {
       <FilterDisclosure label="Buscar e filtrar criativos" count={[q, offerType, format, minScore, minDays].filter(Boolean).length}>
       <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <MagnifyingGlass
+            weight="duotone"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
@@ -299,7 +326,7 @@ export default function Modelable() {
         </Grade>
       ) : data.items.length === 0 ? (
         <EmptyState
-          icon={Wand2}
+          icon={MagicWand}
           title={
             ready
               ? 'Nenhum criativo pronto para modelar ainda'
@@ -322,12 +349,11 @@ export default function Modelable() {
           </p>
           <Grade className={cn(isPlaceholderData && 'opacity-60 transition-opacity')}>
             {data.items.map((item) => (
-              <CreativeCard
+              <CartaoParaModelar
                 key={item.id}
-                creative={item}
+                item={item}
                 selected={selecionados.has(item.id)}
-                onToggleSelect={() => alternar(item.id)}
-                footer={<NotaDeModelagem item={item} />}
+                onToggle={alternar}
               />
             ))}
           </Grade>

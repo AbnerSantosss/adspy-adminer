@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from '@phosphor-icons/react'
 import { BadgeSelo } from './BadgeSelo'
 import { CreativeThumb } from './CreativeThumb'
 import { formatNumber } from '@/lib/format'
@@ -38,7 +38,7 @@ export function CompactCreativeCard({ creative: c, fromTo }: CompactCreativeCard
           {fromTo ? (
             <span className="inline-flex items-center gap-1 font-semibold text-foreground">
               {formatNumber(fromTo.from)}
-              <ArrowRight className="size-3" />
+              <ArrowRight weight="bold" className="size-3" aria-hidden="true" />
               {formatNumber(fromTo.to)} variações
             </span>
           ) : c.active_ads !== null && c.active_ads !== undefined ? (

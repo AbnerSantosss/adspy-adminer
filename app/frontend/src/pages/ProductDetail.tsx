@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Eye, EyeOff, ExternalLink, Heart, Trophy } from 'lucide-react'
+import { ArrowLeft, ArrowSquareOut, Eye, EyeSlash, Heart, Trophy } from '@phosphor-icons/react'
 import { ProductDailyChart } from '@/components/charts/ProductDailyChart'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -42,7 +42,7 @@ export default function ProductDetail() {
   const voltar = (
     <Button asChild variant="ghost" size="sm" className="mb-3">
       <Link to="/produtos">
-        <ArrowLeft />
+        <ArrowLeft weight="duotone" />
         Voltar para os Quentes
       </Link>
     </Button>
@@ -114,7 +114,7 @@ export default function ProductDetail() {
                 className="mt-0.5 inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground hover:underline"
               >
                 <span className="truncate">{p.domain}</span>
-                <ExternalLink className="size-3 shrink-0" />
+                <ArrowSquareOut weight="bold" className="size-3 shrink-0" />
               </a>
             ) : (
               <p className="mt-0.5 text-sm text-muted-foreground">domínio desconhecido</p>
@@ -141,11 +141,11 @@ export default function ProductDetail() {
                 aria-pressed={p.favorite}
                 onClick={() => acoes.favoritar(!p.favorite)}
               >
-                <Heart className={cn(p.favorite && 'fill-red-500 text-red-500')} />
+                <Heart weight={p.favorite ? 'fill' : 'duotone'} className={cn(p.favorite && 'text-red-500')} />
                 {p.favorite ? 'Tirar dos favoritos' : 'Favoritar'}
               </Button>
               <Button variant="outline" size="sm" disabled={acoes.pendente} onClick={() => acoes.ocultar(!p.hidden)}>
-                {p.hidden ? <Eye /> : <EyeOff />}
+                {p.hidden ? <Eye weight="duotone" /> : <EyeSlash weight="duotone" />}
                 {p.hidden ? 'Mostrar de novo' : 'Ocultar'}
               </Button>
               <SendToPipelineButton productId={p.id} />
@@ -249,7 +249,7 @@ export default function ProductDetail() {
             description="Quando algum anúncio apontar para a página deste produto, ele aparece aqui, do melhor para o pior."
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <div className="creative-grid">
             {criativos.map((c) => (
               <div
                 key={c.id}
@@ -257,7 +257,7 @@ export default function ProductDetail() {
               >
                 {c.id === melhorId ? (
                   <span className="absolute -top-2.5 left-3 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-2xs font-semibold text-amber-950">
-                    <Trophy className="size-3" />
+                    <Trophy weight="bold" className="size-3" />
                     Melhor criativo
                   </span>
                 ) : null}

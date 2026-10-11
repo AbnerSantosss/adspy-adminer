@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
+import { CaretDown, MagnifyingGlass, SlidersHorizontal, X } from '@phosphor-icons/react'
 import { MarketSelect } from '@/components/layout/MarketSelect'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -27,6 +27,8 @@ import { SELO_ORDEM, SELOS, isBadge } from '@/lib/selos'
 import type { StatusFilter } from '@/lib/types'
 
 interface FilterBarProps {
+  /** Botões extras ao lado de "Mais filtros" (na Biblioteca, as Receitas). */
+  extra?: ReactNode
   filters: CreativeFilters
   onChange: (patch: Partial<CreativeFilters>) => void
   onClear: () => void
@@ -158,7 +160,7 @@ function ChipDeFiltro({ rotulo, nome, aoTirar }: { rotulo: string; nome?: string
         className="rounded-full p-0.5 hover:bg-background"
         onClick={aoTirar}
       >
-        <X className="size-3" />
+        <X weight="bold" className="size-3" />
       </button>
     </span>
   )
@@ -170,7 +172,7 @@ function ChipDeFiltro({ rotulo, nome, aoTirar }: { rotulo: string; nome?: string
  * depois as abas rápidas (na página) e por fim "Mais filtros" num painel lateral.
  * Todo filtro ligado aparece como etiqueta que sai com um clique.
  */
-export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
+export function FilterBar({ filters, onChange, onClear, extra }: FilterBarProps) {
   const { data: opcoes } = useMetaOptions()
 
   // Texto da busca: edição local com envio após uma pausa na digitação.
@@ -216,8 +218,8 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
   const produto = useProduct(filters.productId ?? undefined)
   const concorrentes = useCompetitors()
   const colecoes = useCollections()
-  const concorrente = concorrentes.data?.items.find((c) => c.id === filters.competitorId)
-  const colecao = colecoes.data?.items.find((c) => c.id === filters.collectionId)
+  const concorrente = concorrentes.data?.items?.find((c) => c.id === filters.competitorId)
+  const colecao = colecoes.data?.items?.find((c) => c.id === filters.collectionId)
 
   function alternarGatilho(valor: string) {
     onChange({
@@ -334,7 +336,7 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
     <div className="filter-panel mb-5 flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
       <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <MagnifyingGlass weight="duotone" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             data-busca-grade
             value={texto}
@@ -350,7 +352,7 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
         </div>
 
         <details className="quick-filters w-full">
-        <summary><SlidersHorizontal size={15} aria-hidden="true" />Mercado, formato e oferta<ChevronDown size={16} aria-hidden="true" /></summary>
+        <summary><SlidersHorizontal weight="duotone" size={15} aria-hidden="true" />Mercado, formato e oferta<CaretDown weight="bold" size={16} aria-hidden="true" /></summary>
         <div className="filter-primary pb-2 pt-3">
         <MarketSelect />
 
@@ -412,7 +414,7 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
         <Sheet open={maisAberto} onOpenChange={setMaisAberto}>
           <SheetTrigger asChild>
             <Button variant="outline" size="sm">
-              <SlidersHorizontal />
+              <SlidersHorizontal weight="duotone" />
               Mais filtros{nMais > 0 ? ` (${nMais})` : ''}
             </Button>
           </SheetTrigger>
@@ -624,6 +626,7 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
             </Secao>
           </SheetContent>
         </Sheet>
+        {extra}
 
         {chips.map((c) => (
           <ChipDeFiltro key={c.chave} rotulo={c.rotulo} nome={c.nome} aoTirar={c.tirar} />
@@ -631,7 +634,7 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
 
         {total > 0 ? (
           <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
-            <X />
+            <X weight="bold" />
             Limpar filtros ({total})
           </Button>
         ) : null}

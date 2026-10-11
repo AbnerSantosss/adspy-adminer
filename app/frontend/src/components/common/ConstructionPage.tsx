@@ -1,5 +1,5 @@
-import type { LucideIcon } from 'lucide-react'
-import { Hammer } from 'lucide-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
+import { Hammer } from '@phosphor-icons/react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState } from './EmptyState'
 
@@ -7,7 +7,7 @@ interface ConstructionPageProps {
   title: string
   /** Uma frase do que vai aparecer nesta tela. */
   willShow: string
-  icon?: LucideIcon
+  icon?: PhosphorIcon
 }
 
 /** Tela provisória: mostra o título e explica o que vem depois. */

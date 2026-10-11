@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Button, type ButtonProps } from '@/components/ui/button'
 
@@ -27,7 +27,7 @@ export function CopyButton({ text, label = 'Copiar', variant = 'outline', size =
 
   return (
     <Button variant={variant} size={size} onClick={copy} {...props}>
-      {copied ? <Check /> : <Copy />}
+      {copied ? <Check weight="bold" /> : <Copy weight="duotone" />}
       {copied ? 'Copiado' : label}
     </Button>
   )

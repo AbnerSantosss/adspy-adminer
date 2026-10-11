@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Eye, Search, Store, Trophy } from 'lucide-react'
+import { ArrowSquareOut, Eye, MagnifyingGlass, Storefront, Trophy } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -71,7 +71,7 @@ function Linha({ loja, aoSeguir, seguindo }: { loja: StoreItem; aoSeguir: () => 
             title="Abrir a loja em outra aba"
           >
             <span className="truncate">{loja.domain}</span>
-            <ExternalLink className="size-3 shrink-0" />
+            <ArrowSquareOut weight="bold" className="size-3 shrink-0" />
           </a>
         ) : (
           <SemDado />
@@ -101,7 +101,7 @@ function Linha({ loja, aoSeguir, seguindo }: { loja: StoreItem; aoSeguir: () => 
       <TableCell className="text-right tabular-nums">
         {loja.champions > 0 ? (
           <span className="inline-flex items-center gap-1">
-            <Trophy className="size-3.5 text-selo-campeao" aria-hidden="true" />
+            <Trophy weight="bold" className="size-3.5 text-selo-campeao" aria-hidden="true" />
             {formatNumber(loja.champions)}
           </span>
         ) : (
@@ -119,13 +119,13 @@ function Linha({ loja, aoSeguir, seguindo }: { loja: StoreItem; aoSeguir: () => 
         {loja.competitor_id ? (
           <Button asChild variant="ghost" size="sm">
             <Link to={`/concorrentes/${loja.competitor_id}`} title={`Você já acompanha: ${loja.competitor_name ?? ''}`}>
-              <Eye />
+              <Eye weight="duotone" />
               Acompanhando
             </Link>
           </Button>
         ) : (
           <Button variant="outline" size="sm" onClick={aoSeguir} disabled={seguindo}>
-            <Eye />
+            <Eye weight="duotone" />
             {seguindo ? 'Salvando…' : 'Acompanhar'}
           </Button>
         )}
@@ -198,9 +198,9 @@ export default function Stores() {
         description="As páginas que mais anunciam no mercado escolhido. Quem mantém muitos criativos no ar por muito tempo costuma estar vendendo."
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
-        <div className="relative min-w-[14rem] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="filter-row mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+        <div className="relative min-w-0 flex-1 basis-56">
+          <MagnifyingGlass weight="duotone" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
@@ -262,7 +262,7 @@ export default function Stores() {
         </div>
       ) : data.items.length === 0 ? (
         <EmptyState
-          icon={Store}
+          icon={Storefront}
           title={temFiltro ? 'Nenhuma loja com esses filtros' : `Ainda não há lojas em ${nomeDoMercado}`}
           description={
             temFiltro

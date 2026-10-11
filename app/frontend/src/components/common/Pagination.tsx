@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CaretLeft, CaretRight } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 
@@ -22,7 +22,7 @@ export function Pagination({ page, pageSize, total, onChange }: PaginationProps)
       </p>
       <div className="pagination-controls">
         <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
-          <ChevronLeft />
+          <CaretLeft weight="bold" />
           Anterior
         </Button>
         <span className="min-w-[5.5rem] text-center text-sm">
@@ -30,7 +30,7 @@ export function Pagination({ page, pageSize, total, onChange }: PaginationProps)
         </span>
         <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>
           Próxima
-          <ChevronRight />
+          <CaretRight weight="bold" />
         </Button>
       </div>
     </nav>

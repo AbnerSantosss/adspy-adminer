@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, FileOutput, FolderOpen, Trash2 } from 'lucide-react'
+import { ArrowLeft, Export, FolderOpen, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -82,7 +82,7 @@ export default function CollectionDetail() {
   const voltar = (
     <Button asChild variant="ghost" size="sm" className="mb-3">
       <Link to="/colecoes">
-        <ArrowLeft />
+        <ArrowLeft weight="duotone" />
         Voltar para as coleções
       </Link>
     </Button>
@@ -106,7 +106,7 @@ export default function CollectionDetail() {
       <div>
         {voltar}
         <Skeleton className="mb-5 h-10 w-1/3" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="creative-grid">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-80 w-full" />
           ))}
@@ -144,7 +144,7 @@ export default function CollectionDetail() {
         description={`${formatNumber(itens.length)} ${itens.length === 1 ? 'criativo' : 'criativos'} nesta coleção.`}
         actions={
           <Button variant="outline" onClick={exportarColecao} disabled={exportar.isPending || itens.length === 0}>
-            <FileOutput />
+            <Export weight="duotone" />
             {exportar.isPending ? 'Exportando…' : 'Exportar coleção'}
           </Button>
         }
@@ -162,7 +162,7 @@ export default function CollectionDetail() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="creative-grid">
           {itens.map((item) => (
             <div key={item.creative.id} className="grid content-start gap-2">
               <CreativeCard creative={item.creative} />
@@ -174,7 +174,7 @@ export default function CollectionDetail() {
                 disabled={remover.isPending}
                 onClick={() => tirar(item)}
               >
-                <Trash2 />
+                <Trash weight="duotone" />
                 Tirar da coleção
               </Button>
             </div>

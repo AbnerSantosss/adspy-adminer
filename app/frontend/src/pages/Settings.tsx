@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronRight, RefreshCw, RotateCcw } from 'lucide-react'
+import { ArrowCounterClockwise, ArrowLeft, ArrowsClockwise, CaretRight } from '@phosphor-icons/react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -186,7 +186,7 @@ export default function Settings() {
               }
             }}
           >
-            <RefreshCw />
+            <ArrowsClockwise weight="duotone" />
             Recalcular notas e selos
           </JobButton>
         }
@@ -197,7 +197,7 @@ export default function Settings() {
           <div>
             <Button asChild variant="ghost" size="sm">
               <Link to="/config">
-                <ArrowLeft />
+                <ArrowLeft weight="duotone" />
                 Voltar para as configurações
               </Link>
             </Button>
@@ -217,7 +217,7 @@ export default function Settings() {
                     <span className="text-sm font-semibold">{t.titulo}</span>
                     <span className="text-sm text-muted-foreground">{t.descricao}</span>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <CaretRight weight="bold" className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </Link>
               </li>
             ))}
@@ -309,7 +309,7 @@ function Secao({
             {salvar.isPending ? 'Salvando…' : 'Salvar'}
           </Button>
           <Button variant="ghost" onClick={() => setConfirmando(true)} disabled={restaurar.isPending}>
-            <RotateCcw />
+            <ArrowCounterClockwise weight="duotone" />
             Restaurar padrão
           </Button>
           {mudou ? <span className="text-xs text-muted-foreground">Você tem alterações não salvas.</span> : null}

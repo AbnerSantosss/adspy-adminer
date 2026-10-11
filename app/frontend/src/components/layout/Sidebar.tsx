@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { ArrowUpRight, Broadcast, Eye, Fire, FilmSlate, Flask, FolderOpen, GearSix, MagicWand, SquaresFour, Storefront, type Icon } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
@@ -21,13 +22,15 @@ const grupos: { label: string; items: { to: string; label: string; icon: Icon; e
   ] },
 ]
 
-export function Sidebar({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
+/** topo: bloco extra logo abaixo da marca (a gaveta do menu usa para o seletor de Mercado). */
+export function Sidebar({ className, onNavigate, topo }: { className?: string; onNavigate?: () => void; topo?: ReactNode }) {
   return (
     <aside className={cn('app-sidebar flex w-[232px] shrink-0 flex-col', className)}>
       <NavLink to="/" onClick={onNavigate} className="brand-lockup" aria-label="AdSpy — início">
         <span className="brand-symbol"><img src="/images/icons/radar-emblem.svg" alt="" width="25" height="25" /></span>
-        <span><strong>AdSpy<span className="text-primary">.</span></strong><small>INTELIGÊNCIA DE ANÚNCIOS</small></span>
+        <span><strong>AdSpy<span className="text-primary">.</span></strong><small>Inteligência de anúncios</small></span>
       </NavLink>
+      {topo}
       <nav className="sidebar-navigation" aria-label="Menu principal">
         {grupos.map((grupo) => <div className="nav-group" key={grupo.label}>
           <p className="nav-group-label">{grupo.label}</p>

@@ -10,14 +10,17 @@ interface ScoreBarProps {
   creativeId?: number
   breakdown?: ScoreBreakdownData | null
   confidence?: Confidence | null
+  /** `md` dá destaque ao número (cartão da grade); `sm` é o padrão compacto. */
+  size?: 'sm' | 'md'
   className?: string
 }
 
 /** "Nota 87" com barra de 0 a 100. Sem nota: "sem dado ainda". */
-export function ScoreBar({ score, creativeId, breakdown, confidence, className }: ScoreBarProps) {
+export function ScoreBar({ score, creativeId, breakdown, confidence, size = 'sm', className }: ScoreBarProps) {
+  const grande = size === 'md'
   if (score === null || score === undefined) {
     return (
-      <div className={cn('flex items-center gap-2 text-xs text-muted-foreground', className)}>
+      <div className={cn('flex items-center gap-2 text-xs text-muted-foreground', grande && 'min-h-7', className)}>
         <span>Nota:</span>
         <span>{SEM_DADO}</span>
       </div>
@@ -25,10 +28,17 @@ export function ScoreBar({ score, creativeId, breakdown, confidence, className }
   }
   const n = Math.max(0, Math.min(100, Math.round(score)))
   const barra = (
-    <div className={cn('flex items-center gap-2', className)}>
-      <span className="whitespace-nowrap text-xs font-semibold">Nota {n}</span>
+    <div className={cn('flex items-center gap-2', grande && 'min-h-7', className)}>
+      {grande ? (
+        <span className="flex items-baseline gap-1 whitespace-nowrap">
+          <span className="text-xs font-medium text-muted-foreground">Nota</span>
+          <span className="text-xl font-bold leading-7 tabular-nums">{n}</span>
+        </span>
+      ) : (
+        <span className="whitespace-nowrap text-xs font-semibold">Nota {n}</span>
+      )}
       <div
-        className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+        className={cn('flex-1 overflow-hidden rounded-full bg-muted', grande ? 'h-2' : 'h-1.5')}
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}

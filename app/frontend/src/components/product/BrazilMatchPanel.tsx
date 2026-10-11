@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ExternalLink, Search, Trash2 } from 'lucide-react'
+import { ArrowSquareOut, MagnifyingGlass, Trash } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { formatPrice, SEM_DADO } from '@/lib/format'
@@ -30,13 +30,13 @@ function LinksDeBusca({ termo }: { termo: BrazilTerm }) {
         <Button asChild variant="outline" size="sm">
           <a href={termo.shopee_url} target="_blank" rel="noreferrer">
             Shopee
-            <ExternalLink className="size-3" />
+            <ArrowSquareOut weight="bold" className="size-3" />
           </a>
         </Button>
         <Button asChild variant="ghost" size="sm">
           <a href={termo.mercado_livre_url} target="_blank" rel="noreferrer">
             Mercado Livre
-            <ExternalLink className="size-3" />
+            <ArrowSquareOut weight="bold" className="size-3" />
           </a>
         </Button>
       </span>
@@ -182,7 +182,7 @@ export function BrazilMatchPanel({
           <label className="grid gap-1 text-xs font-medium text-muted-foreground">
             Buscar com outro termo
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <MagnifyingGlass weight="duotone" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={termoProprio}
                 onChange={(e) => setTermoProprio(e.target.value)}
@@ -210,7 +210,7 @@ export function BrazilMatchPanel({
               className="inline-flex max-w-full items-center gap-1 font-medium hover:underline"
             >
               <span className="truncate">{salvo.title || salvo.url}</span>
-              <ExternalLink className="size-3 shrink-0" />
+              <ArrowSquareOut weight="bold" className="size-3 shrink-0" />
             </a>
             {salvo.title ? <p className="truncate text-xs text-muted-foreground">{salvo.url}</p> : null}
             {salvo.note ? <p className="mt-2 whitespace-pre-wrap text-sm">{salvo.note}</p> : null}
@@ -223,7 +223,7 @@ export function BrazilMatchPanel({
                 Editar
               </Button>
               <Button variant="ghost" size="sm" disabled={salvando} onClick={() => void onLimpar()}>
-                <Trash2 />
+                <Trash weight="duotone" />
                 Esquecer
               </Button>
             </div>

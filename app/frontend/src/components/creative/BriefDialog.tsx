@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Sparkles } from 'lucide-react'
+import { Sparkle } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -146,7 +146,7 @@ export function BriefDialog({
             Cancelar
           </Button>
           <Button onClick={confirmar} disabled={enfileirando || nomeFaltando || !!bloqueio}>
-            <Sparkles />
+            <Sparkle weight="duotone" />
             {enfileirando ? 'Enviando…' : 'Gerar roteiro'}
           </Button>
         </DialogFooter>

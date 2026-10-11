@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, ExternalLink, FileOutput, FolderPlus, PenLine } from 'lucide-react'
 import {
+  ArrowLeft,
+  ArrowSquareOut,
   CardsThree,
   ChartLineUp,
-  FolderPlus as FolderPlusIcon,
+  Export,
+  FolderPlus,
   MagnifyingGlass,
   Megaphone,
+  PencilSimpleLine,
   Storefront,
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
@@ -46,11 +49,24 @@ import { countryFlag, formatDate, formatName, formatNumber, SEM_DADO } from '@/l
 import { SELOS } from '@/lib/selos'
 import type { AdItem, CreativeListItem } from '@/lib/types'
 
+/**
+ * Moldura e grade do dossiê, usadas tanto no esqueleto de carregamento quanto no conteúdo, para
+ * que a tela não "pule" quando os dados chegam. Três colunas a partir de 1180 px
+ * (240 / resto com mínimo de 320 / 280), 260/resto/280 a partir de 1280 e 300/resto/320 a partir
+ * de 1536; abaixo de 1180 px as colunas empilham.
+ */
+const MOLDURA_DO_DOSSIE = 'flex flex-col gap-3 min-[1180px]:h-full min-[1180px]:min-h-0'
+const GRADE_DO_DOSSIE =
+  'grid gap-4 min-[1180px]:min-h-0 min-[1180px]:flex-1 min-[1180px]:grid-cols-[240px_minmax(320px,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px]'
+
+/** Atalho estreito da coluna esquerda (cerca de 100 px): o rótulo quebra em duas linhas em vez de estourar. */
+const ATALHO_ESTREITO = 'h-auto min-h-8 w-full justify-center whitespace-normal px-1 py-1 text-2xs leading-tight'
+
 /** Bloco pequeno "rótulo em cima, valor embaixo" da faixa de números do dossiê. */
 function Numero({ rotulo, children, title }: { rotulo: string; children: React.ReactNode; title?: string }) {
   return (
     <div className="min-w-0 rounded-md border bg-card px-2.5 py-1.5" title={title}>
-      <dt className="text-2xs uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
+      <dt className="truncate text-2xs uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
       <dd className="truncate text-sm font-semibold">{children}</dd>
     </div>
   )
@@ -83,7 +99,7 @@ function ListaDeAnuncios({ anuncios }: { anuncios: AdItem[] }) {
             title="Abrir este anúncio na biblioteca oficial"
           >
             {a.ad_archive_id}
-            <ExternalLink className="size-3" />
+            <ArrowSquareOut weight="bold" className="size-3" />
           </a>
           <span className="text-muted-foreground">
             Começou em {a.start_date ? formatDate(a.start_date) : SEM_DADO}
@@ -151,7 +167,7 @@ export default function CreativeDetail() {
   const voltar = (
     <Button asChild variant="ghost" size="sm" className="-ml-2">
       <Link to="/criativos" title="Voltar para a lista de criativos" aria-label="Voltar para a lista de criativos">
-        <ArrowLeft />
+        <ArrowLeft weight="duotone" />
         Criativos
       </Link>
     </Button>
@@ -172,12 +188,12 @@ export default function CreativeDetail() {
 
   if (isPending) {
     return (
-      <div className="flex flex-col gap-3 min-[1180px]:h-full min-[1180px]:min-h-0">
+      <div className={MOLDURA_DO_DOSSIE}>
         <div className="flex items-center gap-3">
           {voltar}
           <Skeleton className="h-6 w-1/3" />
         </div>
-        <div className="grid gap-4 min-[1180px]:min-h-0 min-[1180px]:flex-1 min-[1180px]:grid-cols-[240px_minmax(320px,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px]">
+        <div className={GRADE_DO_DOSSIE}>
           <Skeleton className="aspect-[4/5] w-full" />
           <div className="grid content-start gap-3">
             <Skeleton className="h-16 w-full" />
@@ -221,7 +237,7 @@ export default function CreativeDetail() {
       : null
 
   return (
-    <div className="flex flex-col gap-3 min-[1180px]:h-full min-[1180px]:min-h-0">
+    <div className={MOLDURA_DO_DOSSIE}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {voltar}
         <h1 className="min-w-0 max-w-[28rem] truncate text-base font-semibold" title={titulo}>
@@ -238,24 +254,24 @@ export default function CreativeDetail() {
         {colecoes.map((col) => (
           <Link key={col.id} to={`/colecoes/${col.id}`} title="Coleção">
             <Badge variant="secondary" className="hover:bg-secondary/70">
-              <FolderPlus className="mr-1 size-3" />
+              <FolderPlus weight="bold" className="mr-1 size-3" />
               {col.name}
             </Badge>
           </Link>
         ))}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <Button variant="outline" size="sm" onClick={exportarFicha} disabled={exportar.isPending}>
-            <FileOutput />
+            <Export weight="duotone" />
             {exportar.isPending ? 'Exportando…' : 'Exportar ficha'}
           </Button>
           <Button size="sm" onClick={() => setRoteiroAberto(true)}>
-            <PenLine />
+            <PencilSimpleLine weight="duotone" />
             Modelar
           </Button>
         </div>
       </header>
 
-      <div className="detail-workspace grid gap-4 min-[1180px]:min-h-0 min-[1180px]:flex-1 min-[1180px]:grid-cols-[240px_minmax(320px,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px]">
+      <div className={`detail-workspace ${GRADE_DO_DOSSIE}`}>
         {/* Esquerda: anúncio no formato de uma publicação, como aparece no feed. */}
         <aside className="grid content-start gap-3 rounded-lg border p-3 min-[1180px]:min-h-0 min-[1180px]:overflow-y-auto min-[1180px]:pr-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -319,7 +335,7 @@ export default function CreativeDetail() {
 
           <div className="grid grid-cols-2 gap-2">
             {maisRecente ? (
-              <Button asChild variant="secondary" size="xs" className="h-auto min-h-8 w-full justify-center whitespace-normal px-1 py-1 text-[10px] leading-tight">
+              <Button asChild variant="secondary" size="xs" className={ATALHO_ESTREITO}>
                 <a
                   href={`https://www.facebook.com/ads/library/?id=${encodeURIComponent(maisRecente.ad_archive_id)}`}
                   target="_blank"
@@ -330,20 +346,20 @@ export default function CreativeDetail() {
                 </a>
               </Button>
             ) : (
-              <Button variant="secondary" size="xs" className="w-full" disabled>
+              <Button variant="secondary" size="xs" className={ATALHO_ESTREITO} disabled>
                 <Megaphone weight="duotone" />
                 Biblioteca
               </Button>
             )}
             {c.link_url ? (
-              <Button asChild variant="secondary" size="xs" className="h-auto min-h-8 w-full justify-center whitespace-normal px-1 py-1 text-[10px] leading-tight">
+              <Button asChild variant="secondary" size="xs" className={ATALHO_ESTREITO}>
                 <a href={c.link_url} target="_blank" rel="noreferrer">
                   <Storefront weight="duotone" />
                   Página de venda
                 </a>
               </Button>
             ) : (
-              <Button variant="secondary" size="xs" className="w-full" disabled>
+              <Button variant="secondary" size="xs" className={ATALHO_ESTREITO} disabled>
                 <Storefront weight="duotone" />
                 Página de venda
               </Button>
@@ -368,7 +384,7 @@ export default function CreativeDetail() {
 
         {/* Centro: números, página de venda e abas */}
         <section ref={painelCentralRef} className="flex min-w-0 flex-col gap-3 min-[1180px]:min-h-0 min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 min-[1180px]:grid-cols-2 2xl:grid-cols-4">
             <Numero rotulo="Dias ativo">{c.days_active !== null ? formatNumber(c.days_active) : SEM_DADO}</Numero>
             <Numero
               rotulo="Variações ativas"
@@ -430,7 +446,7 @@ export default function CreativeDetail() {
           </div>
 
           <Tabs value={aba} onValueChange={mudarAba}>
-            <TabsList className="h-auto flex-wrap justify-start">
+            <TabsList className="h-auto flex-wrap justify-start [&>button]:px-2.5">
               <TabsTrigger value="evidencia">Evidência</TabsTrigger>
               <TabsTrigger value="funil">Funil</TabsTrigger>
               <TabsTrigger value="irmaos">
@@ -614,7 +630,7 @@ export default function CreativeDetail() {
                 className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50"
                 onClick={() => setColecaoAberta(true)}
               >
-                <FolderPlusIcon weight="duotone" className="size-4 text-primary" />
+                <FolderPlus weight="duotone" className="size-4 text-primary" />
                 <span className="min-w-0">Adicionar à coleção</span>
               </Button>
               <FavoriteButton

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Package, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Package, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -92,7 +92,7 @@ export function MyProductsSection() {
           </CardDescription>
         </div>
         <Button size="sm" onClick={abrirNovo}>
-          <Plus />
+          <Plus weight="duotone" />
           Novo produto
         </Button>
       </CardHeader>
@@ -108,7 +108,7 @@ export function MyProductsSection() {
             description="Cadastre o que você vende (nome, público, promessa, preço e prova). Na hora de modelar um criativo, é só escolher o produto."
             action={
               <Button onClick={abrirNovo}>
-                <Plus />
+                <Plus weight="duotone" />
                 Cadastrar o primeiro produto
               </Button>
             }
@@ -125,11 +125,11 @@ export function MyProductsSection() {
                 </div>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => abrirEdicao(p)}>
-                    <Pencil />
+                    <PencilSimple weight="duotone" />
                     Editar
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => setApagando(p)}>
-                    <Trash2 />
+                    <Trash weight="duotone" />
                     Excluir
                   </Button>
                 </div>

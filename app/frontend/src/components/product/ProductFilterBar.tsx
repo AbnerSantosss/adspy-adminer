@@ -1,6 +1,6 @@
 import { FilterDisclosure } from '@/components/filters/FilterDisclosure'
 import { useEffect, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { MagnifyingGlass, X } from '@phosphor-icons/react'
 import { NumberField } from '@/components/filters/FilterBar'
 import { MarketSelect } from '@/components/layout/MarketSelect'
 import { Button } from '@/components/ui/button'
@@ -126,7 +126,7 @@ export function ProductFilterBar({ filters, onChange, onClear }: ProductFilterBa
     <div className="filter-panel mb-4 flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
       <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <MagnifyingGlass weight="duotone" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
@@ -215,7 +215,7 @@ export function ProductFilterBar({ filters, onChange, onClear }: ProductFilterBa
         </label>
         {total > 0 ? (
           <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
-            <X />
+            <X weight="bold" />
             Limpar filtros ({total})
           </Button>
         ) : null}

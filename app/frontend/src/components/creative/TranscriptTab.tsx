@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AudioLines, MicOff } from 'lucide-react'
+import { MicrophoneSlash, Waveform } from '@phosphor-icons/react'
 import { CopyButton } from '@/components/common/CopyButton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { JobButton } from '@/components/common/JobButton'
@@ -42,7 +42,7 @@ export function TranscriptTab({
     if (!ehVideo) {
       return (
         <EmptyState
-          icon={MicOff}
+          icon={MicrophoneSlash}
           title="Este criativo não é um vídeo"
           description="Só vídeos têm fala para transcrever. O texto do anúncio aparece na coluna da esquerda."
         />
@@ -50,7 +50,7 @@ export function TranscriptTab({
     }
     return (
       <EmptyState
-        icon={AudioLines}
+        icon={Waveform}
         title="A fala deste vídeo ainda não foi transcrita"
         description={
           temVideoArquivado
@@ -65,7 +65,7 @@ export function TranscriptTab({
             title={temVideoArquivado ? undefined : 'Arquive o vídeo antes de transcrever.'}
             onRun={onTranscrever}
           >
-            <AudioLines />
+            <Waveform weight="duotone" />
             Transcrever
           </JobButton>
         }
@@ -76,7 +76,7 @@ export function TranscriptTab({
   if (!original) {
     return (
       <EmptyState
-        icon={MicOff}
+        icon={MicrophoneSlash}
         title="Este vídeo não tem fala."
         description={`A transcrição rodou${
           analysis?.transcribed_at ? ` em ${formatDateTime(analysis.transcribed_at)}` : ''

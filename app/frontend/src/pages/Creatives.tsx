@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Clapperboard, FilterX } from 'lucide-react'
+import { FilmSlate, FunnelX } from '@phosphor-icons/react'
 import { BatchBar } from '@/components/creative/BatchBar'
 import { CreativeCard, CreativeCardSkeletonGrid } from '@/components/creative/CreativeCard'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -106,24 +106,22 @@ export default function Creatives() {
         description="Os anúncios que mais parecem estar vendendo. Abra um para ver os detalhes e modelar."
       />
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
       <Tabs
         value={abaAtual ?? ''}
         onValueChange={(v) => atualizar(patchDaAba(v as AbaRapida, filters))}
-        className="min-w-0"
+        className="mb-3 min-w-0"
       >
-        <div className="max-w-full rounded-xl border bg-card p-2">
-        <TabsList className="creative-tabs h-auto w-full gap-1.5 bg-transparent p-0" aria-label="Atalhos de filtro">
+        <TabsList className="creative-tabs h-auto w-full gap-1.5 bg-transparent p-0 pb-0.5" aria-label="Atalhos de filtro">
           {ABAS_RAPIDAS.map((a) => (
             <Tooltip key={a.value}>
               <TooltipTrigger asChild>
                 <TabsTrigger
                   value={a.value}
-                  className="group cursor-pointer gap-1.5 rounded-lg border border-border bg-background/70 px-3 py-2 shadow-sm hover:border-primary/50 hover:bg-accent data-[state=active]:border-primary/60 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                  className="group cursor-pointer gap-1.5 rounded-lg border border-border bg-card px-2.5 py-2 shadow-sm hover:border-primary/50 hover:bg-accent data-[state=active]:border-primary/60 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                 >
                   {a.label}
                   {contagens && typeof contagens[a.value] === 'number' ? (
-                    <span className="rounded-full border border-current/20 px-1.5 text-xs tabular-nums text-muted-foreground group-data-[state=active]:text-primary">
+                    <span className="text-xs tabular-nums text-muted-foreground group-data-[state=active]:text-primary">
                       {formatNumber(contagens[a.value])}
                     </span>
                   ) : null}
@@ -133,12 +131,14 @@ export default function Creatives() {
             </Tooltip>
           ))}
         </TabsList>
-        </div>
       </Tabs>
-        <RecipesMenu filters={filters} onApply={aplicarReceita} />
-      </div>
 
-      <FilterBar filters={filters} onChange={atualizar} onClear={limpar} />
+      <FilterBar
+        filters={filters}
+        onChange={atualizar}
+        onClear={limpar}
+        extra={<RecipesMenu filters={filters} onApply={aplicarReceita} />}
+      />
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -157,9 +157,10 @@ export default function Creatives() {
             Selecionar todos desta página
           </label>
         ) : null}
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        <label className="flex w-full items-center gap-2 whitespace-nowrap text-sm text-muted-foreground sm:w-auto">
           Ordenar por
           <Select
+            className="flex-1 sm:flex-none"
             aria-label="Ordenar por"
             value={filters.sort}
             onChange={(e) => atualizar({ sort: e.target.value as SortKey })}
@@ -182,7 +183,7 @@ export default function Creatives() {
       ) : data.items.length === 0 ? (
         temFiltro && !mercadoVazio ? (
           <EmptyState
-            icon={FilterX}
+            icon={FunnelX}
             title="Nenhum criativo com esses filtros"
             description={
               abaAtual && abaAtual !== 'todos' && activeFilterCount(filters) <= 1
@@ -199,7 +200,7 @@ export default function Creatives() {
           />
         ) : (
           <EmptyState
-            icon={Clapperboard}
+            icon={FilmSlate}
             title={mercado.length ? `Ainda não há criativos de ${nomeDoMercado}` : 'Ainda não há criativos por aqui'}
             description={
               mercado.length
@@ -221,7 +222,8 @@ export default function Creatives() {
                 key={c.id}
                 creative={c}
                 selected={selecionados.has(c.id)}
-                onToggleSelect={() => alternar(c.id)}
+                // Função estável: marcar um cartão redesenha só ele, não os 48 da página.
+                onToggleSelectId={alternar}
               />
             ))}
           </Grade>

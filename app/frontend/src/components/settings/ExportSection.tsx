@@ -1,4 +1,4 @@
-import { FolderOutput } from 'lucide-react'
+import { FolderOpen } from '@phosphor-icons/react'
 import { CopyButton } from '@/components/common/CopyButton'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useHealth } from '@/hooks/useHealth'
@@ -19,7 +19,7 @@ export function ExportSection() {
           <span className="text-xs font-medium text-muted-foreground">Pasta de exportação</span>
           {pasta ? (
             <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
-              <FolderOutput className="size-4 shrink-0 text-muted-foreground" />
+              <FolderOpen weight="duotone" className="size-4 shrink-0 text-muted-foreground" />
               <code className="min-w-0 flex-1 break-all text-xs">{pasta}</code>
               <CopyButton text={pasta} label="Copiar caminho" />
             </div>

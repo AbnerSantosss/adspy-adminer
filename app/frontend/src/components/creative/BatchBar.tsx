@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Archive, AudioLines, FileOutput, FolderPlus, X } from 'lucide-react'
+import { Archive, Export, FolderPlus, Waveform, X } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { CollectionPicker } from '@/components/creative/CollectionPicker'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -76,23 +76,23 @@ export function BatchBar({ ids, onClear }: BatchBarProps) {
           {formatNumber(ids.length)} {ids.length === 1 ? 'criativo selecionado' : 'criativos selecionados'}
         </p>
         <Button variant="outline" size="sm" disabled={rodando !== null} onClick={() => setColecaoAberta(true)}>
-          <FolderPlus />
+          <FolderPlus weight="duotone" />
           Adicionar à coleção
         </Button>
         <Button variant="outline" size="sm" disabled={rodando !== null} onClick={() => setConfirmando('archive')}>
-          <Archive />
+          <Archive weight="duotone" />
           {rodando === 'archive' ? ROTULO.archive.gerundio : 'Arquivar vídeo'}
         </Button>
         <Button variant="outline" size="sm" disabled={rodando !== null} onClick={() => setConfirmando('transcribe')}>
-          <AudioLines />
+          <Waveform weight="duotone" />
           {rodando === 'transcribe' ? ROTULO.transcribe.gerundio : 'Transcrever'}
         </Button>
         <Button variant="outline" size="sm" disabled={rodando !== null} onClick={() => executar('export')}>
-          <FileOutput />
+          <Export weight="duotone" />
           {rodando === 'export' ? ROTULO.export.gerundio : 'Exportar fichas'}
         </Button>
         <Button variant="ghost" size="sm" disabled={rodando !== null} onClick={onClear}>
-          <X />
+          <X weight="duotone" />
           Limpar seleção
         </Button>
       </div>

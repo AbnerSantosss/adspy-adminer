@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -74,7 +74,7 @@ export function SignaturesSection() {
             </CardDescription>
           </div>
           <Button size="sm" onClick={() => setEditando('nova')}>
-            <Plus />
+            <Plus weight="duotone" />
             Nova assinatura
           </Button>
         </div>
@@ -136,7 +136,7 @@ export function SignaturesSection() {
                         aria-label={`Editar a assinatura ${s.name}`}
                         onClick={() => setEditando(s)}
                       >
-                        <Pencil />
+                        <PencilSimple weight="duotone" />
                       </Button>
                       <Button
                         size="icon"
@@ -144,7 +144,7 @@ export function SignaturesSection() {
                         aria-label={`Apagar a assinatura ${s.name}`}
                         onClick={() => setApagando(s)}
                       >
-                        <Trash2 />
+                        <Trash weight="duotone" />
                       </Button>
                     </TableCell>
                   </TableRow>

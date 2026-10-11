@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ExternalLink, ThumbsUp } from 'lucide-react'
+import { ArrowSquareOut, CaretLeft, CaretRight, ThumbsUp } from '@phosphor-icons/react'
 import { BadgeSelo } from './BadgeSelo'
 import { CreativeThumb } from './CreativeThumb'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -125,7 +125,7 @@ export function CompetitorCreatives({ page, currentId, className }: CompetitorCr
           ) : null}
           {page.like_count !== null && page.like_count !== undefined ? (
             <span className="inline-flex items-center gap-0.5">
-              <ThumbsUp className="size-3" /> {formatNumber(page.like_count)}
+              <ThumbsUp weight="bold" className="size-3" /> {formatNumber(page.like_count)}
             </span>
           ) : null}
           {data ? (
@@ -140,7 +140,7 @@ export function CompetitorCreatives({ page, currentId, className }: CompetitorCr
               rel="noreferrer"
               className="inline-flex items-center gap-0.5 hover:underline"
             >
-              perfil <ExternalLink className="size-3" />
+              perfil <ArrowSquareOut weight="bold" className="size-3" />
             </a>
           ) : null}
         </p>
@@ -154,7 +154,7 @@ export function CompetitorCreatives({ page, currentId, className }: CompetitorCr
           onClick={() => anterior && navigate(`/criativos/${anterior.id}`)}
           title="Criativo anterior (seta para a esquerda)"
         >
-          <ChevronLeft />
+          <CaretLeft weight="duotone" />
           Anterior
         </Button>
         <Button
@@ -165,7 +165,7 @@ export function CompetitorCreatives({ page, currentId, className }: CompetitorCr
           title="Próximo criativo (seta para a direita)"
         >
           Próximo
-          <ChevronRight />
+          <CaretRight weight="duotone" />
         </Button>
         {indice >= 0 ? (
           <span className="ml-auto text-2xs text-muted-foreground">

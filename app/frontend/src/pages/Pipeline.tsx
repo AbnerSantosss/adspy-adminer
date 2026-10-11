@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type DragEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { FlaskConical, GripVertical } from 'lucide-react'
+import { DotsSixVertical, Flask } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -91,21 +91,21 @@ export default function Pipeline() {
   return (
     <div>
       <PageHeader
-        title="Esteira"
+        title="Esteira de testes"
         description="Acompanhe cada produto do achado até a validação. Arraste os cartões entre as colunas ou abra um para anotar e mudar a etapa."
       />
 
       {isError ? (
         <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
       ) : isPending ? (
-        <div className="flex gap-3 overflow-x-auto pb-2">
+        <div className="flex gap-[18px] overflow-x-auto pb-2">
           {ETAPAS.map((e) => (
             <Skeleton key={e.key} className="h-80 w-72 shrink-0" />
           ))}
         </div>
       ) : total === 0 ? (
         <EmptyState
-          icon={FlaskConical}
+          icon={Flask}
           title="A esteira está vazia"
           description="Para colocar algo aqui, abra um criativo ou um produto e use o botão “Mandar para a esteira”. No cartão da grade, ele está no menu dos três pontinhos."
           action={
@@ -120,7 +120,7 @@ export default function Pipeline() {
           }
         />
       ) : (
-        <div className="flex items-start gap-3 overflow-x-auto pb-3">
+        <div className="flex items-start gap-[18px] overflow-x-auto pb-3">
           {etapas.map((etapa) => {
             const info = ETAPAS.find((x) => x.key === etapa.key)
             const soltandoAqui = alvo?.stage === etapa.key
@@ -253,7 +253,7 @@ function CartaoDaEsteira({
                   : ''}
           </p>
         </div>
-        <GripVertical className="mt-0.5 size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+        <DotsSixVertical weight="bold" className="mt-0.5 size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
       </div>
       {card.product ? (
         <Thermometer temperature={card.product.temperature} band={card.product.band} hideLabel />

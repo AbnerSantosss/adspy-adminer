@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, Package } from 'lucide-react'
+import { Heart, Package } from '@phosphor-icons/react'
 import { FunnelTags } from './FunnelTags'
 import { Thermometer } from './Thermometer'
 import { formatPrice, SEM_DADO } from '@/lib/format'
@@ -27,7 +27,7 @@ export function ProductImage({ src, alt, className }: { src: string | null | und
       {src && !falhou ? (
         <img src={src} alt={alt} loading="lazy" onError={() => setFalhou(true)} className="size-full object-cover" />
       ) : (
-        <Package className="size-1/2 text-muted-foreground" aria-label="Produto sem imagem" />
+        <Package weight="duotone" className="size-1/2 text-muted-foreground" aria-label="Produto sem imagem" />
       )}
     </div>
   )
@@ -49,7 +49,7 @@ export function ProductCardView({ product: p }: { product: ProductCard }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-1">
             <h2 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug">{nome}</h2>
-            {p.favorite ? <Heart className="mt-0.5 size-3.5 shrink-0 fill-red-500 text-red-500" aria-label="Favorito" /> : null}
+            {p.favorite ? <Heart weight="fill" className="mt-0.5 size-3.5 shrink-0 text-red-500" aria-label="Favorito" /> : null}
           </div>
           {p.title?.trim() || !p.domain ? (
             <p className="truncate text-xs text-muted-foreground">{p.domain ?? 'domínio desconhecido'}</p>

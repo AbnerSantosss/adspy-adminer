@@ -1,6 +1,6 @@
 ---
 tipo: controle
-atualizado: 2026-10-10
+atualizado: 2026-10-11
 tags: [estado, retomada, checkpoint, pendencias]
 ---
 
@@ -28,7 +28,14 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ---
 
-## Onde parou (10/10/2026)
+## Onde parou (11/10/2026)
+
+**11/10/2026 (madrugada) — CONCLUÍDO: correção dos achados de layout e das pendências T1 a T13 de [[layout-atual]].** Feito por um orquestrador com cinco subagentes em paralelo e, no fim, um agente de UX com o Impeccable; o usuário autorizou concluir sem ele. Dez dos onze achados e as treze pendências técnicas foram resolvidos; o que mudou e as medidas novas estão em [[layout-atual]]. Em resumo: o primeiro criativo da tela inicial aparece sem rolar (tela de 3.900 para 2.017 px), seletor de Mercado visível a partir de 640 px, arte do banner aparecendo, cartão de criativo em três níveis, grade da Biblioteca sem travar, texto mínimo de 11 px, uma só família de ícones (Phosphor; Lucide removida), cantos e grades padronizados, tema claro com o aro de cobre, fonte Inter carregando, imagem de fundo de 2,1 MB para 59 KB.
+- Validação: build e lint ok (0 erros); Playwright em 13 telas, larguras 1536, 1366, 1180 e 390 px, temas escuro e claro (65 capturas): sem erro de console, sem texto abaixo de 11 px, sem rolagem horizontal de página.
+- Só mudou o frontend (`app/frontend`); backend e banco intactos. Para publicar mudança de tela basta `npm run build` em `app/frontend` (a pasta `dist` é montada no contêiner).
+- O Docker Desktop estava desligado durante o trabalho e foi religado; o app está no ar em http://127.0.0.1:8000. Reforça a pendência 9.
+- Commit e push feitos no `main`.
+- **Próximo passo:** o usuário olhar as telas e decidir (a) o nome único do app e (b) quais itens de "O que continua aberto" ([[layout-atual]], seção 6) quer atacar.
 
 **10/10/2026 (noite) — Análise do layout atual.** Retrato completo do layout em [[layout-atual]]: esqueleto, medidas, cores, cada tela, 11 achados de layout e 13 pendências técnicas (T1 a T13). Nada foi alterado no código, a pedido do usuário. A conferência no navegador ficou só na tela inicial (o navegador automático caiu); as outras telas foram lidas pelo código. **Próximo passo:** o usuário decidir quais achados de layout quer atacar. Commit e push feitos.
 
@@ -147,6 +154,8 @@ Feito até agora:
 9. **Ligar "Iniciar o Docker Desktop ao entrar"** no Docker Desktop (passo a passo no `app/README.md`), para a coleta rodar sozinha depois de reiniciar o PC. **Em 08/10/2026 não houve coleta nenhuma por isso**: o PC ficou desligado das 07:00 às 00:30 e a janela de coleta (08:00–23:00) passou em branco.
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
 12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir (último push: 10/10/2026).
+14. **Escolher o nome único do app:** o menu diz "AdSpy.", os e-mails e o atalho dizem "Adminer Abner". A troca (título, menu, e-mails, README) vira um pedido próprio.
+15. **Olhar as telas novas** (11/10/2026) e dizer o que quer ajustar; a lista do que ficou aberto está em [[layout-atual]], seção 6.
 10. **Copiar `app/data/backups/`** de vez em quando para um pen drive ou nuvem (os backups ficam no mesmo disco do banco).
 13. **Conta de afiliado da Shopee** (gratuita, em `affiliate.shopee.com.br`) e as credenciais da API de afiliados no `app/.env`, se quiser a aba "mais vendidos da Shopee" e o "Semelhante no Brasil" automático. Raspagem direta (Playwright ou Firecrawl) foi testada em 08/10/2026 e a Shopee bloqueia. Opcional: aplicativo no portal de desenvolvedores do Mercado Livre para ter token da API de busca (também dá 403 sem token).
 
@@ -169,7 +178,7 @@ Feito até agora:
 - EUA e México já com anúncios lidos em 07/10/2026. CO, CL, PE e AR estavam em zero porque as palavras do México gastavam a fatia da LATAM antes: **corrigido em 09/10/2026** (rodízio no agendador). Conferir em Coleta → Execuções depois da próxima janela (08:00–23:00) se CO/CL/PE/AR apareceram; se a fatia continuar curta, dividir a LATAM por país.
 - A fatia diária por mercado ultrapassada em ~7 %: **explicado em 09/10/2026**, é o comportamento esperado (a última palavra entra com qualquer saldo; estouro máximo de um `max_ads`). Nada a corrigir.
 - A nota de modelagem ([[aba-para-modelar]]) só passa de ~85 nos criativos em que a anatomia pela IA rodou: a IA está ligada desde 09/10/2026, basta pedir a análise.
-- **Pendências técnicas da interface (T1 a T13)** levantadas na análise de 10/10/2026, listadas em [[layout-atual]] (seção 5): lentidão da grade de criativos, arte do banner que não aparece no tema escuro, imagem de fundo de 2,1 MB, textos abaixo de 11 px, cores fixas fora do tema, ícones Lucide restantes, entre outras. Nenhuma foi mexida.
+- **Interface:** as pendências T1 a T13 da análise de 10/10/2026 foram resolvidas em 11/10/2026. O que continua aberto está em [[layout-atual]] (seção 6): abas do dossiê em duas linhas em 1366 px, tela de Produto sem paginação, bandeiras de país que não aparecem no Windows, miniaturas sem cache, alvos de toque pequenos no celular, entre outros.
 - Medidas F-03 e F-04 do [[plano-v3-paises-em-alta-engajamento-ux]] para fazer 7 dias depois (a partir de 14/10/2026).
 
 ---
