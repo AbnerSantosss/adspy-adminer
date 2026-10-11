@@ -168,10 +168,12 @@ O usuário pediu em 11/10/2026: "assim que abrir novamente vc me lembra exatamen
 5. ~~Detalhes pequenos que ficaram abertos~~ — resolvidos em 11/10/2026 ([[layout-atual]], seção 8). Só Firefox e Safari reais continuam sem conferência.
 6. ~~Docker Desktop~~ — "Iniciar ao entrar" ativado em 11/10/2026 (pendência 9).
 7. ~~Bancos de teste antigos~~ — os 12 foram apagados em 11/10/2026 (tarde). Restam `adspy`, `adspy_test` e `postgres`.
-8. **Aviso de segurança (ainda aberto, precisa de você):** há DUAS coisas abrindo `www.vengvenger.org` ao entrar no Windows: a entrada `binho` em `HKCU\...\Run` e uma tarefa agendada `\binho`. O Claude foi impedido de remover (classificador). Backup da chave Run em `registro/sessoes/2026-10-11_backup_HKCU_Run.reg`. Para remover, digite no prompt do Claude Code, um por vez:
-   `! powershell -NoProfile -Command "Unregister-ScheduledTask -TaskName binho -TaskPath '\' -Confirm:$false"`
-   `! powershell -NoProfile -Command "Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name binho"`
-   Depois vale rodar o Windows Defender (verificação completa).
+8. **Adware `vengvenger.org` (ainda aberto; PERGUNTAR AO USUÁRIO AO ABRIR A SESSÃO se ele fez os 4 passos abaixo).** Em 11/10/2026 à tarde apuramos: uma tarefa agendada `\binho` (criada em 11/10/2026 às 00:13, dispara a cada boot, privilégio máximo) roda `reg add HKCU\...\Run /v binho /d "cmd.exe /c start www.vengvenger.org"`, isto é, recria a entrada de registro que abre o site no login. O site redireciona para rede de anúncios (`clladss.com`, código de afiliado) e tenta fazer clicar em "Permitir" notificações; fontes de segurança classificam como adware/spam de notificações. A entrada do registro foi apagada pelo usuário em 11/10/2026 (confirmado); a tarefa deu "Acesso negado" fora do modo administrador. Backup da chave Run em `registro/sessoes/2026-10-11_backup_HKCU_Run.reg`. **Passos que ficaram para o usuário:**
+   1. PowerShell como administrador: `schtasks /Delete /TN binho /F`
+   2. Chrome e Edge: Configurações → Privacidade → Configurações do site → Notificações, remover sites estranhos.
+   3. Verificação completa do Windows Defender.
+   4. Configurações → Aplicativos: desinstalar o que foi instalado em 10 ou 11/10 e não for reconhecido.
+   Ao abrir a sessão, conferir também pelo PowerShell: `Get-ScheduledTask -TaskName binho` (deve dar erro de "não encontrado") e `(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').binho` (deve vir vazio).
 9. ~~Apagar os vídeos fracos~~ — feito em 11/10/2026 (tarde): 1.013 vídeos, 30,2 GB; disco de 64,1 GB para 33,9 GB.
 
 Commit e push: **feitos** em 11/10/2026 à tarde (trabalho da manhã + limpezas + nicho black de saúde + piso por país).
