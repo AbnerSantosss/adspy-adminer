@@ -264,6 +264,8 @@ def test_meta_options_lista_nichos_da_taxonomia(client, db_session):
     }
     assert topicos["pet"]["group"] == "Família e pets"
     assert topicos["impotencia"]["group"] == "Nicho adulto"
+    assert topicos["black_diabetes"]["group"] == "Saúde e bem-estar (black)"
+    assert topicos["emagrecimento"]["group"] == "Saúde e bem-estar"  # não foi sobrescrito
 
 
 # ------------------------------------------------------------------ semelhante no Brasil

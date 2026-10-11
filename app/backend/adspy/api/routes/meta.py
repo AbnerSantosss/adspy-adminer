@@ -19,7 +19,14 @@ from adspy.ingest.language import LANGUAGES
 from adspy.markets import GLOBAL, GROUP_LABELS, MARKET_CODES, MARKETS
 from adspy.models import Creative, Keyword, LandingPage, Page, Product
 from adspy.schemas.meta import CountOption, MarketOption, MetaOptions, NicheTopic, SortOption
-from adspy.seeds.data import ADULT_NICHE_ALL, ADULT_NICHES, NICHES, TRIGGERS
+from adspy.seeds.data import (
+    ADULT_NICHE_ALL,
+    ADULT_NICHES,
+    HEALTH_NICHE_ALL,
+    HEALTH_NICHES,
+    NICHES,
+    TRIGGERS,
+)
 
 router = APIRouter(tags=["meta"])
 
@@ -186,6 +193,10 @@ def meta_options(db: Session = Depends(get_db)):
         adult_niches=[
             SortOption(value=ADULT_NICHE_ALL, label="Todo o nicho adulto"),
             *(SortOption(value=k, label=v["label"]) for k, v in ADULT_NICHES.items()),
+        ],
+        health_niches=[
+            SortOption(value=HEALTH_NICHE_ALL, label="Todo o nicho black de saúde"),
+            *(SortOption(value=k, label=v["label"]) for k, v in HEALTH_NICHES.items()),
         ],
         languages=_languages(db),
         offer_types=[SortOption(value=t, label=OFFER_TYPE_LABELS[t]) for t in OFFER_TYPES],

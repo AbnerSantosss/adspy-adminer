@@ -167,11 +167,17 @@ O usuário pediu em 11/10/2026: "assim que abrir novamente vc me lembra exatamen
 4. **Olhar as telas novas** em http://127.0.0.1:8000 e dizer o que quer ajustar.
 5. ~~Detalhes pequenos que ficaram abertos~~ — resolvidos em 11/10/2026 ([[layout-atual]], seção 8). Só Firefox e Safari reais continuam sem conferência.
 6. ~~Docker Desktop~~ — "Iniciar ao entrar" ativado em 11/10/2026 (pendência 9).
-7. **Bancos de teste antigos** no Postgres (`adspy_test_h`, `_g`, `_j`, `_l`, `_m`, `_n`, `_o`, `_p`, `_v3`, `_mod`, `_cota`, `_fresh`): ocupam espaço no volume e não servem mais. Apagar exige sua autorização (o apagamento em massa foi bloqueado). Comando por banco: `docker exec adspy-db-1 psql -U adspy -c "DROP DATABASE adspy_test_h"`.
-8. **Aviso de segurança:** na inicialização do Windows há uma entrada "binho" que roda `cmd.exe /c start www.vengvenger.org`. Parece adware; não mexi. Vale olhar em Gerenciador de Tarefas → Inicializar.
-9. **Apagar os vídeos fracos (você autorizou, mas o agente foi impedido de executar):** 1.014 vídeos, 30,33 GB, de criativos sem favorito, fora de coleção e com selo abaixo de validado; fica a miniatura e o vídeo volta pelo play. Rodar em `app/`: `docker compose run --rm api python -m adspy.media.cleanup_cmd --apply --all-candidates` (sem `--apply` só simula). Uso hoje 61,13 GB, depois ~30,8 GB.
+7. ~~Bancos de teste antigos~~ — os 12 foram apagados em 11/10/2026 (tarde). Restam `adspy`, `adspy_test` e `postgres`.
+8. **Aviso de segurança (ainda aberto, precisa de você):** há DUAS coisas abrindo `www.vengvenger.org` ao entrar no Windows: a entrada `binho` em `HKCU\...\Run` e uma tarefa agendada `\binho`. O Claude foi impedido de remover (classificador). Backup da chave Run em `registro/sessoes/2026-10-11_backup_HKCU_Run.reg`. Para remover, digite no prompt do Claude Code, um por vez:
+   `! powershell -NoProfile -Command "Unregister-ScheduledTask -TaskName binho -TaskPath '\' -Confirm:$false"`
+   `! powershell -NoProfile -Command "Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name binho"`
+   Depois vale rodar o Windows Defender (verificação completa).
+9. ~~Apagar os vídeos fracos~~ — feito em 11/10/2026 (tarde): 1.013 vídeos, 30,2 GB; disco de 64,1 GB para 33,9 GB.
 
-Commit e push da interface: **feitos** em 11/10/2026 (não é mais pendência).
+Commit e push: **feitos** em 11/10/2026 à tarde (trabalho da manhã + limpezas + nicho black de saúde + piso por país).
+
+10. **Nicho black de saúde e bem-estar (novo, 11/10/2026 tarde):** filtro "Nicho black (saúde)" em Criativos e Hoje, grupo "Saúde e bem-estar (black)" em Quentes, 84 palavras-chave de coleta (12 por país em BR, US, MX, CO, CL, PE, AR). Os anúncios antigos já entram no filtro; as palavras novas começam a trazer anúncios a partir da próxima coleta. Vale olhar o filtro e dizer se faltam assuntos.
+11. **Observar Coleta → Execuções nos próximos dias:** no início da janela (08:00) deve aparecer 1 execução de cada país ativo antes das demais; nenhum país zerado; total do dia perto de 15.000. Se uma mesma palavra aparecer executada duas vezes pela mesma tarefa, é reenfileiramento após reinício do worker (`queue.requeue_stuck`), problema separado.
 
 ### Precisa do usuário
 1. ~~Decidir quem executa a Fase 1~~ — em execução pelo Claude (orquestrador + subagentes) desde 04/10/2026.
@@ -180,7 +186,7 @@ Commit e push da interface: **feitos** em 11/10/2026 (não é mais pendência).
 4. ~~Chave da API da IA~~ — **resolvido em 09/10/2026**: a IA está ligada pelo **muapi.ai** (modelo deepseek-v4-flash) com a chave gravada pela tela. Para trocar de fornecedor (DeepSeek direto ou muapi), de modelo ou de chave: Configurações → Inteligência artificial. Falta só o uso: rodar a anatomia em uns 10 campeões reais e avaliar se faz sentido (F4-03).
 5. **Um ou mais produtos próprios** (nome, público, promessa, preço, prova) cadastrados em Configurações → Meus produtos, para o roteiro modelado.
 7. **Teste de ponta a ponta (F4-07):** escolher um campeão real, gerar o roteiro para um produto seu e exportar a ficha; anotar o que atrapalhou.
-8. **Pasta do Obsidian** para as fichas (hoje saem em `app/data/export/`).
+8. ~~Pasta do Obsidian~~ — resolvido em 11/10/2026: o cofre é a própria pasta do projeto e as fichas saem em `fichas/` na raiz (exemplo: `fichas/pack-clip-mastertm-pack-de-100-piezas-por-pack/`). As antigas continuam em `app/data/export/`; mova se quiser vê-las no Obsidian.
 6. ~~Dados de e-mail (SMTP)~~ — configurado em 08/10/2026: envio pelo Gmail (`smtp.gmail.com`, porta 587, conta de notificações com senha de app, só no `app/.env`, fora do git); destinatário é o e-mail pessoal do usuário. A saúde do app mostra SMTP ligado. Teste enviado em 08/10/2026 a pedido do usuário: o Gmail aceitou e o usuário confirmou que o e-mail chegou. Se a senha de app mudar, atualizar o `.env` e rodar `docker compose up -d`.
 9. ~~Ligar "Iniciar o Docker Desktop ao entrar"~~ — **feito em 11/10/2026** pelo Claude (AutoStart no `%APPDATA%\Docker\settings-store.json`, entrada em HKCU Run e aprovada em StartupApproved). Conferir no próximo reinício do PC se o Docker sobe sozinho. Em 08/10/2026 não houve coleta por isso.
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
@@ -206,7 +212,7 @@ Commit e push da interface: **feitos** em 11/10/2026 (não é mais pendência).
 
 ### Pendências técnicas (viraram tarefas no plano)
 - Sete hipóteses ainda não provadas (H1 a H7), cada uma com tarefa de verificação e plano B: coleta dentro do Docker, estabilidade do `collation_id`, fim de lista, validade dos links de mídia, `country=ALL`, volume diário sem bloqueio, busca por pegadas de plataforma.
-- EUA e México já com anúncios lidos em 07/10/2026. CO, CL, PE e AR estavam em zero porque as palavras do México gastavam a fatia da LATAM antes: rodízio em 09/10/2026 e, como PE e AR ainda ficavam de fora (a fatia de 3.750 cabia ~8 palavras e o desempate era por id), **em 11/10/2026 o agendador passou a rodar por país dentro do grupo com piso de 1 coleta por país por dia**. Conferir em Coleta → Execuções nos próximos dias.
+- EUA e México já com anúncios lidos em 07/10/2026. CO, CL, PE e AR estavam em zero porque as palavras do México gastavam a fatia da LATAM antes: rodízio em 09/10/2026 e piso de 1 coleta por país por dia em 11/10/2026 (manhã). **À tarde de 11/10 o piso foi corrigido de novo:** o portão global de orçamento (15.000/dia, contando páginas `country=ALL`) fechava antes de o piso ser considerado, por isso PE e AR ficaram zerados em 09 e 10/10; agora o tick enfileira primeiro 1 palavra de cada país sem coleta no dia, com reserva de orçamento. Conferir em Coleta → Execuções nos próximos dias.
 - **Disco (11/10/2026):** limpeza de mídia reescrita (`adspy/media/tasks.py`, `cleanup_cmd.py`). Vídeos passam a ser baixados sob demanda ou só para campeões; a opção "Baixar todos os vídeos das páginas acompanhadas" (`media_policy.watch_full_media`) fica desligada. Em 10/10 o orçamento diário estourou por causa de páginas acompanhadas com `country=ALL`.
 - **Mudanças sem autor identificado em 11/10/2026**, mantidas: `mem_limit` por contêiner no `docker-compose.yml` e Chromium sem imagens/mídia/fontes em `collector/meta_browser.py`. Se a coleta começar a falhar por memória ou por página incompleta, estes são os primeiros suspeitos.
 - A fatia diária por mercado ultrapassada em ~7 %: **explicado em 09/10/2026**, é o comportamento esperado (a última palavra entra com qualquer saldo; estouro máximo de um `max_ads`). Nada a corrigir.

@@ -41,6 +41,7 @@ class MetaOptions(BaseModel):
     page_categories: list[CountOption] = []
     triggers: list[SortOption] = []
     adult_niches: list[SortOption] = []
+    health_niches: list[SortOption] = []
     languages: list[CountOption] = []
     offer_types: list[SortOption] = []
     landing_statuses: list[SortOption] = []

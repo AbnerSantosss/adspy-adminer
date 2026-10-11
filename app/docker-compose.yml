@@ -3,8 +3,13 @@ name: adspy
 x-app: &app
   env_file: .env
   restart: unless-stopped
+  environment:
+    # Fichas .md exportadas caem em <raiz do projeto>/fichas/, dentro do cofre do Obsidian.
+    # Fixo aqui de propósito: sobrepõe o EXPORT_DIR do .env.
+    EXPORT_DIR: /fichas
   volumes:
     - ./data:/data
+    - ../fichas:/fichas
     - ./backend:/app   # desenvolvimento: evita rebuild a cada mudança no código
   depends_on:
     db:
@@ -40,6 +45,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/data
+      - ../fichas:/fichas
       - ./backend:/app
       - ./frontend/dist:/srv/frontend:ro
 

@@ -114,7 +114,7 @@ dos concorrentes, os 10 produtos mais quentes e os avisos de saúde. O horário 
 **Configurações**, grupo "Operação".
 
 - **Sem e-mail configurado** (o padrão), o resumo não é enviado. O teste grava um arquivo HTML em
-  `app/data/export/resumo-AAAA-MM-DD.html`, que você abre no navegador.
+  `fichas/resumo-AAAA-MM-DD.html` (na raiz do projeto), que você abre no navegador.
 - **Para receber por e-mail**, preencha no `.env` as linhas `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
   `SMTP_PASSWORD` e `DIGEST_TO` (o seu endereço). Exemplo com Gmail: `SMTP_HOST=smtp.gmail.com`,
   `SMTP_PORT=587`, `SMTP_USER=seuemail@gmail.com`, `SMTP_PASSWORD=` uma **senha de app** (crie em
@@ -167,7 +167,7 @@ Tarefas que deram erro (por exemplo, uma página que não abriu) aparecem na aba
 | Banco de dados (tudo) | volume do Docker `adspy_pgdata` (não é uma pasta que você abre) |
 | Cópias de segurança | `app/data/backups/` |
 | Vídeos e imagens baixados | `app/data/media/` |
-| Resumos e exportações | `app/data/export/` |
+| Fichas exportadas e resumos | `fichas/` (na raiz do projeto, dentro do cofre do Obsidian) |
 | Modelo de transcrição | `app/data/models/` |
 | Capturas de tela e testes do coletor | `app/data/debug/` |
 | Segredos (senha do banco, chaves, e-mail) | `app/.env` |

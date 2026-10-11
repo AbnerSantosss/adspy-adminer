@@ -287,6 +287,25 @@ def test_filtros_do_painel_hoje(client, db_session):
     assert ids(adult_niche="nao_existe") == {calvo.id, outro.id}
     assert ids(offer_type="outros") == {calvo.id, outro.id}
     assert ids(offer_type="dropshipping") == set()
+    assert ids(health_niche="todos") == set()
+    assert ids(health_niche="nao_existe") == {calvo.id, outro.id}
+
+
+def test_filtro_do_hoje_nicho_black_saude(client, db_session):
+    hoje = local_day()
+    comum = {"badge": "ascensao", "start_date": hoje - timedelta(days=5), "active_ads": 5}
+    peso = _creative(db_session, body_text="Bajar de peso sin dieta", language="es", **comum)
+    outro = _creative(db_session, body_text="Escova alisadora", language="pt", **comum)
+    db_session.commit()
+
+    def ids(**params):
+        return {c["id"] for c in client.get("/api/today", params=params).json()["rising"]}
+
+    assert ids() == {peso.id, outro.id}
+    assert ids(health_niche="emagrecer") == {peso.id}
+    assert ids(health_niche="todos") == {peso.id}
+    assert ids(health_niche="menopausa") == set()
+    assert ids(health_niche="todos", language="pt") == set()
 
 
 def test_filtro_do_hoje_vale_para_produtos_esquentando(client, db_session):

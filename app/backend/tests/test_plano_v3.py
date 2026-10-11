@@ -490,6 +490,56 @@ def test_sementes_do_nicho_adulto_gravam_o_nicho(db_session):
     assert all(k.active for k in adultas)
 
 
+def test_filtro_nicho_black_saude(client, db_session):
+    peso = make_creative(db_session, body_text="Perca PESO sem dieta: emagrecedor natural")
+    azucar = make_creative(db_session, body_text="Controla el azúcar en la sangre en 7 días")
+    joelho = make_creative(db_session, body_text="End joint pain and knee pain for good")
+    zumbido = make_creative(db_session, body_text="Acabe com o zumbido no ouvido")
+    verruga = make_creative(db_session, body_text="Remova verrugas em casa")  # não é "rugas"
+    cadeira = make_creative(db_session, body_text="The best office chair, free shipping")
+    db_session.commit()
+
+    def lista(*assuntos):
+        return set(ids(client.get("/api/creatives", params={"health_niche": list(assuntos)})))
+
+    assert lista("emagrecer") == {peso.id}
+    assert lista("diabetes") == {azucar.id}
+    assert lista("articulacoes", "audicao") == {joelho.id, zumbido.id}
+    assert lista("pele_antiidade") == set()
+    assert lista("todos") == {peso.id, azucar.id, joelho.id, zumbido.id}
+    assert verruga.id not in lista("todos")
+    # assunto desconhecido é ignorado, não esvazia a lista
+    assert cadeira.id in lista("nao_existe") and len(lista("nao_existe")) == 6
+    # combina com o nicho adulto (E)
+    assert set(ids(client.get(
+        "/api/creatives", params={"health_niche": "todos", "adult_niche": "todos"}
+    ))) == set()
+    contagem = client.get("/api/creatives/counts", params={"health_niche": "todos"}).json()
+    assert contagem["counts"]["todos"] == 4
+
+    opcoes = [o["value"] for o in client.get("/api/meta/options").json()["health_niches"]]
+    assert opcoes[0] == "todos"
+    assert {"emagrecer", "diabetes", "articulacoes", "audicao", "menopausa"} <= set(opcoes)
+
+
+def test_sementes_do_nicho_black_saude_em_todos_os_mercados(db_session):
+    from adspy.seeds import run_seeds
+
+    run_seeds(db_session)
+    saude = db_session.query(Keyword).filter(Keyword.niche == "saude").all()
+    paises = {k.country for k in saude}
+    assert paises == {"BR", "US", "MX", "CO", "CL", "PE", "AR"}
+    assert {(k.term, k.country) for k in saude} >= {
+        ("perder peso", "BR"), ("tinnitus", "US"), ("bajar de peso", "AR"),
+    }
+    assert all(k.active and k.next_run_at is not None for k in saude)
+    assert {k.language for k in saude if k.country in {"MX", "CO", "CL", "PE", "AR"}} == {"es"}
+    # rodar de novo não duplica
+    antes = db_session.query(Keyword).count()
+    run_seeds(db_session)
+    assert db_session.query(Keyword).count() == antes
+
+
 def test_filtro_situacao_da_pagina_de_venda_e_impressoes(client, db_session):
     ok = make_landing(db_session, status="ok")
     erro = make_landing(db_session, status="failed", last_error="A página demorou demais.")

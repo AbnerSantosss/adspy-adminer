@@ -206,6 +206,7 @@ export function FilterBar({ filters, onChange, onClear, extra }: FilterBarProps)
   }, [opcoes, filters.language])
   const gatilhos = opcoes?.triggers ?? []
   const nichosAdultos = opcoes?.adult_niches ?? []
+  const nichosSaude = opcoes?.health_niches ?? []
   const categorias = (opcoes?.page_categories ?? []).map((c) => ({
     value: c.value,
     label: `${c.label} (${formatNumber(c.count)})`,
@@ -238,6 +239,10 @@ export function FilterBar({ filters, onChange, onClear, extra }: FilterBarProps)
   if (filters.adultNiche)
     chip('adulto', 'Nicho adulto', nichosAdultos.find((n) => n.value === filters.adultNiche)?.label ?? filters.adultNiche, () =>
       onChange({ adultNiche: '' }),
+    )
+  if (filters.healthNiche)
+    chip('saude', 'Nicho black: saúde', nichosSaude.find((n) => n.value === filters.healthNiche)?.label ?? filters.healthNiche, () =>
+      onChange({ healthNiche: '' }),
     )
   if (filters.format.length)
     chip('formato', 'Formato', filters.format.map((f) => formatName(f, rotulosDeFormato)).join(', '), () =>
@@ -376,6 +381,19 @@ export function FilterBar({ filters, onChange, onClear, extra }: FilterBarProps)
         >
           <option value="">Nicho adulto: desligado</option>
           {nichosAdultos.map((n) => (
+            <option key={n.value} value={n.value}>
+              {n.label}
+            </option>
+          ))}
+        </Select>
+
+        <Select
+          aria-label="Nicho black: saúde e bem-estar"
+          value={filters.healthNiche}
+          onChange={(e) => onChange({ healthNiche: e.target.value })}
+        >
+          <option value="">Nicho black (saúde): desligado</option>
+          {nichosSaude.map((n) => (
             <option key={n.value} value={n.value}>
               {n.label}
             </option>

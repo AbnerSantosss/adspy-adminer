@@ -145,7 +145,7 @@ app/                              (raiz do código; fica ao lado de wiki/ e spik
 POSTGRES_PASSWORD=            # obrigatório; gerar um valor aleatório na instalação
 DATABASE_URL=postgresql+psycopg://adspy:${POSTGRES_PASSWORD}@db:5432/adspy
 MEDIA_DIR=/data/media
-EXPORT_DIR=/data/export
+EXPORT_DIR=/data/export       # o docker-compose sobrepõe com /fichas (pasta fichas/ na raiz do projeto)
 TZ=America/Sao_Paulo
 
 COLLECTOR=meta_browser        # ou "fixture" para desenvolver sem tocar na Meta

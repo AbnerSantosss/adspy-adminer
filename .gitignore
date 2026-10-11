@@ -1,6 +1,9 @@
 # Segredos e dados locais do app (nunca versionar)
 app/.env
 app/data/
+# Fichas exportadas pelo app (dados do usuário); só o README é versionado
+fichas/*
+!fichas/README.md
 
 # Dependências e artefatos de build
 node_modules/

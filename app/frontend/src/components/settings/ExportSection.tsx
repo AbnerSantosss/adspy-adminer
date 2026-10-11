@@ -25,15 +25,16 @@ export function ExportSection() {
             </div>
           ) : (
             <p className="text-muted-foreground">
-              A API ainda não informou a pasta. O padrão é <code className="rounded bg-muted px-1">app/data/export</code>.
+              A API ainda não informou a pasta. O padrão é a pasta <code className="rounded bg-muted px-1">fichas</code> na raiz do projeto.
             </p>
           )}
         </div>
         <p className="text-muted-foreground">
-          Cada ficha é um arquivo Markdown. Por padrão elas caem em{' '}
-          <code className="rounded bg-muted px-1">app/data/export</code>, dentro do projeto. Para que apareçam direto no
-          seu cofre do Obsidian, aponte o volume de exportação do <code className="rounded bg-muted px-1">docker-compose</code>{' '}
-          para uma pasta do cofre e reinicie a API. O caminho mostrado acima é o que está valendo agora.
+          Cada ficha é um arquivo Markdown. Elas caem na pasta{' '}
+          <code className="rounded bg-muted px-1">fichas</code>, na raiz do projeto, que já é o seu cofre do Obsidian: abra o
+          cofre e elas aparecem lá. O caminho acima é o de dentro do contêiner (<code className="rounded bg-muted px-1">/fichas</code>{' '}
+          é a mesma pasta). Para mudar, troque o volume e o <code className="rounded bg-muted px-1">EXPORT_DIR</code> no{' '}
+          <code className="rounded bg-muted px-1">docker-compose.yml</code> e reinicie.
         </p>
       </CardContent>
     </Card>

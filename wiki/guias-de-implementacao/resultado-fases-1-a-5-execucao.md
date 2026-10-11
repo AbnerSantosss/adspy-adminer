@@ -69,7 +69,7 @@ Tabela completa, com datas e números, em [[plano-de-implementacao]] §9. Resumo
 ### Que dependem do usuário 👤
 1. Colocar a chave real da DeepSeek em `app/.env` (hoje há um valor de exemplo e a IA aparece desligada); depois analisar 10 campeões e avaliar a anatomia (F4-03).
 2. Cadastrar produtos próprios e fazer o teste de ponta a ponta campeão → roteiro → ficha (F4-07).
-3. Escolher a pasta do Obsidian para as fichas (hoje saem em `app/data/export/`).
+3. ~~Escolher a pasta do Obsidian para as fichas~~ Feito em 11/10/2026: saem em `fichas/`, na raiz do projeto (cofre do Obsidian).
 4. Informar os dados de SMTP para o resumo sair por e-mail.
 5. Ligar "Iniciar o Docker Desktop ao entrar" e copiar `app/data/backups/` para fora do disco de vez em quando.
 6. Mandar os links de concorrentes e as palavras-chave dos nichos (há provisórias).

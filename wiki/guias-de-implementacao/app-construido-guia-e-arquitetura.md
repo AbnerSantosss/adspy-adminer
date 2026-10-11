@@ -81,10 +81,10 @@ app/
 
 | Tela | O que entrega |
 | :--- | :--- |
-| **Hoje** | Carrossel aleatório "Seu radar de oportunidades" com quatro banners ilustrados, quatro cenas por banner, links contextuais, pausa e navegação manual. Troca a cada 7,2 s sem repetir o slide anterior; respeita `prefers-reduced-motion`. Ícones principais do shell e da tela Hoje em Phosphor duotone; marca do radar desenhada em SVG próprio. Filtros no topo (mercado, tipo de oferta, nicho adulto, formato, idioma); em alta, campeões novos, em ascensão, novidades de concorrentes, produtos esquentando. Blocos vazios, resumo da coleta e avisos de erro ficam no fim da página |
-| **Criativos** | Grade com selo, nota (com decomposição ao passar o mouse), dias ativo, variações, réplicas, etiquetas de funil; abas rápidas, ordenação, filtros avançados na URL (inclui **Nicho adulto**: impotência, libido, próstata, calvície, cabelo e barba, sex shop), receitas salvas, seleção em lote, chave "mostrar não qualificados" |
+| **Hoje** | Carrossel aleatório "Seu radar de oportunidades" com quatro banners ilustrados, quatro cenas por banner, links contextuais, pausa e navegação manual. Troca a cada 7,2 s sem repetir o slide anterior; respeita `prefers-reduced-motion`. Ícones principais do shell e da tela Hoje em Phosphor duotone; marca do radar desenhada em SVG próprio. Filtros no topo (mercado, tipo de oferta, nicho adulto, nicho black de saúde, formato, idioma); em alta, campeões novos, em ascensão, novidades de concorrentes, produtos esquentando. Blocos vazios, resumo da coleta e avisos de erro ficam no fim da página |
+| **Criativos** | Grade com selo, nota (com decomposição ao passar o mouse), dias ativo, variações, réplicas, etiquetas de funil; abas rápidas, ordenação, filtros avançados na URL (inclui **Nicho adulto**: impotência, libido, próstata, calvície, cabelo e barba, sex shop; e **Nicho black: saúde e bem-estar**, ver seção de 11/10/2026), receitas salvas, seleção em lote, chave "mostrar não qualificados" |
 | **Dossiê do criativo** | Desde 09/10/2026, uma tela só (não rola em telas largas; cada coluna rola por dentro): esquerda, vídeo/imagens, storyboard recolhido e texto do anúncio; centro, faixa de números (dias, variações e pico, réplicas, início, países, domínio, produto, página), resumo da página de venda (`LandingSummary`) e as abas Evidência, Funil, Irmãos e réplicas, Anatomia, Transcrição, Roteiros; direita, todos os criativos do mesmo concorrente (`CompetitorCreatives`, com Anterior/Próximo e setas ← →). "Modelar para o meu produto" e "Exportar ficha" no cabeçalho |
-| **Quentes / Produto** | Temperatura em °C com decomposição, gráfico diário, funil, criativos e páginas do produto. Filtro **Nicho** com 24 nichos em 8 grupos (saúde e bem-estar, beleza, família e pets, casa, tecnologia, moda, outros, nicho adulto), por palavras no nome do produto, na página de venda e nos anúncios. Seção **Semelhante no Brasil (para modelar)**: termos de busca prontos com links para a Shopee e o Mercado Livre, campo para outro termo, e o produto escolhido guardado à mão (link, nome, preço em R$, observação) com comparação de preço |
+| **Quentes / Produto** | Temperatura em °C com decomposição, gráfico diário, funil, criativos e páginas do produto. Filtro **Nicho** com 41 nichos em 9 grupos (saúde e bem-estar, beleza, família e pets, casa, tecnologia, moda, outros, nicho adulto, saúde e bem-estar (black)), por palavras no nome do produto, na página de venda e nos anúncios. Seção **Semelhante no Brasil (para modelar)**: termos de busca prontos com links para a Shopee e o Mercado Livre, campo para outro termo, e o produto escolhido guardado à mão (link, nome, preço em R$, observação) com comparação de preço |
 | **Concorrentes / Página** | Novos, pausados e escalados em 24 h ou 7 dias; gráfico diário; cadastro por link da biblioteca |
 | **Coleções** | Swipe file com nota por item e exportação das fichas |
 | **Esteira** | Quadro de 6 etapas com arrastar e soltar |
@@ -106,14 +106,14 @@ Vale para todas as telas (desde 09/10/2026, polimento com o plugin impeccable): 
 5. A coleta completa de página é a única que prova pausa de criativo.
 6. Notas, selos e temperatura são recalculados. Criativo com selo Validado ou superior (ou favorito) ganha vídeo baixado, storyboard, captura da página e transcrição. Os demais ficam só com a miniatura: o vídeo é baixado **sob demanda** pelo botão de play na grade ou no dossiê (desde 11/10/2026; antes, páginas acompanhadas baixavam todos os vídeos, o que encheu o disco; isso agora é o interruptor "Baixar todos os vídeos das páginas acompanhadas" em Configurações → Mídia, desligado por padrão). A limpeza de cota apaga vídeos de criativos sem favorito, fora de coleção e abaixo de Validado, respeitando 24 h após o download; `python -m adspy.media.cleanup_cmd` simula e `--apply` apaga.
 7. Com chave de IA, o usuário pede a anatomia e o roteiro modelado; sem chave, o resto funciona e os botões de IA explicam como ligar.
-8. A ficha em `.md` sai em `app/data/export/` (ou na pasta do Obsidian, quando o usuário escolher).
+8. A ficha em `.md` sai em `fichas/`, na raiz do projeto, que é o cofre do Obsidian (desde 11/10/2026; antes saía em `app/data/export/`). O `docker-compose.yml` monta `../fichas` como `/fichas` na API e nos workers e fixa `EXPORT_DIR=/fichas`. A pasta fica fora de `wiki/` (que tem lint e índice próprios) e só o `README.md` dela é versionado.
 
 ---
 
 ## 6. Operação
 
 - **Backup**: `pg_dump` diário às 03:30 em `app/data/backups/`, 14 cópias. Restauração testada em banco vazio com contagens idênticas.
-- **Resumo diário**: 08:00. Sem SMTP configurado, grava `app/data/export/resumo-AAAA-MM-DD.html`.
+- **Resumo diário**: 08:00. Sem SMTP configurado, grava `fichas/resumo-AAAA-MM-DD.html` (mesma pasta das fichas).
 - **Coleta bloqueada**: o app pausa a coleta por 6 h (24 h no segundo bloqueio do dia) e avisa na aba Saúde; "Liberar agora" retira a pausa.
 - **IA**: custo por chamada e teto mensal (padrão US$ 5). Sem chave, as rotas de IA respondem 409 em português.
 - **Fornecedor da IA (09/10/2026)**: `modeling/llm.py` aceita dois fornecedores, escolhidos em Configurações → Inteligência artificial e gravados na tabela `settings` (`ai_provider`, `ai_model`): **DeepSeek (direto)**, pela API compatível com a da OpenAI (`openai.OpenAI`, modelo `deepseek-chat`), e **muapi.ai**, que revende os modelos **DeepSeek V4** (`deepseek-v4-flash`, padrão, e `deepseek-v4-pro`). O muapi tem formato próprio ("envia a tarefa, consulta o resultado"), por isso existe o `MuapiClient`: `POST /api/v1/<modelo>` com `prompt` e `system_prompt`, depois `GET /predictions/<id>/result` até `completed`; o custo real vem em `cost.amount_usd` (≈ US$ 0,001–0,003 por anatomia) e é o que entra no teto mensal. Cada fornecedor tem a sua chave (`ai_api_key` para a DeepSeek, `ai_api_key_muapi` para o muapi; no `.env`, `DEEPSEEK_API_KEY` e `MUAPI_API_KEY` como reserva, mais `LLM_PROVIDER` e `MUAPI_MODEL`). Rotas: `GET/PUT/DELETE /api/settings/ai-key` (com `provider`), `PUT /api/settings/ai-provider`, `POST /api/settings/ai-key/test` (no muapi mostra o saldo). O caminho compatível com a OpenAI do muapi (`/v1/chat/completions`) não tem os DeepSeek V4, então não é usado.
@@ -174,6 +174,27 @@ Como usar o que é novo:
 | Lojas vencedoras | `GET /api/stores` | Menu "Lojas vencedoras" (`pages/Stores.tsx`, rota `/lojas`) |
 | Para modelar (09/10/2026, ver [[aba-para-modelar]]) | `GET /api/modelable` (`routes/modelable.py`) | Menu "Para modelar" (`pages/Modelable.tsx`, rota `/modelar`): nota de modelagem, um criativo por produto, Prontos agora |
 | Reler páginas de venda com erro | `POST /api/ops/retry-landings` | Coleta → Saúde → "Páginas de venda" |
+
+## Nicho black de saúde e bem-estar (11/10/2026)
+
+Pedido: filtro para o "nicho black" (ofertas agressivas de saúde e bem-estar, que vendem muito), funcionando em todos os países. Feito no mesmo molde do nicho adulto, de ponta a ponta.
+
+Como usar:
+1. Em **Criativos** (barra de filtros, ao lado de "Nicho adulto") ou no topo do **Hoje**, escolha **Nicho black (saúde)**. "Todo o nicho black de saúde" liga todos os assuntos; um assunto liga só ele. Vai para a URL como `health_niche=todos` (ou o assunto).
+2. Assuntos (chave → rótulo): `emagrecer` Emagrecimento e gordura abdominal, `diabetes` Diabetes e glicose, `articulacoes` Dores e articulações, `visao` Visão, `audicao` Audição e zumbido, `pressao` Pressão alta e colesterol, `memoria` Memória e cérebro, `sono_ansiedade` Sono e ansiedade, `intestino` Intestino e detox, `unhas_fungos` Fungos nas unhas e nos pés, `pele_antiidade` Pele, rugas e colágeno, `dentes_halito` Dentes, gengiva e hálito, `varizes` Varizes e circulação, `hemorroidas` Hemorroidas, `menopausa` Menopausa.
+3. Cada assunto casa termos em português, espanhol e inglês no texto do anúncio (`creatives.search_text`), por isso o filtro vale em qualquer mercado. Termos curtos que caem dentro de outras palavras ficaram de fora ("rugas" casaria "verrugas"; "memória" sozinha casaria "cartão de memória").
+4. Em **Quentes**, o campo **Nicho** ganhou o grupo "Saúde e bem-estar (black)" com os mesmos 15 assuntos (chaves com prefixo `black_`, ex.: `/produtos?niche=black_diabetes`, para não colidir com "Emagrecimento" do grupo comum).
+5. Coleta: 12 palavras-chave por país, gravadas com `niche="saude"`, ligadas e com próxima coleta imediata, em BR (pt), US (en) e MX, CO, CL, PE, AR (es), 84 no total. Entram no rodízio diário por grupo de mercado como as demais; nenhum orçamento foi alterado. Dá para desligar ou editar cada uma em **Coleta**.
+
+| O que | Onde está no código | Onde aparece na tela |
+| :--- | :--- | :--- |
+| Assuntos e termos (`HEALTH_NICHES`, `HEALTH_NICHE_ALL`) | `backend/adspy/seeds/data.py` | Seletor "Nicho black (saúde)" |
+| Grupo em Quentes (`NICHES["black_*"]`, `HEALTH_NICHE_GROUP`) | `backend/adspy/seeds/data.py` | Quentes → Nicho |
+| Palavras-chave de coleta (`SEED_HEALTH_KEYWORDS`, `HEALTH_KEYWORD_NICHE`) | `backend/adspy/seeds/data.py`, `seeds/run.py` | Coleta → Palavras-chave (nicho "saude") |
+| Filtro `health_niche` | `backend/adspy/api/routes/_creative_filters.py` (`health_niche_condition`), `routes/today.py` | `GET /api/creatives`, `/api/creatives/counts`, `/api/today` |
+| Opções (`health_niches`) | `backend/adspy/api/routes/meta.py`, `schemas/meta.py` | `GET /api/meta/options` |
+| Tela | `components/filters/FilterBar.tsx`, `lib/filters.ts`, `lib/types.ts`, `hooks/useToday.ts`, `pages/Today.tsx` | Criativos e Hoje |
+| Testes | `tests/test_plano_v3.py`, `tests/test_api_today.py`, `tests/test_api_products.py` | |
 
 ## Ajustes de 08/10/2026: nichos na Quentes e "Semelhante no Brasil"
 

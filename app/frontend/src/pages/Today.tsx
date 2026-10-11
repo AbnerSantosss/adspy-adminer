@@ -404,6 +404,18 @@ function FaixaDoDia({
                 </option>
               ))}
             </Select>
+            <Select
+              aria-label="Nicho black: saúde e bem-estar"
+              value={filtros.health_niche}
+              onChange={(e) => onChange('health_niche', e.target.value)}
+            >
+              <option value="">Nicho black (saúde): desligado</option>
+              {(opcoes?.health_niches ?? []).map((n) => (
+                <option key={n.value} value={n.value}>
+                  {n.label}
+                </option>
+              ))}
+            </Select>
             <Select aria-label="Formato" value={filtros.format} onChange={(e) => onChange('format', e.target.value)}>
               <option value="">Todos os formatos</option>
               {formatos.map((f) => (
@@ -651,6 +663,7 @@ export default function Today() {
   const [sp, setSp] = useSearchParams()
   const filtros: TodayFilters = {
     adult_niche: sp.get('adult_niche') ?? '',
+    health_niche: sp.get('health_niche') ?? '',
     offer_type: sp.get('offer_type') ?? '',
     format: sp.get('format') ?? '',
     language: sp.get('language') ?? '',

@@ -71,7 +71,8 @@ def test_palavra_3_dias_atrasada_gera_exatamente_uma_tarefa(db_session):
     assert len(jobs) == 1
     assert jobs[0].kind == "collect_keyword" and jobs[0].queue == "collect"
     assert jobs[0].payload == {"keyword_id": kw.id}
-    assert jobs[0].priority == scheduler.PRIORITY_KEYWORD
+    # BR ainda não coletou hoje: a palavra entra pelo piso, que roda antes de tudo
+    assert jobs[0].priority == scheduler.PRIORITY_KEYWORD_FLOOR
     # recuperação de atraso: conta a partir de agora, não dos 3 dias perdidos
     db_session.refresh(kw)
     assert kw.next_run_at == AGORA + timedelta(hours=24)
@@ -324,3 +325,102 @@ def test_pais_que_ja_rodou_hoje_nao_ganha_piso_de_novo(db_session, monkeypatch):
     db_session.commit()
     assert _paises_na_fila(db_session) == ["AR"]
     assert db_session.get(Keyword, ar[1].id).next_run_at == AGORA - timedelta(days=4)
+
+
+# --------------------------------------------------------------------------- piso x orçamento global
+
+
+def _jobs_kw(s) -> list[Job]:
+    return s.execute(
+        select(Job).where(Job.kind == "collect_keyword").order_by(Job.id)
+    ).scalars().all()
+
+
+def test_piso_entra_com_orcamento_global_quase_esgotado(db_session):
+    """Cenário de 09-10/10: páginas e outras palavras já leram 14 800 de 15 000. PE nunca
+    coletou hoje e ainda entra (pelo piso, prioridade própria); BR, que já coletou, espera."""
+    db_session.add(CollectRun(kind="page", country="ALL", started_at=AGORA - timedelta(hours=1),
+                              status="ok", ads_seen=14300))
+    br = _keyword(db_session, term="br", max_ads=500, next_run_at=AGORA - timedelta(hours=1))
+    db_session.add(CollectRun(kind="keyword", country="BR", keyword_id=br.id,
+                              started_at=AGORA - timedelta(hours=2), status="ok", ads_seen=500))
+    br2 = _keyword(db_session, term="br2", max_ads=500, next_run_at=AGORA - timedelta(hours=1))
+    pe = _latam(db_session, "PE", 3)
+    db_session.commit()
+    assert scheduler.ads_seen_today(db_session, AGORA) == 14800
+
+    r = scheduler.tick(db_session, AGORA)
+    db_session.commit()
+    jobs = _jobs_kw(db_session)
+    assert r.keywords == 1 and r.skipped is None
+    assert [j.payload["keyword_id"] for j in jobs] == [pe[0].id]
+    assert jobs[0].priority == scheduler.PRIORITY_KEYWORD_FLOOR
+    assert jobs[0].priority < scheduler.PRIORITY_PAGE_WATCH  # roda antes até das páginas
+    assert db_session.get(Keyword, br2.id).next_run_at == AGORA - timedelta(hours=1)
+
+
+def test_piso_e_de_uma_execucao_nao_libera_o_pais_inteiro(db_session, monkeypatch):
+    """Fatia da LATAM gasta (CL leu 3 750 hoje): PE, sem coleta hoje, ganha UMA palavra; as
+    outras 8 de PE esperam, e o tick seguinte não enfileira mais nenhuma de PE."""
+    cl = _latam(db_session, "CL", 1)
+    db_session.add(CollectRun(kind="keyword", country="CL", keyword_id=cl[0].id,
+                              started_at=AGORA - timedelta(hours=1), status="ok", ads_seen=3750))
+    cl[0].next_run_at = AGORA + timedelta(hours=23)
+    pe = _latam(db_session, "PE", 9)
+    db_session.commit()
+
+    scheduler.tick(db_session, AGORA)
+    db_session.commit()
+    assert _paises_na_fila(db_session) == ["PE"]
+
+    # a tarefa de PE terminou (ok): PE já teve a vez hoje, nenhuma outra palavra dele entra
+    for j in _jobs_kw(db_session):
+        j.status = "done"
+    db_session.add(CollectRun(kind="keyword", country="PE", keyword_id=pe[0].id,
+                              started_at=AGORA + timedelta(minutes=1), status="ok", ads_seen=500))
+    db_session.commit()
+    scheduler.tick(db_session, AGORA + timedelta(minutes=5))
+    db_session.commit()
+    assert _paises_na_fila(db_session) == ["PE"]
+
+
+def test_piso_reserva_orcamento_para_pais_que_vence_mais_tarde(db_session, monkeypatch):
+    """AR só vence às 15:00, mas ainda não coletou hoje: os 500 dele ficam reservados e as
+    palavras do BR param antes, mesmo com fatia do BR sobrando."""
+    monkeypatch.setattr(settings, "collect_daily_ad_budget", 2000)  # br = 800
+    db_session.add(CollectRun(kind="page", country="ALL", started_at=AGORA - timedelta(hours=1),
+                              status="ok", ads_seen=1000))
+    br = [_keyword(db_session, term=f"br{i}", max_ads=250, next_run_at=AGORA - timedelta(hours=1))
+          for i in range(4)]
+    db_session.add(Keyword(term="ar", country="AR", language="es", max_ads=500, interval_h=24,
+                           next_run_at=AGORA + timedelta(hours=6)))
+    db_session.commit()
+
+    scheduler.tick(db_session, AGORA)
+    db_session.commit()
+    # saldo global 1 000 - reserva AR 500 = 500: piso BR (250) + 1 da fatia (250) e para
+    assert [j.payload["keyword_id"] for j in _jobs_kw(db_session)] == [br[0].id, br[1].id]
+
+    ar_vence = AGORA + timedelta(hours=6, minutes=1)
+    scheduler.tick(db_session, ar_vence)
+    db_session.commit()
+    assert _paises_na_fila(db_session)[-1] == "AR"
+
+
+def test_orcamento_total_nao_passa_de_orcamento_mais_um_max_ads(db_session):
+    """Páginas já leram 10 000 de 15 000; as fatias dos grupos ainda somam 15 000, mas o que vai
+    para a fila (lidos + max_ads enfileirados) não passa de 15 000 + um max_ads."""
+    db_session.add(CollectRun(kind="page", country="ALL", started_at=AGORA - timedelta(hours=1),
+                              status="ok", ads_seen=10000))
+    db_session.commit()
+    for pais in ("BR", "US", "MX", "CO", "CL", "PE", "AR"):
+        _latam(db_session, pais, 9)
+
+    for minuto in range(3):  # ticks repetidos não furam o limite
+        scheduler.tick(db_session, AGORA + timedelta(minutes=minuto))
+        db_session.commit()
+    jobs = _jobs_kw(db_session)
+    enfileirado = sum(db_session.get(Keyword, int(j.payload["keyword_id"])).max_ads for j in jobs)
+    assert 10000 + enfileirado <= 15000 + 500
+    assert sorted(set(_paises_na_fila(db_session))) == ["AR", "BR", "CL", "CO", "MX", "PE", "US"]
+    assert len(jobs) == 10  # 7 do piso + 3 das fatias (5 000 / 500)

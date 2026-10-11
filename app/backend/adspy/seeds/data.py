@@ -413,12 +413,159 @@ ADULT_NICHES: dict[str, dict] = {
     },
 }
 
+# ---------------------------------------------------------------- nicho black (saúde e bem-estar)
+# Filtro `health_niche` de GET /api/creatives e GET /api/today. Mesmo esquema do nicho adulto:
+# cada assunto casa qualquer um dos termos (pt, es e en) em `creatives.search_text`; trechos de
+# texto em minúsculo, sem termo curto que apareça dentro de outra palavra ("rugas" casaria
+# "verrugas", "memória" casaria "cartão de memória"). O valor `todos` liga todos os assuntos.
+HEALTH_NICHE_ALL = "todos"
+HEALTH_NICHES: dict[str, dict] = {
+    "emagrecer": {
+        "label": "Emagrecimento e gordura abdominal",
+        "terms": [
+            "emagrec", "perder peso", "perda de peso", "gordura abdominal", "gordura localizada",
+            "seca barriga", "barriga chapada", "queimar gordura", "queima de gordura",
+            "inibidor de apetite", "termogênico", "termogenico", "bajar de peso",
+            "grasa abdominal", "quemar grasa", "quemador de grasa", "quema grasa", "adelgaz",
+            "lose weight", "weight loss", "belly fat", "fat burner", "burn fat",
+            "appetite suppressant", "ozempic", "mounjaro", "semaglutid", "tirzepatid",
+        ],
+    },
+    "diabetes": {
+        "label": "Diabetes e glicose",
+        "terms": [
+            "diabetes", "diabétic", "diabetic", "glicose", "glicemia", "açúcar no sangue",
+            "acucar no sangue", "azúcar en la sangre", "azucar en la sangre", "glucosa",
+            "blood sugar", "insulina", "insulin",
+        ],
+    },
+    "articulacoes": {
+        "label": "Dores e articulações",
+        "terms": [
+            "dor no joelho", "dor nos joelhos", "dor nas articulações", "dor nas articulacoes",
+            "dores nas articulações", "dores nas articulacoes", "artrose", "artrite",
+            "dor nas costas", "nervo ciático", "nervo ciatico", "neuropatia", "dolor de rodilla",
+            "dolor articular", "dolor en las articulaciones", "dolor de espalda",
+            "articulaciones", "artritis", "neuropatía", "ciática", "joint pain", "knee pain",
+            "back pain", "sciatica", "arthritis", "neuropathy",
+        ],
+    },
+    "visao": {
+        "label": "Visão",
+        "terms": [
+            "visão embaçada", "visao embacada", "vista cansada", "enxergar melhor",
+            "perda de visão", "perda de visao", "catarata", "glaucoma", "degeneração macular",
+            "visión borrosa", "vision borrosa", "pérdida de visión",
+            "blurry vision", "eyesight", "vision loss", "macular degeneration",
+        ],
+    },
+    "audicao": {
+        "label": "Audição e zumbido",
+        "terms": [
+            "zumbido no ouvido", "zumbido nos ouvidos", "zumbido en los oídos",
+            "zumbido en los oidos", "zumbido en el oído", "zumbido en el oido", "tinnitus",
+            "perda auditiva", "pérdida auditiva", "perdida auditiva", "hearing loss",
+            "ringing in your ears", "ringing in the ears",
+        ],
+    },
+    "pressao": {
+        "label": "Pressão alta e colesterol",
+        "terms": [
+            "pressão alta", "pressao alta", "hipertensão", "hipertensao", "presión arterial",
+            "presion arterial", "presión alta", "presion alta", "hipertensión",
+            "high blood pressure", "blood pressure", "hypertension", "colesterol",
+            "cholesterol",
+        ],
+    },
+    "memoria": {
+        "label": "Memória e cérebro",
+        "terms": [
+            "perda de memória", "perda de memoria", "memória fraca", "memoria fraca",
+            "esquecimento", "neblina mental", "nootrópico", "nootropico",
+            "pérdida de memoria", "perdida de memoria", "niebla mental", "memory loss",
+            "brain fog", "nootropic", "alzheimer", "demência", "demencia", "dementia",
+        ],
+    },
+    "sono_ansiedade": {
+        "label": "Sono e ansiedade",
+        "terms": [
+            "insônia", "insonia", "insomnio", "insomnia", "dormir melhor", "dormir mejor",
+            "sleep better", "fall asleep", "deep sleep", "ansiedade", "ansiedad", "anxiety",
+            "melatonina", "melatonin", "crise de pânico", "ataque de pánico",
+        ],
+    },
+    "intestino": {
+        "label": "Intestino e detox",
+        "terms": [
+            "intestino preso", "prisão de ventre", "prisao de ventre", "inchaço abdominal",
+            "inchaco abdominal", "barriga inchada", "flora intestinal", "probiótico",
+            "probiotico", "detox", "desintoxica", "parasitas", "estreñimiento",
+            "estrenimiento", "hinchazón abdominal", "hinchazon abdominal", "vientre plano",
+            "parásitos", "parasitos", "constipation", "bloating", "probiotic", "gut health",
+            "leaky gut", "parasite",
+        ],
+    },
+    "unhas_fungos": {
+        "label": "Fungos nas unhas e nos pés",
+        "terms": [
+            "fungo nas unhas", "fungos nas unhas", "micose de unha", "micose nas unhas",
+            "onicomicose", "frieira", "pé de atleta", "hongos en las uñas",
+            "hongos en las unas", "hongos en los pies", "onicomicosis", "pie de atleta",
+            "nail fungus", "toenail fungus", "athlete's foot",
+        ],
+    },
+    "pele_antiidade": {
+        "label": "Pele, rugas e colágeno",
+        "terms": [
+            "colágeno", "colageno", "collagen", "flacidez", "anti-idade", "antiidade",
+            "anti idade", "rugas no rosto", "contra rugas", "linhas de expressão",
+            "linhas de expressao", "manchas na pele", "melasma", "celulite",
+            "arrugas", "antiarrugas", "antienvejecimiento", "manchas en la piel", "celulitis",
+            "wrinkles", "anti-aging", "anti aging", "sagging skin", "dark spots", "cellulite",
+            "stretch marks",
+        ],
+    },
+    "dentes_halito": {
+        "label": "Dentes, gengiva e hálito",
+        "terms": [
+            "mau hálito", "mau halito", "halitose", "gengiva", "clareamento dental",
+            "dentes amarelados", "mal aliento", "halitosis", "encías",
+            "blanqueamiento dental", "bad breath", "gum disease", "receding gums",
+            "teeth whitening",
+        ],
+    },
+    "varizes": {
+        "label": "Varizes e circulação",
+        "terms": [
+            "varizes", "vasinhos", "pernas pesadas", "má circulação", "ma circulacao",
+            "várices", "varices", "arañitas vasculares", "piernas cansadas",
+            "mala circulación", "mala circulacion", "varicose", "spider veins",
+            "poor circulation",
+        ],
+    },
+    "hemorroidas": {
+        "label": "Hemorroidas",
+        "terms": [
+            "hemorroida", "hemorróida", "hemorroide", "hemorróide", "fissura anal",
+            "almorrana", "fisura anal", "hemorrhoid",
+        ],
+    },
+    "menopausa": {
+        "label": "Menopausa",
+        "terms": [
+            "menopausa", "climatério", "climaterio", "calorões", "caloroes", "ondas de calor",
+            "menopausia", "bochornos", "sofocos", "menopause", "hot flashes",
+        ],
+    },
+}
+
 # ---------------------------------------------------------------- nichos de produto (Quentes)
 # Filtro `niche` de GET /api/products. Cada nicho casa qualquer um dos termos no texto do
 # produto (título do produto, título e trecho da página de venda) ou no texto dos anúncios
 # qualificados dele (`creatives.search_text`). Mesma regra dos gatilhos: trechos de texto em
 # minúsculo, sem termo curto que apareça dentro de outra palavra. `group` agrupa o seletor.
-# Os assuntos do nicho adulto entram aqui também, com os mesmos termos de ADULT_NICHES.
+# Os assuntos do nicho adulto entram aqui também, com os mesmos termos de ADULT_NICHES, e os do
+# nicho black de saúde e bem-estar (HEALTH_NICHES) entram no fim, num grupo próprio.
 NICHES: dict[str, dict] = {
     "emagrecimento": {
         "label": "Emagrecimento",
@@ -661,6 +808,14 @@ NICHES: dict[str, dict] = {
         "terms": ADULT_NICHES["intimo"]["terms"],
     },
 }
+HEALTH_NICHE_GROUP = "Saúde e bem-estar (black)"
+for _chave, _assunto in HEALTH_NICHES.items():
+    # chave com prefixo para não colidir com os nichos de produto comuns (ex.: "emagrecimento")
+    NICHES[f"black_{_chave}"] = {
+        "label": _assunto["label"],
+        "group": HEALTH_NICHE_GROUP,
+        "terms": _assunto["terms"],
+    }
 
 # palavras-chave de coleta do nicho adulto: (termo, país, idioma, ativa), gravadas com
 # `niche="adulto"`. Sem elas o filtro fica quase vazio, porque as demais palavras-chave não
@@ -681,6 +836,35 @@ SEED_ADULT_KEYWORDS: list[tuple[str, str, str, bool]] = [
     *[
         (t, "MX", "es", True)
         for t in ("caída del cabello", "minoxidil", "testosterona", "próstata")
+    ],
+]
+
+# palavras-chave de coleta do nicho black de saúde e bem-estar, gravadas com `niche="saude"`,
+# em todos os mercados que nascem ligados (BR, US e os cinco da América Latina). Mesmo motivo
+# das adultas: sem elas o filtro `health_niche` fica quase vazio.
+HEALTH_KEYWORD_NICHE = "saude"
+HEALTH_KEYWORDS_PT = [
+    "emagrecer", "perder peso", "diabetes", "glicose alta", "dor nas articulações",
+    "zumbido no ouvido", "visão embaçada", "pressão alta", "perda de memória",
+    "fungo nas unhas", "varizes", "menopausa",
+]
+HEALTH_KEYWORDS_EN = [
+    "lose weight", "belly fat", "blood sugar", "joint pain", "tinnitus", "eyesight",
+    "high blood pressure", "memory loss", "nail fungus", "wrinkles", "sleep better",
+    "gut health",
+]
+HEALTH_KEYWORDS_ES = [
+    "bajar de peso", "grasa abdominal", "azúcar en la sangre", "diabetes", "dolor de rodilla",
+    "zumbido en los oídos", "vista cansada", "presión alta", "hongos en las uñas", "várices",
+    "menopausia", "estreñimiento",
+]
+SEED_HEALTH_KEYWORDS: list[tuple[str, str, str, bool]] = [
+    *[(t, "BR", "pt", True) for t in HEALTH_KEYWORDS_PT],
+    *[(t, "US", "en", True) for t in HEALTH_KEYWORDS_EN],
+    *[
+        (t, pais, "es", True)
+        for pais in ("MX", "CO", "CL", "PE", "AR")
+        for t in HEALTH_KEYWORDS_ES
     ],
 ]
 

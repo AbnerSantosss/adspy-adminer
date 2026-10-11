@@ -674,6 +674,7 @@ export interface MetaOptions {
   page_categories?: CountOption[]
   triggers?: { value: string; label: string }[]
   adult_niches?: { value: string; label: string }[]
+  health_niches?: { value: string; label: string }[]
   languages?: CountOption[]
   offer_types?: { value: string; label: string }[]
   landing_statuses?: { value: string; label: string }[]

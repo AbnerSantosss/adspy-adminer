@@ -11,7 +11,9 @@
 - fatia por mercado (plano v3, A-02): o orçamento diário das palavras-chave é dividido entre os
   grupos de mercado na proporção de `settings.collect_market_weights`; grupo que já usou a
   fatia do dia espera o dia seguinte, sem tirar a vez dos outros. Dentro do grupo as palavras
-  entram em rodízio por país, e todo país ativo tem ao menos uma coleta por dia (piso);
+  entram em rodízio por país. Piso: todo país ativo tem ao menos uma coleta por dia, enfileirada
+  ANTES das fatias, com prioridade própria e com o seu `max_ads` reservado no orçamento global
+  (o total do dia não passa do orçamento + um `max_ads`);
 - tarefas diárias (§12.3): `rollup_day`, `revalidate_landings` e `cleanup_media` uma vez por dia
   civil, fora da janela e do orçamento (não leem a Meta); a chave `daily_tasks_last_run` em
   `settings` guarda o último dia;
@@ -51,6 +53,7 @@ BACKUP_TIME_DEFAULT = "03:30"
 QUEUE_COLLECT = "collect"
 PRIORITY_PAGE_WATCH = 10
 PRIORITY_KEYWORD = 50
+PRIORITY_KEYWORD_FLOOR = 5  # piso de uma coleta por país por dia: roda antes de tudo
 PRIORITY_PAGE_AUTO = 100
 QUEUE_OPS = "ops"
 QUEUE_COMPUTE = "compute"
@@ -334,25 +337,65 @@ def _keyword_runs_today(session: Session, now: datetime) -> dict[str, int]:
     return vez
 
 
-def _enqueue_keywords(session: Session, now: datetime) -> int:
-    """Enfileira as palavras-chave vencidas, em rodízio por país dentro da fatia do grupo.
+def _floor_reserve(
+    session: Session, now: datetime, vez: dict[str, int], limites: dict[str, int]
+) -> int:
+    """Anúncios guardados no orçamento global para o piso dos países que ainda vão vencer hoje.
 
-    - Rodízio por país: a cada passo vai o país com MENOS vezes hoje (coletas feitas + tarefas na
-      fila); no empate, o que tem a palavra mais "atrasada" (nunca rodou, depois quem rodou há
-      mais tempo, depois `next_run_at`, depois id). Assim MX, CO, CL, PE e AR entram um de cada
-      antes de algum repetir, e a ordem das tarefas na fila segue o mesmo rodízio.
-    - Fatia do grupo: enquanto sobra saldo, entra mais uma palavra (estouro máximo de um
-      `max_ads`, como antes).
-    - Piso de um por país: país do grupo que ainda não teve nenhuma vez hoje entra mesmo com a
-      fatia do grupo gasta, desde que o grupo tenha peso maior que zero. Garante ao menos uma
-      coleta por dia para cada país ativo (antes PE e AR ficavam dias sem rodar).
+    País ativo (grupo com peso > 0) sem nenhuma vez hoje e com palavra que vence até o fim do dia
+    civil: reserva o `max_ads` da sua palavra que vence primeiro. Assim as demais palavras (e as
+    páginas) não gastam o orçamento do dia antes de esse país ter a sua coleta.
+    """
+    tz = get_tz()
+    _, fim = _day_bounds(local_day(now, tz), tz)
+    reserva: dict[str, int] = {}
+    for pais, max_ads in session.execute(
+        select(Keyword.country, Keyword.max_ads)
+        .where(
+            Keyword.active.is_(True),
+            or_(Keyword.next_run_at.is_(None), Keyword.next_run_at < fim),
+        )
+        .order_by(Keyword.next_run_at.asc().nulls_first(), Keyword.id)
+    ):
+        c = normalize_country(pais)
+        if c in reserva or vez.get(c, 0) > 0 or limites[group_of(c)] <= 0:
+            continue
+        reserva[c] = int(max_ads or 0)
+    return sum(reserva.values())
+
+
+def _global_left(session: Session, now: datetime, fila: list[tuple[str, int]]) -> int:
+    """Saldo do orçamento diário global: orçamento − lidos hoje − `max_ads` das tarefas na fila."""
+    return get_daily_budget(session) - ads_seen_today(session, now) - sum(m for _, m in fila)
+
+
+def _enqueue_keywords(session: Session, now: datetime) -> tuple[int, int]:
+    """Enfileira as palavras-chave vencidas: primeiro o piso por país, depois as fatias dos grupos.
+
+    Devolve (tarefas enfileiradas, anúncios ainda reservados para o piso).
+
+    1. Piso de um por país (passo 1, antes de tudo): cada país ativo (grupo com peso > 0) que
+       ainda não teve nenhuma vez hoje (coleta ok/parcial ou tarefa na fila) recebe UMA palavra,
+       a mais atrasada, com prioridade `PRIORITY_KEYWORD_FLOOR` (roda antes das páginas e das
+       outras palavras). Entra mesmo com a fatia do grupo gasta, mas só enquanto o orçamento
+       global não passou do limite (estouro máximo de um `max_ads`). Debita a fatia do grupo e o
+       orçamento global. Antes de 12/10/2026 o piso era decidido DEPOIS do portão global: num dia
+       em que páginas e outras palavras gastavam os 15 000 primeiro, PE/AR/MX ficavam sem coleta.
+    2. Reserva: país sem vez hoje cuja palavra só vence mais tarde no dia tem o seu `max_ads`
+       guardado no orçamento global (`_floor_reserve`).
+    3. Fatias: o resto vai em rodízio por país (quem tem MENOS vezes hoje primeiro; no empate, a
+       palavra mais "atrasada": nunca rodou, depois quem rodou há mais tempo, `next_run_at`, id),
+       enquanto sobra saldo na fatia do grupo E no orçamento global menos a reserva (estouro
+       máximo de um `max_ads`, como antes).
     """
     limites = market_budgets(session)
     resta = {g: limites[g] - u for g, u in market_usage_today(session, now).items()}
     vez = _keyword_runs_today(session, now)
-    for pais, max_ads in _queued_keywords(session):
+    fila = _queued_keywords(session)
+    for pais, max_ads in fila:
         resta[group_of(pais)] -= max_ads
         vez[pais] = vez.get(pais, 0) + 1
+    saldo = _global_left(session, now, fila)
 
     alvos = (
         session.execute(
@@ -375,30 +418,54 @@ def _enqueue_keywords(session: Session, now: datetime) -> int:
     for kw in alvos:  # cada país mantém a ordem do rodízio das suas palavras
         por_pais.setdefault(normalize_country(kw.country), []).append(kw)
 
-    n = 0
-    while por_pais:
-        pais = min(por_pais, key=lambda c: (vez.get(c, 0), ordem[por_pais[c][0].id]))
-        grupo = group_of(pais)
-        piso = vez.get(pais, 0) == 0 and limites[grupo] > 0
-        if resta[grupo] <= 0 and not piso:
-            # fatia do grupo gasta e o país já teve a vez hoje: as palavras esperam, sem perder
-            # a vez (continuam vencidas e voltam no próximo tick ou no dia seguinte)
-            del por_pais[pais]
-            continue
+    def _enfileira(kw: Keyword, pais: str, prioridade: int) -> bool:
+        nonlocal saldo
+        job = queue.enqueue(
+            session, QUEUE_COLLECT, "collect_keyword", {"keyword_id": kw.id},
+            dedupe_key=f"collect_keyword:{kw.id}", priority=prioridade,
+        )
+        if job is None:
+            return False
+        # recuperação de atraso: conta a partir de agora, não da data perdida
+        kw.next_run_at = now + timedelta(hours=kw.interval_h)
+        custo = int(kw.max_ads or 0)
+        resta[group_of(pais)] -= custo
+        saldo -= custo
+        vez[pais] = vez.get(pais, 0) + 1
+        return True
+
+    def _tira(pais: str) -> Keyword:
         kw = por_pais[pais].pop(0)
         if not por_pais[pais]:
             del por_pais[pais]
-        job = queue.enqueue(
-            session, QUEUE_COLLECT, "collect_keyword", {"keyword_id": kw.id},
-            dedupe_key=f"collect_keyword:{kw.id}", priority=PRIORITY_KEYWORD,
-        )
-        if job is not None:
-            # recuperação de atraso: conta a partir de agora, não da data perdida
-            kw.next_run_at = now + timedelta(hours=kw.interval_h)
-            resta[grupo] -= int(kw.max_ads or 0)
-            vez[pais] = vez.get(pais, 0) + 1
+        return kw
+
+    n = 0
+    # 1) piso: uma palavra por país sem vez hoje, antes de qualquer outra
+    sem_vez = sorted(
+        (c for c in por_pais if vez.get(c, 0) == 0 and limites[group_of(c)] > 0),
+        key=lambda c: ordem[por_pais[c][0].id],
+    )
+    for pais in sem_vez:
+        if saldo < 0:  # orçamento global passou do limite: o piso também espera
+            break
+        if _enfileira(_tira(pais), pais, PRIORITY_KEYWORD_FLOOR):
             n += 1
-    return n
+
+    # 2) reserva para os países que só vencem mais tarde hoje
+    reserva = _floor_reserve(session, now, vez, limites)
+
+    # 3) fatias dos grupos, em rodízio por país
+    while por_pais:
+        pais = min(por_pais, key=lambda c: (vez.get(c, 0), ordem[por_pais[c][0].id]))
+        if resta[group_of(pais)] <= 0 or saldo - reserva <= 0:
+            # fatia do grupo (ou orçamento global) gasta: as palavras esperam, sem perder a vez
+            # (continuam vencidas e voltam no próximo tick ou no dia seguinte)
+            del por_pais[pais]
+            continue
+        if _enfileira(_tira(pais), pais, PRIORITY_KEYWORD):
+            n += 1
+    return n, reserva
 
 
 def _enqueue_pages(session: Session, now: datetime) -> int:
@@ -553,8 +620,10 @@ def tick(
         log.debug("Agendador: nada enfileirado (%s)", motivo)
         return resultado
 
-    resultado.pages = _enqueue_pages(session, agora)
-    resultado.keywords = _enqueue_keywords(session, agora)
+    resultado.keywords, reserva = _enqueue_keywords(session, agora)
+    # páginas só enquanto sobra orçamento além do reservado para o piso dos países
+    if ads_seen_today(session, agora) + reserva < get_daily_budget(session):
+        resultado.pages = _enqueue_pages(session, agora)
     session.flush()
     if resultado.total:
         log.info(

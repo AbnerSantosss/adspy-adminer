@@ -23,7 +23,13 @@ from adspy.models import (
     LandingPage,
     Page,
 )
-from adspy.seeds.data import ADULT_NICHE_ALL, ADULT_NICHES, TRIGGERS
+from adspy.seeds.data import (
+    ADULT_NICHE_ALL,
+    ADULT_NICHES,
+    HEALTH_NICHE_ALL,
+    HEALTH_NICHES,
+    TRIGGERS,
+)
 
 OFFER_TYPES = ("dropshipping", "infoproduto", "outros")
 OFFER_TYPE_LABELS = {
@@ -81,6 +87,21 @@ def adult_niche_condition(assuntos: list[str]):
     for a in assuntos:
         termos.extend(ADULT_NICHES.get(a, {}).get("terms", []))
     return _any_term_condition(termos)
+
+
+def health_niche_condition(assuntos: list[str]):
+    """Texto do anúncio com pelo menos um termo dos assuntos pedidos do nicho black de saúde."""
+    if HEALTH_NICHE_ALL in assuntos:
+        assuntos = list(HEALTH_NICHES)
+    termos: list[str] = []
+    for a in assuntos:
+        termos.extend(HEALTH_NICHES.get(a, {}).get("terms", []))
+    return _any_term_condition(termos)
+
+
+def health_niches_valid(valores: list[str]) -> list[str]:
+    """Só os assuntos conhecidos do nicho black (ou `todos`)."""
+    return [a for a in valores if a in HEALTH_NICHES or a == HEALTH_NICHE_ALL]
 
 
 def _any_term_condition(termos: list[str]):
@@ -146,6 +167,7 @@ class CreativeFilters:
     offer_type: str | None = None
     trigger: list[str] = field(default_factory=list)
     adult_niche: list[str] = field(default_factory=list)
+    health_niche: list[str] = field(default_factory=list)
     page_category: list[str] = field(default_factory=list)
     cta: list[str] = field(default_factory=list)
     landing_status: str | None = None
@@ -244,6 +266,10 @@ class CreativeFilters:
             cond = adult_niche_condition(self.adult_niche)
             if cond is not None:
                 conds.append(cond)
+        if self.health_niche:
+            cond = health_niche_condition(self.health_niche)
+            if cond is not None:
+                conds.append(cond)
         if self.page_category:
             conds.append(Page.categories.overlap(self.page_category))
         if self.landing_status:
@@ -298,6 +324,7 @@ def creative_filters(
     offer_type: Literal["dropshipping", "infoproduto", "outros"] | None = None,
     trigger: list[str] | None = Query(None),
     adult_niche: list[str] | None = Query(None),
+    health_niche: list[str] | None = Query(None),
     page_category: list[str] | None = Query(None),
     cta: list[str] | None = Query(None),
     landing_status: Literal["lida", "com_erro", "nao_lida"] | None = None,
@@ -340,6 +367,7 @@ def creative_filters(
         adult_niche=[
             a for a in flatten(adult_niche) if a in ADULT_NICHES or a == ADULT_NICHE_ALL
         ],
+        health_niche=health_niches_valid(flatten(health_niche)),
         page_category=_split_categories(page_category),
         cta=[v.lower() for v in flatten(cta)],
         landing_status=landing_status,

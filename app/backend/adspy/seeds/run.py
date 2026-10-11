@@ -80,7 +80,7 @@ def seed_keywords(session: Session) -> int:
     n = 0
     sementes = [(*k, None) for k in data.SEED_KEYWORDS] + [
         (*k, data.ADULT_KEYWORD_NICHE) for k in data.SEED_ADULT_KEYWORDS
-    ]
+    ] + [(*k, data.HEALTH_KEYWORD_NICHE) for k in data.SEED_HEALTH_KEYWORDS]
     for termo, pais, idioma, ativa, nicho in sementes:
         valores = {
             "term": termo,

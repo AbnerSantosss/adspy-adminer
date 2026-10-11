@@ -48,6 +48,8 @@ export interface CreativeFilters {
   trigger: string[]
   /** Assunto do nicho adulto (impotência, calvície…); 'todos' = o nicho inteiro, '' = sem filtro. */
   adultNiche: string
+  /** Assunto do nicho black de saúde e bem-estar (emagrecimento, diabetes…); 'todos' = o nicho inteiro, '' = sem filtro. */
+  healthNiche: string
   /** Categoria da página anunciante (nicho que a Meta informa). */
   pageCategory: string[]
   language: string[]
@@ -98,6 +100,7 @@ export const DEFAULT_FILTERS: CreativeFilters = {
   offerType: '',
   trigger: [],
   adultNiche: '',
+  healthNiche: '',
   pageCategory: [],
   language: [],
   cta: '',
@@ -206,6 +209,7 @@ export function parseFilters(sp: URLSearchParams): CreativeFilters {
     offerType: OFFER_TYPES.includes(tipo) ? tipo : '',
     trigger: listParam(sp, 'trigger'),
     adultNiche: sp.get('adult_niche') ?? '',
+    healthNiche: sp.get('health_niche') ?? '',
     // categoria pode ter vírgula no nome: não quebra por vírgula
     pageCategory: sp.getAll('page_category').map((v) => v.trim()).filter(Boolean),
     language: listParam(sp, 'language').map((v) => v.toLowerCase()),
@@ -253,6 +257,7 @@ export function filtersToSearchParams(f: CreativeFilters): URLSearchParams {
   if (f.offerType) sp.set('offer_type', f.offerType)
   for (const t of f.trigger) sp.append('trigger', t)
   if (f.adultNiche) sp.set('adult_niche', f.adultNiche)
+  if (f.healthNiche) sp.set('health_niche', f.healthNiche)
   for (const c of f.pageCategory) sp.append('page_category', c)
   for (const l of f.language) sp.append('language', l)
   if (f.cta) sp.set('cta', f.cta)
@@ -299,6 +304,7 @@ function filtrosDaApi(f: CreativeFilters): ApiParams {
   if (f.offerType) params.offer_type = f.offerType
   if (f.trigger.length) params.trigger = f.trigger
   if (f.adultNiche) params.adult_niche = f.adultNiche
+  if (f.healthNiche) params.health_niche = f.healthNiche
   if (f.pageCategory.length) params.page_category = f.pageCategory
   if (f.language.length) params.language = f.language
   if (f.cta) params.cta = f.cta
@@ -334,6 +340,7 @@ export function activeFilterCount(f: CreativeFilters): number {
   if (f.format.length) n++
   if (f.offerType) n++
   if (f.adultNiche) n++
+  if (f.healthNiche) n++
   if (f.language.length) n++
   if (f.pageId !== null) n++
   if (f.productId !== null) n++

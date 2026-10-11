@@ -15,6 +15,8 @@ from adspy.api.routes._creative_filters import (
     EM_ALTA_MIN_ADS,
     adult_niche_condition,
     growing_condition,
+    health_niche_condition,
+    health_niches_valid,
     offer_type_condition,
 )
 from adspy.api.routes._shared import country_condition, flatten, market_codes, media_url
@@ -154,12 +156,17 @@ def _alerts(db: Session, collect: TodayCollect, agora: datetime) -> list[TodayAl
 
 
 def _filter_conditions(
-    adult_niche: list[str], offer_type: str | None, formatos: list[str], idiomas: list[str]
+    adult_niche: list[str],
+    offer_type: str | None,
+    formatos: list[str],
+    idiomas: list[str],
+    health_niche: list[str] | None = None,
 ) -> tuple:
     """Filtros da tela Hoje, com as mesmas regras da grade de criativos."""
     conds = []
     for cond in (
         adult_niche_condition(adult_niche) if adult_niche else None,
+        health_niche_condition(health_niche) if health_niche else None,
         offer_type_condition(offer_type) if offer_type else None,
     ):
         if cond is not None:
@@ -447,6 +454,7 @@ def _heating_products(
 def get_today(
     country: list[str] | None = Query(None),
     adult_niche: list[str] | None = Query(None),
+    health_niche: list[str] | None = Query(None),
     offer_type: Literal["dropshipping", "infoproduto", "outros"] | None = None,
     format: list[str] | None = Query(None),
     language: list[str] | None = Query(None),
@@ -458,6 +466,7 @@ def get_today(
         offer_type,
         [f.lower() for f in flatten(format)],
         [v.lower() for v in flatten(language)],
+        health_niches_valid(flatten(health_niche)),
     )
     agora = utcnow()
     hoje = local_day(agora)
