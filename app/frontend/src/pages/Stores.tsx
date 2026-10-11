@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Eye, Search, Store } from 'lucide-react'
+import { ExternalLink, Eye, Search, Store, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -14,11 +14,15 @@ import { Select } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMetaOptions } from '@/hooks/useMetaOptions'
 import { STORE_PAGE_SIZE, useFollowStore, useStores } from '@/hooks/useStores'
+import { useUrlFilters } from '@/hooks/useUrlFilters'
 import { ApiError } from '@/lib/api'
 import { countryFlag, formatCompact, formatDate, formatNumber, SEM_DADO } from '@/lib/format'
 import { useMarket } from '@/lib/market'
 import type { StoreItem, StoreSortKey } from '@/lib/types'
 import { cn } from '@/lib/utils'
+
+/** Filtros da tela, guardados na URL (ver `useUrlFilters`). */
+const FILTROS_PADRAO = { q: '', categoria: '', minimo: 1, ordem: 'active_creatives', pagina: 1 }
 
 const ORDENS: { value: StoreSortKey; label: string }[] = [
   { value: 'active_creatives', label: 'Mais criativos ativos' },
@@ -94,7 +98,16 @@ function Linha({ loja, aoSeguir, seguindo }: { loja: StoreItem; aoSeguir: () => 
         </Link>
       </TableCell>
       <TableCell className="text-right tabular-nums">{formatNumber(loja.active_ads)}</TableCell>
-      <TableCell className="text-right tabular-nums">{loja.champions > 0 ? `🏆 ${formatNumber(loja.champions)}` : '0'}</TableCell>
+      <TableCell className="text-right tabular-nums">
+        {loja.champions > 0 ? (
+          <span className="inline-flex items-center gap-1">
+            <Trophy className="size-3.5 text-selo-campeao" aria-hidden="true" />
+            {formatNumber(loja.champions)}
+          </span>
+        ) : (
+          '0'
+        )}
+      </TableCell>
       <TableCell className="text-right tabular-nums">
         <Crescimento delta={loja.growth_7d_delta} />
       </TableCell>
@@ -129,30 +142,26 @@ export default function Stores() {
   const mercado = useMarket()
   const nomeDoMercado = useNomeDoMercado(mercado)
   const { data: opcoes } = useMetaOptions()
-  const [texto, setTexto] = useState('')
-  const [q, setQ] = useState('')
-  const [pageCategory, setPageCategory] = useState('')
-  const [minActiveCreatives, setMinActiveCreatives] = useState(1)
-  const [sort, setSort] = useState<StoreSortKey>('active_creatives')
-  const [page, setPage] = useState(1)
+  const [filtros, setFiltros] = useUrlFilters(FILTROS_PADRAO)
+  const { q, categoria: pageCategory, minimo: minActiveCreatives, pagina: page } = filtros
+  const sort = filtros.ordem as StoreSortKey
+  const [texto, setTexto] = useState(q)
   const [seguindoId, setSeguindoId] = useState<number | null>(null)
   const seguir = useFollowStore()
 
   useEffect(() => {
     if (texto.trim() === q) return
-    const t = window.setTimeout(() => {
-      setQ(texto.trim())
-      setPage(1)
-    }, 400)
+    const t = window.setTimeout(() => setFiltros({ q: texto.trim(), pagina: 1 }), 400)
     return () => window.clearTimeout(t)
-  }, [texto, q])
+  }, [texto, q, setFiltros])
 
   // Trocar o mercado volta para a primeira página.
-  const [mercadoAnterior, setMercadoAnterior] = useState(mercado)
-  if (mercado !== mercadoAnterior) {
-    setMercadoAnterior(mercado)
-    setPage(1)
-  }
+  const mercadoAnterior = useRef(mercado)
+  useEffect(() => {
+    if (mercadoAnterior.current === mercado) return
+    mercadoAnterior.current = mercado
+    setFiltros({ pagina: 1 })
+  }, [mercado, setFiltros])
 
   const { data, isPending, isError, error, refetch, isPlaceholderData } = useStores({
     q,
@@ -205,8 +214,7 @@ export default function Stores() {
           aria-label="Categoria da página"
           value={pageCategory}
           onChange={(e) => {
-            setPageCategory(e.target.value)
-            setPage(1)
+            setFiltros({ categoria: e.target.value, pagina: 1 })
           }}
         >
           <option value="">Todas as categorias</option>
@@ -220,8 +228,7 @@ export default function Stores() {
           aria-label="Mínimo de criativos ativos"
           value={String(minActiveCreatives)}
           onChange={(e) => {
-            setMinActiveCreatives(Number(e.target.value))
-            setPage(1)
+            setFiltros({ minimo: Number(e.target.value), pagina: 1 })
           }}
         >
           {MINIMOS.map((n) => (
@@ -234,8 +241,7 @@ export default function Stores() {
           aria-label="Ordenar por"
           value={sort}
           onChange={(e) => {
-            setSort(e.target.value as StoreSortKey)
-            setPage(1)
+            setFiltros({ ordem: e.target.value, pagina: 1 })
           }}
         >
           {ORDENS.map((o) => (
@@ -313,7 +319,7 @@ export default function Stores() {
               pageSize={data.page_size ?? STORE_PAGE_SIZE}
               total={data.total}
               onChange={(p) => {
-                setPage(p)
+                setFiltros({ pagina: p })
                 document.querySelector('main')?.scrollTo({ top: 0 })
               }}
             />

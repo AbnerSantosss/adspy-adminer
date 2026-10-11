@@ -1,3 +1,4 @@
+import { FilterDisclosure } from '@/components/filters/FilterDisclosure'
 import { useEffect, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { NumberField } from '@/components/filters/FilterBar'
@@ -122,8 +123,8 @@ export function ProductFilterBar({ filters, onChange, onClear }: ProductFilterBa
   const total = activeProductFilterCount(filters)
 
   return (
-    <div className="mb-4 flex flex-col gap-3 rounded-lg border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="filter-panel mb-4 flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+      <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -152,7 +153,7 @@ export function ProductFilterBar({ filters, onChange, onClear }: ProductFilterBa
         </Select>
       </div>
 
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-t pt-3">
+      <FilterDisclosure label="Preço, nicho e plataformas" count={total}><div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <NumberField label="Preço (mínimo)" value={filters.minPrice} onCommit={(v) => onChange({ minPrice: v })} />
         <NumberField label="Preço (máximo)" value={filters.maxPrice} onCommit={(v) => onChange({ maxPrice: v })} />
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">
@@ -218,7 +219,7 @@ export function ProductFilterBar({ filters, onChange, onClear }: ProductFilterBa
             Limpar filtros ({total})
           </Button>
         ) : null}
-      </div>
+      </div></FilterDisclosure>
     </div>
   )
 }

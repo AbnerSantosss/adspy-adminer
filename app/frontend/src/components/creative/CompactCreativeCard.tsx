@@ -34,7 +34,7 @@ export function CompactCreativeCard({ creative: c, fromTo }: CompactCreativeCard
           ) : null}
         </div>
         <p className="line-clamp-2 text-xs leading-snug">{texto}</p>
-        <p className="mt-auto flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+        <p className="mt-auto flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground">
           {fromTo ? (
             <span className="inline-flex items-center gap-1 font-semibold text-foreground">
               {formatNumber(fromTo.from)}

@@ -75,3 +75,19 @@ export function useUpdateCreative() {
     },
   })
 }
+
+/**
+ * Todos os criativos de uma página anunciante (ativos e pausados, qualificados ou não),
+ * para a coluna "Criativos deste concorrente" do dossiê. Até 100, por nota.
+ */
+export function usePageCreatives(pageId: number | null | undefined) {
+  return useQuery({
+    queryKey: ['creatives', 'da-pagina', pageId],
+    queryFn: () =>
+      api<Paginated<CreativeListItem>>(
+        `/creatives${qs({ page_id: pageId ?? null, status: 'all', include_unqualified: true, sort: 'score', page_size: 100 })}`,
+      ),
+    enabled: pageId !== null && pageId !== undefined,
+    staleTime: 60_000,
+  })
+}

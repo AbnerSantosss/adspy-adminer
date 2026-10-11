@@ -81,9 +81,9 @@ app/
 
 | Tela | O que entrega |
 | :--- | :--- |
-| **Hoje** | Filtros no topo (mercado, tipo de oferta, nicho adulto, formato, idioma); em alta, campeões novos, em ascensão, novidades de concorrentes, produtos esquentando. Blocos vazios, resumo da coleta e avisos de erro ficam no fim da página |
+| **Hoje** | Carrossel aleatório "Seu radar de oportunidades" com quatro banners ilustrados, quatro cenas por banner, links contextuais, pausa e navegação manual. Troca a cada 7,2 s sem repetir o slide anterior; respeita `prefers-reduced-motion`. Ícones principais do shell e da tela Hoje em Phosphor duotone; marca do radar desenhada em SVG próprio. Filtros no topo (mercado, tipo de oferta, nicho adulto, formato, idioma); em alta, campeões novos, em ascensão, novidades de concorrentes, produtos esquentando. Blocos vazios, resumo da coleta e avisos de erro ficam no fim da página |
 | **Criativos** | Grade com selo, nota (com decomposição ao passar o mouse), dias ativo, variações, réplicas, etiquetas de funil; abas rápidas, ordenação, filtros avançados na URL (inclui **Nicho adulto**: impotência, libido, próstata, calvície, cabelo e barba, sex shop), receitas salvas, seleção em lote, chave "mostrar não qualificados" |
-| **Dossiê do criativo** | Player de vídeo e storyboard clicável; abas Anatomia, Transcrição, Funil, Evidência, Irmãos e réplicas, Roteiros; "Modelar para o meu produto"; "Exportar ficha" |
+| **Dossiê do criativo** | Desde 09/10/2026, uma tela só (não rola em telas largas; cada coluna rola por dentro): esquerda, vídeo/imagens, storyboard recolhido e texto do anúncio; centro, faixa de números (dias, variações e pico, réplicas, início, países, domínio, produto, página), resumo da página de venda (`LandingSummary`) e as abas Evidência, Funil, Irmãos e réplicas, Anatomia, Transcrição, Roteiros; direita, todos os criativos do mesmo concorrente (`CompetitorCreatives`, com Anterior/Próximo e setas ← →). "Modelar para o meu produto" e "Exportar ficha" no cabeçalho |
 | **Quentes / Produto** | Temperatura em °C com decomposição, gráfico diário, funil, criativos e páginas do produto. Filtro **Nicho** com 24 nichos em 8 grupos (saúde e bem-estar, beleza, família e pets, casa, tecnologia, moda, outros, nicho adulto), por palavras no nome do produto, na página de venda e nos anúncios. Seção **Semelhante no Brasil (para modelar)**: termos de busca prontos com links para a Shopee e o Mercado Livre, campo para outro termo, e o produto escolhido guardado à mão (link, nome, preço em R$, observação) com comparação de preço |
 | **Concorrentes / Página** | Novos, pausados e escalados em 24 h ou 7 dias; gráfico diário; cadastro por link da biblioteca |
 | **Coleções** | Swipe file com nota por item e exportação das fichas |
@@ -92,6 +92,8 @@ app/
 | **Configurações** | Lista de tópicos (selos, pesos da nota, coleta, mídia, IA, operação, e-mail, meus produtos, assinaturas, exportação); clicar em um tópico abre as configurações dele (`/config?secao=...`) |
 
 Conceitos de selo, nota e temperatura: [[criativos-campeoes-e-modelagem]].
+
+Vale para todas as telas (desde 09/10/2026, polimento com o plugin impeccable): em telas com menos de 1024px de largura a barra lateral some e vira um botão de menu no topo (`Topbar` abre a `Sidebar` dentro de um `Sheet`); os filtros de Criativos, Quentes, Para modelar e Lojas ficam na URL (`hooks/useUrlFilters.ts` nas duas últimas), então recarregar ou voltar não perde o filtro; ações em lote que custam ou apagam (arquivar vídeo, transcrever) pedem confirmação com a quantidade; "Não é campeão" tem "Desfazer" no aviso; o tamanho de texto miúdo é o token `text-2xs` (11px) do `tailwind.config.ts`, não pixels soltos.
 
 ---
 
@@ -114,6 +116,7 @@ Conceitos de selo, nota e temperatura: [[criativos-campeoes-e-modelagem]].
 - **Resumo diário**: 08:00. Sem SMTP configurado, grava `app/data/export/resumo-AAAA-MM-DD.html`.
 - **Coleta bloqueada**: o app pausa a coleta por 6 h (24 h no segundo bloqueio do dia) e avisa na aba Saúde; "Liberar agora" retira a pausa.
 - **IA**: custo por chamada e teto mensal (padrão US$ 5). Sem chave, as rotas de IA respondem 409 em português.
+- **Fornecedor da IA (09/10/2026)**: `modeling/llm.py` aceita dois fornecedores, escolhidos em Configurações → Inteligência artificial e gravados na tabela `settings` (`ai_provider`, `ai_model`): **DeepSeek (direto)**, pela API compatível com a da OpenAI (`openai.OpenAI`, modelo `deepseek-chat`), e **muapi.ai**, que revende os modelos **DeepSeek V4** (`deepseek-v4-flash`, padrão, e `deepseek-v4-pro`). O muapi tem formato próprio ("envia a tarefa, consulta o resultado"), por isso existe o `MuapiClient`: `POST /api/v1/<modelo>` com `prompt` e `system_prompt`, depois `GET /predictions/<id>/result` até `completed`; o custo real vem em `cost.amount_usd` (≈ US$ 0,001–0,003 por anatomia) e é o que entra no teto mensal. Cada fornecedor tem a sua chave (`ai_api_key` para a DeepSeek, `ai_api_key_muapi` para o muapi; no `.env`, `DEEPSEEK_API_KEY` e `MUAPI_API_KEY` como reserva, mais `LLM_PROVIDER` e `MUAPI_MODEL`). Rotas: `GET/PUT/DELETE /api/settings/ai-key` (com `provider`), `PUT /api/settings/ai-provider`, `POST /api/settings/ai-key/test` (no muapi mostra o saldo). O caminho compatível com a OpenAI do muapi (`/v1/chat/completions`) não tem os DeepSeek V4, então não é usado.
 - **Plano B da coleta** (se o contêiner for bloqueado ou travar): rodar o worker de coleta direto no Windows, apontando para `127.0.0.1:5455`.
 
 ---
@@ -130,7 +133,7 @@ Tudo dentro de `C:\Users\binho\Documents\Projetos de IA\Obsidian\Projetos\26 - A
 | Vídeos, miniaturas e quadros | `app\data\media\` |
 | Fichas `.md` para o Obsidian e resumos diários | `app\data\export\` |
 | Backups do banco (14 cópias) | `app\data\backups\` |
-| Chaves e senhas (DeepSeek, e-mail) | `app\.env` (nunca versionar) |
+| Chaves e senhas de reserva (DeepSeek, muapi, e-mail) | `app\.env` (nunca versionar); as chaves da IA gravadas pela tela ficam no banco |
 | Planos (back-end, front-end, implementação) | `wiki\plano\` |
 | Guia do app e resultado da execução | `wiki\guias-de-implementacao\` |
 | Índice, histórico e ponto de retomada | `wiki\index.md`, `wiki\log.md`, `wiki\estado-atual.md` |

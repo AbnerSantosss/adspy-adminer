@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
 import { MarketSelect } from '@/components/layout/MarketSelect'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -331,8 +331,8 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
     chip('inicio', 'Começaram depois de', formatDate(filters.startedAfter), () => onChange({ startedAfter: '' }))
 
   return (
-    <div className="mb-4 flex flex-col gap-3 rounded-lg border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="filter-panel mb-5 flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+      <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -349,6 +349,9 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
           />
         </div>
 
+        <details className="quick-filters w-full">
+        <summary><SlidersHorizontal size={15} aria-hidden="true" />Mercado, formato e oferta<ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="filter-primary pb-2 pt-3">
         <MarketSelect />
 
         <Select
@@ -402,8 +405,9 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
             </option>
           ))}
         </Select>
+        </div>
+        </details>
       </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <Sheet open={maisAberto} onOpenChange={setMaisAberto}>
           <SheetTrigger asChild>

@@ -11,7 +11,7 @@ interface FunnelPanelProps {
   onRead?: () => Promise<unknown> | void
   /** Texto do botão de leitura. */
   readLabel?: string
-  /** Mostra "na fila…" no botão de leitura. */
+  /** Mostra "Na fila…" no botão de leitura. */
   reading?: boolean
   /** "Capturar página": tira a captura de tela. Só aparece se informado. */
   onCapture?: () => Promise<unknown> | void
@@ -58,19 +58,19 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
         <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <FileSearch className="size-6" />
         </div>
-        <h3 className="text-base font-semibold">A página de venda ainda não foi lida</h3>
+        <h2 className="text-base font-semibold">A página de venda ainda não foi lida</h2>
         <p className="max-w-md text-sm text-muted-foreground">
           Ao ler a página, o sistema descobre o preço, o checkout, a plataforma, o player do vídeo de vendas e tira uma
           captura de tela.
         </p>
         {onRead ? (
-          <JobButton onRun={onRead} busy={reading} queuedLabel="na fila…">
+          <JobButton onRun={onRead} busy={reading}>
             <FileSearch />
             {readLabel}
           </JobButton>
         ) : null}
         {onCapture ? (
-          <JobButton onRun={onCapture} busy={capturing} variant="outline" queuedLabel="na fila…">
+          <JobButton onRun={onCapture} busy={capturing} variant="outline">
             <Camera />
             Capturar página
           </JobButton>

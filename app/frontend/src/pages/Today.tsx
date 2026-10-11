@@ -1,25 +1,30 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle,
+  Binoculars,
+  CaretDown,
+  CaretLeft,
+  CaretRight,
+  SlidersHorizontal,
   ArrowUpRight,
   Eye,
-  Flame,
+  Fire,
   Hourglass,
-  Rocket,
+  RocketLaunch,
   Info,
-  Search,
-  Swords,
-  TrendingUp,
+  MagnifyingGlass,
+  TrendUp,
   Trophy,
   X,
-  type LucideIcon,
-} from 'lucide-react'
+  Warning,
+  type Icon,
+} from '@phosphor-icons/react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
 import { CreativeCard } from '@/components/creative/CreativeCard'
 import { MarketSelect, useNomeDoMercado } from '@/components/layout/MarketSelect'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { OverviewIntro } from '@/components/layout/OverviewIntro'
 import { ProductImage } from '@/components/product/ProductCardView'
 import { Thermometer } from '@/components/product/Thermometer'
 import { Button } from '@/components/ui/button'
@@ -46,7 +51,7 @@ interface Passo {
   numero: number
   titulo: string
   texto: string
-  icon: LucideIcon
+  icon: Icon
   botao: string
   to: string
 }
@@ -56,7 +61,7 @@ const PASSOS: Passo[] = [
     numero: 1,
     titulo: 'Cadastre palavras-chave',
     texto: 'Diga o que o sistema deve procurar, por exemplo “escova alisadora”. Pode colar vários termos de uma vez.',
-    icon: Search,
+    icon: MagnifyingGlass,
     botao: 'Cadastrar palavras-chave',
     to: '/coleta',
   },
@@ -93,7 +98,7 @@ function PassoAPasso() {
                 <span className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                   {p.numero}
                 </span>
-                <p.icon className="size-5 text-muted-foreground" />
+                <p.icon className="size-5 text-muted-foreground" weight="duotone" />
               </div>
               <CardTitle className="text-base">{p.titulo}</CardTitle>
             </CardHeader>
@@ -119,16 +124,16 @@ function Bloco({
 }: {
   titulo: string
   descricao?: string
-  icon: LucideIcon
+  icon: Icon
   children: ReactNode
   acao?: ReactNode
 }) {
   return (
-    <section>
-      <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+    <section className="dashboard-section">
+      <div className="section-heading">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            <Icon className="size-4 text-muted-foreground" />
+            <Icon className="size-4 text-muted-foreground" weight="duotone" />
             {titulo}
           </h2>
           {descricao ? <p className="text-xs text-muted-foreground">{descricao}</p> : null}
@@ -141,14 +146,22 @@ function Bloco({
 }
 
 function FilaDeCriativos({ itens }: { itens: CreativeListItem[] }) {
+  const rail = useRef<HTMLUListElement>(null)
+  const scroll = (direction: number) => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    rail.current?.scrollBy({ left: direction * (rail.current.clientWidth * .85), behavior: reduced ? 'auto' : 'smooth' })
+  }
   return (
-    <ul className="flex gap-3 overflow-x-auto pb-2">
+    <div className="min-w-0">
+    <ul ref={rail} className="creative-rail" aria-label="Criativos em destaque" tabIndex={0}>
       {itens.map((c) => (
-        <li key={c.id} className="w-60 shrink-0">
+        <li key={c.id}>
           <CreativeCard creative={c} />
         </li>
       ))}
     </ul>
+    <div className="mt-2 flex items-center justify-between"><span className="text-xs text-muted-foreground">{itens.length} destaques nesta seleção</span><div className="flex gap-1"><Button variant="outline" size="icon" aria-label="Ver destaques anteriores" onClick={() => scroll(-1)}><CaretLeft weight="duotone" /></Button><Button variant="outline" size="icon" aria-label="Ver próximos destaques" onClick={() => scroll(1)}><CaretRight weight="duotone" /></Button></div></div>
+    </div>
   )
 }
 
@@ -158,7 +171,7 @@ function Avisos({ alertas }: { alertas: NonNullable<TodayData['alerts']> }) {
     <section aria-label="Avisos" className="grid gap-2">
       {alertas.map((a, i) => {
         const erro = a.level === 'erro'
-        const Icone = erro ? AlertTriangle : Info
+        const Icone = erro ? Warning : Info
         return (
           <div
             key={`${a.code}-${i}`}
@@ -170,7 +183,7 @@ function Avisos({ alertas }: { alertas: NonNullable<TodayData['alerts']> }) {
                 : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
             )}
           >
-            <Icone className="size-4 shrink-0" />
+            <Icone className="size-4 shrink-0" weight="duotone" />
             <span className="min-w-0 flex-1">{a.message}</span>
             <Link to="/coleta?aba=saude" className="shrink-0 text-xs font-medium underline underline-offset-2">
               Ver a saúde da coleta
@@ -250,7 +263,9 @@ function Filtros({
   const ligados = TODAY_FILTER_KEYS.filter((k) => filtros[k]).length
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+    <details className="filter-panel today-filters border bg-card" open={ligados > 0 || undefined}>
+      <summary><SlidersHorizontal size={17} weight="duotone" aria-hidden="true" />Personalizar resultados{ligados > 0 ? ` · ${ligados} ${ligados === 1 ? "filtro ativo" : "filtros ativos"}` : ''}<CaretDown size={17} weight="duotone" aria-hidden="true" /></summary>
+      <div className="filter-fields">
       <MarketSelect />
       <Select
         aria-label="Tipo de oferta"
@@ -298,11 +313,12 @@ function Filtros({
       </Select>
       {ligados > 0 ? (
         <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
-          <X />
+          <X weight="duotone" />
           Limpar filtros ({ligados})
         </Button>
       ) : null}
-    </div>
+      </div>
+    </details>
   )
 }
 
@@ -310,7 +326,7 @@ interface BlocoDoPainel {
   chave: string
   titulo: string
   descricao: string
-  icon: LucideIcon
+  icon: Icon
   /** Texto curto mostrado no rodapé quando o bloco não tem nada. */
   vazio: string
   temDados: boolean
@@ -329,7 +345,7 @@ function SemNovidades({ blocos }: { blocos: BlocoDoPainel[] }) {
       <ul className="divide-y rounded-lg border border-dashed">
         {blocos.map((b) => (
           <li key={b.chave} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-            <b.icon className="size-4 shrink-0 text-muted-foreground" />
+            <b.icon className="size-4 shrink-0 text-muted-foreground" weight="duotone" />
             <span className="font-medium">{b.titulo}</span>
             <span className="min-w-0 flex-1 text-muted-foreground">{b.vazio}</span>
             {b.acao}
@@ -353,7 +369,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
   const atalho = (to: string, rotulo: string) => (
     <Button asChild variant="ghost" size="sm">
       <Link to={to}>
-        {rotulo} <ArrowUpRight />
+        {rotulo} <ArrowUpRight weight="duotone" />
       </Link>
     </Button>
   )
@@ -363,7 +379,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       chave: 'em-alta',
       titulo: 'Em alta agora',
       descricao: `Anúncios novos que mais ganharam variações entre uma coleta e outra. Mercado: ${mercado}.`,
-      icon: Rocket,
+      icon: RocketLaunch,
       vazio: `Nenhum criativo em alta${comFiltro}. O crescimento só aparece depois de duas coletas do mesmo anúncio.`,
       temDados: emAlta.length > 0,
       acao: atalho(grade({ growing: true, min_ads: 3, max_days: 14, sort: 'growth' }), 'Ver todos em alta'),
@@ -383,7 +399,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       chave: 'ascensao',
       titulo: 'Em ascensão',
       descricao: 'Criativos que estão crescendo mais rápido.',
-      icon: TrendingUp,
+      icon: TrendUp,
       vazio: `Nenhum criativo em ascensão${comFiltro}.`,
       temDados: ascensao.length > 0,
       acao: atalho(grade({ badge: 'ascensao' }), 'Ver todos'),
@@ -393,12 +409,12 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       chave: 'concorrentes',
       titulo: 'Novidades dos concorrentes',
       descricao: 'O que cada página vigiada fez desde a última coleta. Os filtros não valem aqui.',
-      icon: Swords,
+      icon: Binoculars,
       vazio: 'Nenhuma novidade dos concorrentes por enquanto.',
       temDados: concorrentes.length > 0,
       estreito: true,
       conteudo: (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="today-competitors divide-y rounded-lg border bg-card">
           {concorrentes.map((c) => (
             <li key={c.competitor_id}>
               <Link
@@ -423,12 +439,12 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       chave: 'produtos',
       titulo: 'Produtos esquentando',
       descricao: 'Os que mais subiram de temperatura em 24 horas.',
-      icon: Flame,
+      icon: Fire,
       vazio: `Nenhum produto esquentando${comFiltro}.`,
       temDados: produtos.length > 0,
       estreito: true,
       conteudo: (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="today-products divide-y rounded-lg border bg-card">
           {produtos.map((p) => {
             const nome = p.name?.trim() || `Produto ${p.id}`
             const delta = p.delta_24h
@@ -479,7 +495,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
 
   // Ordem da página: primeiro o que tem dado; blocos vazios, coleta e avisos de erro ficam no fim.
   return (
-    <div className="grid gap-6">
+    <div className="dashboard-panel">
       {largos.map(desenhar)}
       {estreitos.length > 0 ? (
         <div className={cn('grid gap-6', estreitos.length > 1 && 'lg:grid-cols-2')}>{estreitos.map(desenhar)}</div>
@@ -544,11 +560,8 @@ export default function Today() {
   // Erro ao carregar: os filtros continuam em cima e a mensagem de erro vai para o fim.
   return (
     <div>
-      <PageHeader
-        title="Hoje"
-        description="O resumo do que mudou desde a última vez. Esta tela se atualiza sozinha a cada minuto."
-      />
-      <div className="grid gap-6">
+      <OverviewIntro data={data} />
+      <div className="min-w-0">
         <Filtros filtros={filtros} onChange={mudar} onClear={limpar} />
         {data ? <Painel dados={data} mercado={nomeDoMercado} filtros={filtros} /> : null}
         {isError ? (

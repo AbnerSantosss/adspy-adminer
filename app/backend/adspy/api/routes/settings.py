@@ -23,6 +23,8 @@ from adspy.schemas.settings import (
     AiKeyIn,
     AiKeyOut,
     AiKeyTestOut,
+    AiProviderIn,
+    AiProviderOut,
     RescoreOut,
     SettingGroup,
     SettingItem,
@@ -166,47 +168,112 @@ def reset_settings(
     return _snapshot(db)
 
 
-# ------------------------------------------------------------------ chave da IA
+# ------------------------------------------------------------------ fornecedor e chave da IA
+
+
+def _provider_or_422(valor: str | None) -> str:
+    if valor is None:
+        return llm.active_provider()
+    if valor not in llm.PROVIDERS:
+        raise HTTPException(
+            status_code=422,
+            detail="Fornecedor de IA desconhecido: " + valor + ". Use um de: "
+            + ", ".join(llm.provider_ids()) + ".",
+        )
+    return valor
 
 
 def _ai_key_out(db: Session) -> AiKeyOut:
-    chave = llm.resolved_key(db)
+    llm.refresh_db_key(db)
+    ativo = llm.active_provider()
+    fornecedores = []
+    for pid, prov in llm.PROVIDERS.items():
+        chave = llm.resolved_key(provider=pid)
+        fornecedores.append(
+            AiProviderOut(
+                id=pid,
+                label=prov.label,
+                site=prov.site,
+                key_hint=prov.key_hint,
+                models=llm.available_models(pid),
+                model=llm.model_name(provider=pid),
+                configured=bool(chave),
+                source=llm.key_source(provider=pid),
+                masked=llm.mask_key(chave),
+            )
+        )
+    chave = llm.resolved_key(provider=ativo)
     return AiKeyOut(
         configured=bool(chave),
-        source=llm.key_source(),
+        source=llm.key_source(provider=ativo),
         masked=llm.mask_key(chave),
-        model=llm.model_name(),
+        model=llm.model_name(provider=ativo),
+        provider=ativo,
+        providers=fornecedores,
+    )
+
+
+def _chave_invalida(provider: str) -> HTTPException:
+    dica = llm.PROVIDERS[provider].key_hint
+    return HTTPException(
+        status_code=422,
+        detail="Essa chave não parece válida. Copie a chave inteira do site do fornecedor "
+        f"(as de {llm.PROVIDERS[provider].label} {dica}).",
     )
 
 
 @router.get("/settings/ai-key", response_model=AiKeyOut)
 def get_ai_key(db: Session = Depends(get_db)):
-    """Situação da chave da IA (nunca devolve a chave inteira)."""
+    """Situação da IA: fornecedor ativo, modelo e chaves (nunca devolve uma chave inteira)."""
+    return _ai_key_out(db)
+
+
+@router.put("/settings/ai-provider", response_model=AiKeyOut)
+def put_ai_provider(body: AiProviderIn, db: Session = Depends(get_db)):
+    """Escolhe o fornecedor da IA (e, opcionalmente, o modelo dele)."""
+    provider = _provider_or_422(body.provider)
+    set_setting(db, llm.PROVIDER_SETTING, provider)
+    if body.model is not None:
+        modelo = body.model.strip()
+        if modelo and modelo not in llm.available_models(provider):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Modelo desconhecido para {llm.PROVIDERS[provider].label}: {modelo}. "
+                "Use um de: " + ", ".join(llm.available_models(provider)) + ".",
+            )
+        modelos = get_setting(db, llm.MODEL_SETTING, {}) or {}
+        if not isinstance(modelos, dict):
+            modelos = {}
+        if modelo:
+            modelos[provider] = modelo
+        else:
+            modelos.pop(provider, None)
+        set_setting(db, llm.MODEL_SETTING, modelos)
+    db.commit()
+    llm.refresh_db_key(db)
     return _ai_key_out(db)
 
 
 @router.put("/settings/ai-key", response_model=AiKeyOut)
 def put_ai_key(body: AiKeyIn, db: Session = Depends(get_db)):
-    """Grava a chave da IA no banco. Chave vazia remove a gravada (volta a valer a do `.env`)."""
+    """Grava a chave do fornecedor no banco. Chave vazia remove a gravada (volta a do `.env`)."""
+    provider = _provider_or_422(body.provider)
     chave = body.key.strip()
     if not chave:
-        return delete_ai_key(db)
+        return delete_ai_key(provider=provider, db=db)
     if not llm.looks_like_api_key(chave):
-        raise HTTPException(
-            status_code=422,
-            detail="Essa chave não parece válida. Copie a chave inteira do site do fornecedor "
-            "(as da DeepSeek começam com sk-).",
-        )
-    set_setting(db, llm.API_KEY_SETTING, chave)
+        raise _chave_invalida(provider)
+    set_setting(db, llm.PROVIDERS[provider].key_setting, chave)
     db.commit()
     llm.refresh_db_key(db)
     return _ai_key_out(db)
 
 
 @router.delete("/settings/ai-key", response_model=AiKeyOut)
-def delete_ai_key(db: Session = Depends(get_db)):
+def delete_ai_key(provider: str | None = None, db: Session = Depends(get_db)):
     """Apaga a chave gravada pela tela. Se houver chave no `.env`, ela volta a valer."""
-    linha = db.get(Setting, llm.API_KEY_SETTING)
+    provider = _provider_or_422(provider)
+    linha = db.get(Setting, llm.PROVIDERS[provider].key_setting)
     if linha is not None:
         db.delete(linha)
         db.commit()
@@ -217,13 +284,15 @@ def delete_ai_key(db: Session = Depends(get_db)):
 @router.post("/settings/ai-key/test", response_model=AiKeyTestOut)
 def test_ai_key(body: AiKeyIn | None = Body(default=None), db: Session = Depends(get_db)):
     """Confere a chave no fornecedor sem gastar: a informada no corpo ou, se vazia, a em uso."""
-    chave = (body.key.strip() if body else "") or llm.resolved_key(db)
+    llm.refresh_db_key(db)
+    provider = _provider_or_422(body.provider if body else None)
+    chave = (body.key.strip() if body else "") or llm.resolved_key(provider=provider)
     if not chave:
         raise HTTPException(status_code=409, detail="Nenhuma chave para testar.")
     if not llm.looks_like_api_key(chave):
-        raise HTTPException(status_code=422, detail="Essa chave não parece válida.")
+        raise _chave_invalida(provider)
     try:
-        resultado = llm.check_key(chave)
+        resultado = llm.check_key(chave, provider)
     except Exception as exc:  # noqa: BLE001 - qualquer erro do fornecedor vira mensagem
         nome = type(exc).__name__
         if "Authentication" in nome or "401" in str(exc):
@@ -238,8 +307,16 @@ def test_ai_key(body: AiKeyIn | None = Body(default=None), db: Session = Depends
         mensagem = f"Chave aceita. Modelo {modelo} disponível."
     else:
         mensagem = f"Chave aceita, mas o modelo {modelo} não está na lista do fornecedor."
+    saldo = resultado.get("balance_usd")
+    if saldo is not None:
+        mensagem += f" Saldo no fornecedor: US$ {saldo:.2f}."
     return AiKeyTestOut(
-        ok=True, message=mensagem, model=modelo, model_available=resultado["model_available"]
+        ok=True,
+        message=mensagem,
+        model=modelo,
+        model_available=resultado["model_available"],
+        provider=provider,
+        balance_usd=saldo,
     )
 
 

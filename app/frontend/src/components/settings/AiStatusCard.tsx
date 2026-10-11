@@ -1,4 +1,5 @@
 import { CheckCircle2, KeyRound, XCircle } from 'lucide-react'
+import { Skeleton } from '@/components/common/Skeleton'
 import { AiKeyForm } from '@/components/settings/AiKeyForm'
 import { useHealth } from '@/hooks/useHealth'
 import { formatUsd } from '@/lib/format'
@@ -9,7 +10,13 @@ export function AiStatusCard() {
   const { data, isPending } = useHealth()
   const ai = data?.ai
 
-  if (isPending) return <p className="text-sm text-muted-foreground">Verificando a IA…</p>
+  if (isPending)
+    return (
+      <div className="grid gap-3" aria-busy="true" aria-label="Verificando a IA">
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+    )
 
   if (!ai) {
     return (
@@ -42,7 +49,8 @@ export function AiStatusCard() {
         {ai.enabled ? (
           <p className="flex items-center gap-2 text-muted-foreground">
             <KeyRound className="size-4" />
-            Modelo: <span className="font-medium text-foreground">{ai.model}</span>
+            {ai.provider === 'muapi' ? 'muapi.ai' : 'DeepSeek'} ·{' '}
+            <span className="font-medium text-foreground">{ai.model}</span>
           </p>
         ) : null}
       </div>
@@ -73,7 +81,7 @@ export function AiStatusCard() {
           >
             <div
               className={cn(
-                'h-full rounded-full transition-all',
+                'h-full rounded-full transition-[width]',
                 ai.cap_reached ? 'bg-red-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500',
               )}
               style={{ width: `${pct}%` }}

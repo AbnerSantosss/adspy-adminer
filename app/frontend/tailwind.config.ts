@@ -47,6 +47,10 @@ const config: Config = {
           excampeao: '#8b7bb0',
         },
       },
+      fontSize: {
+        // 11px: o menor tamanho permitido para texto. Troca os text-[10px]/text-[11px] soltos.
+        '2xs': ['0.6875rem', { lineHeight: '1rem' }],
+      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
@@ -58,10 +62,15 @@ const config: Config = {
           from: { transform: 'translateX(100%)' },
           to: { transform: 'translateX(0)' },
         },
+        'slide-in-left': {
+          from: { transform: 'translateX(-100%)' },
+          to: { transform: 'translateX(0)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 0.15s ease-out',
         'slide-in-right': 'slide-in-right 0.2s ease-out',
+        'slide-in-left': 'slide-in-left 0.2s ease-out',
       },
     },
   },

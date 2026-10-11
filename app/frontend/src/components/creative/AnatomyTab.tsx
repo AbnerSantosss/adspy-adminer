@@ -81,7 +81,7 @@ function LinhaDoTempo({ a, onSeek }: { a: Anatomy; onSeek: (s: number) => boolea
               title={`${b.bloco}: ${formatClock(b.inicio_s)} a ${formatClock(b.fim_s)}`}
               aria-pressed={aberto === i}
               className={cn(
-                'flex h-12 w-full flex-col items-start justify-center overflow-hidden rounded px-1.5 text-left text-[11px] font-semibold leading-tight transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex h-12 w-full flex-col items-start justify-center overflow-hidden rounded px-1.5 text-left text-2xs font-semibold leading-tight transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 corDoBloco(b.bloco),
                 aberto !== null && aberto !== i && 'opacity-60',
               )}
@@ -92,7 +92,7 @@ function LinhaDoTempo({ a, onSeek }: { a: Anatomy; onSeek: (s: number) => boolea
           </li>
         ))}
       </ol>
-      <div className="flex justify-between text-[11px] text-muted-foreground">
+      <div className="flex justify-between text-2xs text-muted-foreground">
         <span>{formatClock(blocos[0].inicio_s)}</span>
         <span>{formatClock(blocos[blocos.length - 1].fim_s)}</span>
       </div>

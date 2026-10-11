@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarDays, ExternalLink, Eye, Film, Repeat2, ThumbsUp, TrendingUp, Users } from 'lucide-react'
 import { FunnelTags } from '@/components/product/FunnelTags'
@@ -56,9 +57,11 @@ interface CreativeCardProps {
   /** Quando informado, o cartão mostra uma caixa de seleção (ações em lote). */
   selected?: boolean
   onToggleSelect?: () => void
+  /** Faixa extra no pé do cartão (a aba Para modelar põe a nota de modelagem aqui). */
+  footer?: ReactNode
 }
 
-export function CreativeCard({ creative: c, selected = false, onToggleSelect }: CreativeCardProps) {
+export function CreativeCard({ creative: c, selected = false, onToggleSelect, footer }: CreativeCardProps) {
   const texto = c.body_text || c.title || ''
   const pausadoEm = c.ended_at ?? c.last_seen_at ?? null
   const paises = c.countries ?? []
@@ -71,7 +74,7 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect }: 
   return (
     <div
       className={cn(
-        'relative flex h-full flex-col rounded-lg border bg-card shadow-sm transition-colors hover:border-primary/60',
+        'creative-card relative flex h-full flex-col rounded-lg border bg-card shadow-sm transition-colors hover:border-primary/60',
         selected && 'border-primary ring-1 ring-primary',
       )}
     >
@@ -79,7 +82,11 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect }: 
       to={`/criativos/${c.id}`}
       className="group flex flex-1 flex-col gap-2 rounded-lg p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className={cn('flex min-h-8 items-center gap-2 pr-16', onToggleSelect && 'pl-7')}>
+      <div className={cn('creative-advertiser', onToggleSelect && 'pl-7')}>
+        <span className="advertiser-avatar" aria-hidden="true">{(c.page?.name ?? 'A').slice(0, 1).toUpperCase()}</span>
+        <span className="min-w-0"><strong>{c.page?.name ?? 'Anunciante'}</strong><small>{c.is_active ? 'Anúncio ativo' : 'Anúncio pausado'}</small></span>
+      </div>
+      <div className="flex min-h-7 flex-wrap items-center gap-2">
         {c.badge ? (
           <BadgeSelo
             badge={c.badge}
@@ -91,7 +98,7 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect }: 
           <span className="text-xs text-muted-foreground">Sem selo ainda</span>
         )}
         {c.not_champion ? (
-          <span className="text-[11px] text-muted-foreground" title="Você marcou este criativo como não campeão">
+          <span className="text-2xs text-muted-foreground" title="Você marcou este criativo como não campeão">
             · não é campeão
           </span>
         ) : null}
@@ -103,6 +110,7 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect }: 
           format={c.display_format}
           alt={texto ? texto.slice(0, 80) : `Criativo ${c.id}`}
           muted={!c.is_active}
+          className="creative-thumb"
         />
         {c.has_video ? (
           <span
@@ -113,8 +121,8 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect }: 
           </span>
         ) : null}
         {!c.is_active ? (
-          <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium text-white">
-            {pausadoEm ? `pausado em ${formatDayMonth(pausadoEm)}` : 'pausado'}
+          <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-2xs font-medium text-white">
+            {pausadoEm ? `Pausado em ${formatDayMonth(pausadoEm)}` : 'Pausado'}
           </span>
         ) : null}
       </div>
@@ -217,6 +225,7 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect }: 
       ) : dominio ? (
         <span className="mx-3 mb-3 truncate text-xs text-muted-foreground">{dominio}</span>
       ) : null}
+      {footer}
       {onToggleSelect ? (
         <div className="absolute left-3 top-4">
           <Checkbox
@@ -227,7 +236,7 @@ export function CreativeCard({ creative: c, selected = false, onToggleSelect }: 
           />
         </div>
       ) : null}
-      <div className="absolute right-2 top-2 flex items-center">
+      <div className="absolute right-2 top-4 flex items-center">
         <FavoriteButton id={c.id} favorite={c.favorite} />
         <CreativeMenu id={c.id} notChampion={!!c.not_champion} />
       </div>

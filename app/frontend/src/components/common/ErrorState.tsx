@@ -21,7 +21,7 @@ export function ErrorState({ message, onRetry, className }: ErrorStateProps) {
       <div className="flex size-12 items-center justify-center rounded-full bg-red-500/10 text-red-500">
         <AlertTriangle className="size-6" />
       </div>
-      <h3 className="text-base font-semibold">Algo deu errado</h3>
+      <h2 className="text-base font-semibold">Algo deu errado</h2>
       <p className="max-w-md text-sm text-muted-foreground">
         {message || 'Não foi possível carregar esta tela.'}
       </p>

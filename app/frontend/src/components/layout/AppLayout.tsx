@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
-import { Outlet } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { FilmSlate, Fire, MagicWand, SquaresFour } from '@phosphor-icons/react'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
@@ -10,6 +11,9 @@ function emCampoDeTexto(alvo: EventTarget | null): boolean {
 }
 
 export function AppLayout() {
+  const { pathname } = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => { mainRef.current?.scrollTo({ top: 0, left: 0 }) }, [pathname])
   // Tecla "/" foca a busca da grade (se existir na tela) ou a busca global.
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
@@ -29,13 +33,17 @@ export function AppLayout() {
   }, [])
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar />
+    <div className="app-shell flex overflow-hidden">
+      <a href="#main-content" className="skip-link">Ir para o conteúdo</a>
+      <Sidebar className="hidden lg:flex" />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <main className="flex-1 overflow-y-auto px-6 py-6">
+        <main ref={mainRef} id="main-content" tabIndex={-1} className="app-main min-w-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
+        <nav className="mobile-navigation lg:hidden" aria-label="Atalhos principais">
+          {[{ to: '/', label: 'Início', icon: SquaresFour }, { to: '/criativos', label: 'Anúncios', icon: FilmSlate }, { to: '/produtos', label: 'Quentes', icon: Fire }, { to: '/modelar', label: 'Modelar', icon: MagicWand }].map((item) => <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => isActive ? 'is-active' : ''}><item.icon size={21} weight="duotone" aria-hidden="true" /><span>{item.label}</span></NavLink>)}
+        </nav>
       </div>
     </div>
   )

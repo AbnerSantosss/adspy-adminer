@@ -200,7 +200,8 @@ def test_health_banco_vazio(client):
     assert digest["to_masked"] is None and digest["last_sent_at"] is None
     assert digest["time"] == "08:00"
     assert set(ai) == {
-        "enabled", "key_source", "model", "spent_month_usd", "cap_usd", "cap_reached",
+        "enabled", "provider", "key_source", "model", "spent_month_usd", "cap_usd",
+            "cap_reached",
     }
     assert ai["spent_month_usd"] == 0 and ai["cap_usd"] == 5 and ai["cap_reached"] is False
     assert set(paths) == {"media_dir", "export_dir", "models_dir"}

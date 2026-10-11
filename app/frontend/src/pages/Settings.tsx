@@ -198,7 +198,7 @@ export default function Settings() {
             <Button asChild variant="ghost" size="sm">
               <Link to="/config">
                 <ArrowLeft />
-                Todas as configurações
+                Voltar para as configurações
               </Link>
             </Button>
           </div>

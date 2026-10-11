@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 class AIStatus(BaseModel):
     enabled: bool
+    provider: str = "deepseek"  # "deepseek" ou "muapi"
     key_source: str | None = None  # "app" (Configurações), "env" (.env) ou None
     model: str
     spent_month_usd: float

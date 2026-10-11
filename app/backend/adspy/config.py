@@ -33,9 +33,15 @@ class Settings(BaseSettings):
     collect_window: str = "08:00-23:00"
     auto_pages_limit: int = 150
 
+    # IA de texto. O fornecedor, o modelo e as chaves podem ser trocados na tela de Configurações
+    # (gravados na tabela `settings`); o que está aqui é só o padrão/alternativa do `.env`.
+    llm_provider: str = "deepseek"  # deepseek | muapi
     deepseek_api_key: str = ""
     llm_base_url: str = "https://api.deepseek.com"
     llm_model: str = "deepseek-chat"
+    muapi_api_key: str = ""
+    muapi_base_url: str = "https://api.muapi.ai/api/v1"
+    muapi_model: str = "deepseek-v4-flash"
 
     smtp_host: str = ""
     smtp_port: int = 587

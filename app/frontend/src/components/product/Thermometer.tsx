@@ -202,7 +202,7 @@ export function Thermometer({
       </TooltipTrigger>
       <TooltipContent className="w-72 max-w-[90vw] px-3 py-2.5" side="bottom" align="start">
         <TemperatureBreakdown breakdown={breakdown} temperature={n} band={band} confidence={confidence} />
-        <ul className="mt-2 grid gap-0.5 border-t pt-2 text-[11px] text-muted-foreground">
+        <ul className="mt-2 grid gap-0.5 border-t pt-2 text-2xs text-muted-foreground">
           {Object.values(BANDAS).map((b) => (
             <li key={b.value} className="flex items-center gap-1.5">
               <span className={cn('size-2 rounded-full', b.bar)} />

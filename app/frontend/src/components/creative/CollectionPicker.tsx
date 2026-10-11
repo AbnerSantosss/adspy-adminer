@@ -176,7 +176,9 @@ export function CollectionPicker({ open, onOpenChange, creativeIds, mode, curren
         </div>
 
         <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>{mode === 'toggle' ? 'Pronto' : 'Cancelar'}</Button>
+          <Button variant={mode === 'toggle' ? 'default' : 'ghost'} onClick={() => onOpenChange(false)}>
+            {mode === 'toggle' ? 'Pronto' : 'Cancelar'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

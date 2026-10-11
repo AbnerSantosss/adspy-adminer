@@ -62,7 +62,7 @@ A conta é feita **em SQL** (para ordenar e filtrar no banco, com paginação) e
 | Brasil, nota ≥ 55 | 98 | 86 |
 | Brasil, nota ≥ 65 | 38 | 35 |
 
-Maior nota no Brasil: 81 (campeão, 14 anunciantes copiando, vídeo arquivado e transcrito, página lida). Nenhum criativo passava de 85 porque a anatomia pela IA ainda não rodou em nenhum (depende da chave da DeepSeek, pendência 4 em [[estado-atual]]).
+Maior nota no Brasil: 81 (campeão, 14 anunciantes copiando, vídeo arquivado e transcrito, página lida). Nenhum criativo passava de 85 porque a anatomia pela IA ainda não tinha rodado em nenhum. **Mais tarde no mesmo dia** a IA foi ligada pelo muapi.ai (ver [[estado-atual]]) e a anatomia rodou nesse criativo (id 1267): a nota foi para **85**, sem nenhuma "falta".
 
 ## Arquivos
 

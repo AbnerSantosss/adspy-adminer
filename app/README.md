@@ -128,12 +128,20 @@ dos concorrentes, os 10 produtos mais quentes e os avisos de saúde. O horário 
 
 ## Chave da IA
 
-A IA (análises e roteiros) fica desligada até você colar a chave em **Configurações →
-Inteligência artificial**: cole, clique em "Testar esta chave" (não gasta créditos) e em "Salvar".
-Vale na hora, sem reiniciar; a chave fica no banco do app, só no seu computador, e a tela nunca
-mostra a chave inteira. A linha `DEEPSEEK_API_KEY=` do `.env` continua funcionando como reserva: a
-chave gravada na tela tem prioridade sobre ela. O teto de gasto por mês está no mesmo tópico; ao
-chegar nele, a IA para sozinha e a aba Saúde mostra um aviso.
+A IA (análises e roteiros) fica desligada até você colar uma chave em **Configurações →
+Inteligência artificial**. Lá você escolhe o **fornecedor**:
+
+- **muapi.ai** (o que está em uso): modelos DeepSeek V4 (`deepseek-v4-flash`, mais barato e
+  rápido, ou `deepseek-v4-pro`). A chave fica em muapi.ai → Access keys (64 letras e números).
+- **DeepSeek (direto)**: chave de platform.deepseek.com (começa com `sk-`).
+
+Cole a chave do fornecedor escolhido, clique em "Testar esta chave" (não gasta créditos; no muapi
+mostra o saldo) e em "Salvar". Vale na hora, sem reiniciar; a chave fica no banco do app, só no seu
+computador, e a tela nunca mostra a chave inteira. Cada fornecedor guarda a sua chave: trocar de
+fornecedor não apaga a do outro. As linhas `DEEPSEEK_API_KEY=`, `MUAPI_API_KEY=`, `LLM_PROVIDER=`
+e `MUAPI_MODEL=` do `.env` continuam funcionando como reserva: o que foi gravado na tela tem
+prioridade. O teto de gasto por mês está no mesmo tópico; ao chegar nele, a IA para sozinha e a
+aba Saúde mostra um aviso.
 
 ## O que fazer se a coleta for bloqueada
 

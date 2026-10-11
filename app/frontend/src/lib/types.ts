@@ -602,12 +602,33 @@ export interface HealthStatus {
   alerts?: HealthAlert[]
 }
 
+/** Fornecedor da IA de texto: a DeepSeek direta ou o muapi.ai (que revende os modelos DeepSeek V4). */
+export type AiProviderId = 'deepseek' | 'muapi'
+
+export interface AiProvider {
+  id: AiProviderId
+  label: string
+  /** Onde pegar a chave (texto para a tela) */
+  site: string
+  /** Formato esperado da chave (texto para a tela) */
+  key_hint: string
+  models: string[]
+  /** Modelo em uso neste fornecedor */
+  model: string
+  configured: boolean
+  source: 'app' | 'env' | null
+  masked: string | null
+}
+
 export interface AiKeyStatus {
   configured: boolean
   /** "app" (gravada em Configurações), "env" (arquivo .env) ou null */
   source: 'app' | 'env' | null
   masked: string | null
   model: string
+  /** Fornecedor ativo */
+  provider: AiProviderId
+  providers: AiProvider[]
 }
 
 export interface AiKeyTestResult {
@@ -615,10 +636,14 @@ export interface AiKeyTestResult {
   message: string
   model: string
   model_available: boolean
+  provider: AiProviderId
+  /** Saldo no fornecedor, quando ele informa (muapi) */
+  balance_usd: number | null
 }
 
 export interface AiStatus {
   enabled: boolean
+  provider?: AiProviderId
   key_source?: 'app' | 'env' | null
   model: string
   spent_month_usd: number

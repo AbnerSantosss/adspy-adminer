@@ -169,6 +169,7 @@ def test_status_resume_chave_gasto_e_teto(db_session, monkeypatch):
     st = llm.status(db_session)
     assert st == {
         "enabled": True,
+        "provider": "deepseek",
         "key_source": "env",
         "model": llm.model_name(),
         "spent_month_usd": 0.6,
@@ -200,3 +201,160 @@ def test_valor_de_exemplo_nao_liga_a_ia(monkeypatch, valor, esperado):
     monkeypatch.setattr(llm.settings, "deepseek_api_key", valor)
     assert llm.looks_like_api_key(valor) is esperado
     assert llm.is_enabled() is esperado
+
+
+# --------------------------------------------------------------------------- muapi
+
+
+def _muapi_fake(respostas, *, falha=None, polls_ate_pronto=1):
+    """Transporte falso do muapi: registra os envios e devolve `completed` após N consultas."""
+    import httpx
+
+    estado = {"envios": [], "consultas": 0, "resultados": list(respostas)}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert req.headers["x-api-key"] == "chave-muapi-de-teste-0123456789abcdef"
+        if req.url.path.endswith("/account/balance"):
+            return httpx.Response(200, json={"balance": 5.139152, "currency": "USD"})
+        if req.url.path.endswith("/result"):
+            estado["consultas"] += 1
+            if falha:
+                return httpx.Response(200, json={"status": "failed", "error": falha})
+            if estado["consultas"] < polls_ate_pronto:
+                return httpx.Response(200, json={"status": "processing"})
+            texto = estado["resultados"].pop(0)
+            return httpx.Response(
+                200,
+                json={
+                    "status": "completed",
+                    "outputs": [texto],
+                    "cost": {"amount_usd": 0.0001},
+                    "executionTime": 3200,
+                },
+            )
+        import json as _json
+
+        estado["envios"].append((req.url.path, _json.loads(req.content)))
+        return httpx.Response(
+            200, json={"request_id": "req-1", "status": "processing", "cost": {"amount_usd": 1e-4}}
+        )
+
+    cliente = llm.MuapiClient(
+        "chave-muapi-de-teste-0123456789abcdef",
+        "https://muapi.test/api/v1",
+        transport=httpx.MockTransport(handler),
+        sleep=lambda s: None,
+        poll_interval_s=0,
+    )
+    return cliente, estado
+
+
+def test_messages_to_prompt_junta_sistema_e_usuario():
+    msgs = [
+        {"role": "system", "content": "Você analisa anúncios."},
+        {"role": "user", "content": "Analise isto."},
+    ]
+    prompt, sistema = llm.messages_to_prompt(msgs)
+    assert (prompt, sistema) == ("Analise isto.", "Você analisa anúncios.")
+    prompt, sistema = llm.messages_to_prompt(msgs, json=True)
+    assert sistema.endswith(llm.MUAPI_JSON_HINT)
+    # conversa com mais voltas vira transcrição
+    prompt, _ = llm.messages_to_prompt(
+        [
+            *msgs,
+            {"role": "assistant", "content": "{quebrado"},
+            {"role": "user", "content": "De novo."},
+        ]
+    )
+    assert prompt == (
+        "### Usuário:\nAnalise isto.\n\n### Assistente:\n{quebrado\n\n### Usuário:\nDe novo."
+    )
+
+
+def test_muapi_envia_consulta_e_devolve_custo_real(db_session):
+    cli, estado = _muapi_fake(['{"a": 1}'], polls_ate_pronto=3)
+    msgs = [{"role": "system", "content": "Sistema."}, {"role": "user", "content": "oi"}]
+    dados, custo = llm.complete_json(msgs, client=cli)
+    assert dados == {"a": 1}
+    assert custo == Decimal("0.00010")  # custo lido da resposta, não estimado por tokens
+    assert estado["consultas"] == 3
+    caminho, corpo = estado["envios"][0]
+    assert caminho == "/api/v1/" + llm.model_name()
+    assert corpo["prompt"] == "oi"
+    assert corpo["system_prompt"] == "Sistema.\n\n" + llm.MUAPI_JSON_HINT
+    assert corpo["max_tokens"] == llm.MUAPI_DEFAULT_MAX_TOKENS
+    assert corpo["temperature"] == 0.3
+
+
+def test_muapi_tarefa_falhou_levanta_erro(db_session):
+    cli, _ = _muapi_fake([], falha="modelo indisponível")
+    with pytest.raises(llm.MuapiError) as exc:
+        llm.complete(MSG, client=cli)
+    assert "failed" in str(exc.value) and "modelo indisponível" in str(exc.value)
+
+
+def test_muapi_sem_resposta_no_tempo_levanta_erro(db_session, monkeypatch):
+    import httpx
+
+    def handler(req):
+        if req.method == "POST":
+            return httpx.Response(200, json={"request_id": "req-2", "status": "processing"})
+        return httpx.Response(200, json={"status": "processing"})
+
+    cli = llm.MuapiClient(
+        "chave-muapi-de-teste-0123456789abcdef",
+        "https://muapi.test/api/v1",
+        transport=httpx.MockTransport(handler),
+        sleep=lambda s: None,
+        poll_interval_s=0,
+        timeout_s=0,
+    )
+    with pytest.raises(llm.MuapiError) as exc:
+        llm.complete(MSG, client=cli)
+    assert "não respondeu" in str(exc.value)
+
+
+def test_muapi_lista_modelos_confere_a_chave_e_guarda_o_saldo(db_session):
+    cli, _ = _muapi_fake([])
+    modelos = cli.models.list()
+    assert [m.id for m in modelos.data] == list(llm.MUAPI_MODELS)
+    assert cli.balance_usd == pytest.approx(5.139152)
+
+
+def test_muapi_chave_recusada_vira_erro_401(db_session):
+    import httpx
+
+    cli = llm.MuapiClient(
+        "chave-muapi-de-teste-0123456789abcdef",
+        "https://muapi.test/api/v1",
+        transport=httpx.MockTransport(lambda req: httpx.Response(401, json={"detail": "x"})),
+    )
+    with pytest.raises(httpx.HTTPStatusError) as exc:
+        cli.models.list()
+    assert "401" in str(exc.value)
+
+
+def test_fornecedor_e_modelo_do_env_e_da_tela(db_session, monkeypatch):
+    monkeypatch.setattr(llm.settings, "llm_provider", "muapi")
+    monkeypatch.setattr(llm.settings, "muapi_model", "deepseek-v4-pro")
+    monkeypatch.setattr(llm.settings, "muapi_api_key", "chave-muapi-do-env-0123456789abcdef")
+    monkeypatch.setattr(llm.settings, "deepseek_api_key", "")
+    assert llm.active_provider(db_session) == "muapi"
+    assert llm.model_name() == "deepseek-v4-pro"
+    assert llm.key_source() == "env" and llm.is_enabled()
+    assert llm.model_name(provider="deepseek") == llm.settings.llm_model
+
+    # a tela manda: fornecedor DeepSeek (sem chave) desliga a IA
+    set_setting(db_session, llm.PROVIDER_SETTING, "deepseek")
+    assert llm.active_provider(db_session) == "deepseek"
+    assert llm.is_enabled() is False
+    # modelo inválido gravado no banco é ignorado
+    set_setting(db_session, llm.PROVIDER_SETTING, "muapi")
+    set_setting(db_session, llm.MODEL_SETTING, {"muapi": "modelo-que-nao-existe"})
+    assert llm.model_name(db_session) == "deepseek-v4-pro"
+
+
+def test_build_client_escolhe_o_cliente_pelo_fornecedor(monkeypatch):
+    cli = llm.build_client("chave-muapi-0123456789abcdef0123", "muapi")
+    assert isinstance(cli, llm.MuapiClient)
+    assert type(llm.build_client("sk-chave-de-teste-0000", "deepseek")).__name__ == "OpenAI"

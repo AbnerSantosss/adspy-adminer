@@ -16,7 +16,7 @@ function Etiqueta({ texto, ajuda, className }: { texto: string; ajuda: string; c
       <TooltipTrigger asChild>
         <span
           className={cn(
-            'inline-flex max-w-full items-center truncate rounded-full border bg-muted/60 px-2 py-0.5 text-[11px] font-medium leading-4 text-foreground',
+            'inline-flex max-w-full items-center truncate rounded-full border bg-muted/60 px-2 py-0.5 text-2xs font-medium leading-4 text-foreground',
             className,
           )}
         >
@@ -49,7 +49,7 @@ export function FunnelTags({ funnel, fallbackCheckout, className }: FunnelTagsPr
       {funnel?.cloaker_suspect ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-[11px] font-medium leading-4 text-red-600 dark:text-red-400">
+            <span className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-2xs font-medium leading-4 text-red-600 dark:text-red-400">
               <ShieldAlert className="size-3" />
               Suspeita de cloaker
             </span>

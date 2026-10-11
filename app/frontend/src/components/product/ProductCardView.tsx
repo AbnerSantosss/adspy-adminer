@@ -48,7 +48,7 @@ export function ProductCardView({ product: p }: { product: ProductCard }) {
         <ProductImage src={p.image_url} alt={nome} className="size-16" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-1">
-            <h3 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug">{nome}</h3>
+            <h2 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug">{nome}</h2>
             {p.favorite ? <Heart className="mt-0.5 size-3.5 shrink-0 fill-red-500 text-red-500" aria-label="Favorito" /> : null}
           </div>
           {p.title?.trim() || !p.domain ? (
@@ -97,7 +97,7 @@ export function ProductCardView({ product: p }: { product: ProductCard }) {
                     />
                   ) : null}
                   {c.score !== null && c.score !== undefined ? (
-                    <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-2xs font-semibold text-white">
                       Nota {Math.round(c.score)}
                     </span>
                   ) : null}

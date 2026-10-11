@@ -125,7 +125,7 @@ export default function Collections() {
         <EmptyState
           icon={FolderOpen}
           title="Você ainda não tem coleções"
-          description="Crie uma coleção e depois, na grade de criativos, use o menu “⋯” de um cartão (ou marque vários) para adicionar anúncios a ela."
+          description="Crie uma coleção e depois, na grade de criativos, use o menu “Mais ações” (os três pontinhos) de um cartão, ou marque vários, para adicionar anúncios a ela."
           action={
             <>
               <Button onClick={() => setNovaAberta(true)}>
@@ -148,7 +148,7 @@ export default function Collections() {
               >
                 <Capa capas={c.covers ?? []} />
                 <div className="min-w-0">
-                  <h3 className="truncate text-base font-semibold">{c.name}</h3>
+                  <h2 className="truncate text-base font-semibold">{c.name}</h2>
                   <p className="text-sm text-muted-foreground">
                     {formatNumber(c.count)} {c.count === 1 ? 'criativo' : 'criativos'}
                   </p>

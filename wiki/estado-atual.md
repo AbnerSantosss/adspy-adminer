@@ -1,6 +1,6 @@
 ---
 tipo: controle
-atualizado: 2026-10-09
+atualizado: 2026-10-10
 tags: [estado, retomada, checkpoint, pendencias]
 ---
 
@@ -28,7 +28,17 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ---
 
-## 📍 Onde parou (09/10/2026)
+## Onde parou (10/10/2026)
+
+**10/10/2026 (noite) — Commit e push feitos** de tudo o que estava sem commit desde 09/10: IA pelo muapi.ai, dossiê em uma tela, polimento de UX, banners e ícones Phosphor, Biblioteca e visualização do anúncio, wiki e registros de sessão. Os avisos "Sem commit" das entradas abaixo já não valem. Ver [[log]].
+
+**10/10/2026 - Biblioteca e visualização do anúncio.** Os atalhos da Biblioteca de anúncios agora parecem botões independentes: cada um tem borda, área clicável e estado selecionado. Ao abrir um anúncio, a publicação aparece à esquerda (anunciante, texto recolhível, vídeo e links para a Biblioteca da Meta e página de venda); um painel de ações fica à direita, acima da lista de criativos do concorrente. Métricas, página de venda e abas do dossiê continuam no centro. O arranjo em três colunas se aplica a partir de 1180 px e empilha em janelas menores. Ícones de ação usam Phosphor duotone. Build e conferência visual no navegador concluídos; sem mudança no backend. Detalhes no [[log]]. Sem commit.
+**10/10/2026 - Carrossel visual na tela Hoje.** O destaque "Seu radar de oportunidades" agora apresenta quatro banners ilustrados, cada um com quatro cenas de anúncio, em ordem aleatória sem repetir a imagem anterior. A rotação é de 7,2 s, com pausa, avanço manual e respeito a `prefers-reduced-motion`. Os ícones principais da navegação, da barra superior e dos resumos da tela Hoje migraram de Lucide para Phosphor (duotone); a marca do radar usa um SVG próprio. Artes em `app/frontend/public/images/banners/` e `app/frontend/public/images/icons/radar-emblem.svg`. Build e conferência visual no navegador concluídos; a troca automática mudou do banner 4 para o 2. Detalhes no [[log]] e em [[app-construido-guia-e-arquitetura]]. Sem commit.
+**09/10/2026 (noite) — UX polida com o plugin impeccable.** Crítica da tela toda (nota 32/40) e polimento sem redesenho: menu responsivo (barra lateral vira gaveta abaixo de 1024px), filtros na URL em Para modelar e Lojas, confirmação nas ações em lote, "Desfazer" no "Não é campeão", tamanho de texto `text-2xs` no lugar dos pixels soltos, estados e rótulos padronizados. Lint e build ok; **falta conferir no navegador** (a navegação automática foi interrompida pelo usuário). Detalhes no [[log]]. Sem commit: há bastante coisa sem commit (muapi, dossiê em uma tela, UX), vale commitar quando o usuário pedir.
+
+**09/10/2026 (mais tarde) — Dossiê do criativo em uma tela só.** A tela `/criativos/:id` foi refeita em três colunas que cabem na altura da tela (anúncio | números + página de venda + abas | todos os criativos do mesmo concorrente, com setas ← → para passar de um ao outro). Detalhes no [[log]] e em [[app-construido-guia-e-arquitetura]] (tabela de telas). Sem commit. O usuário também pediu sugestões de nome abrasileirado para o app: foram dadas na conversa, nada foi renomeado; se ele escolher um, a troca (título, sidebar, e-mails "[Adminer Abner]", README) vira um pedido próprio.
+
+**09/10/2026 — IA ligada pelo muapi.ai (DeepSeek V4).** A pedido do usuário, a IA de texto passou a ter fornecedor trocável em Configurações → Inteligência artificial: **DeepSeek (direto)** ou **muapi.ai** (modelos deepseek-v4-flash, o padrão, e deepseek-v4-pro), cada um com a sua chave guardada no banco. A chave do muapi do usuário já está gravada pela tela (saldo US$ 5,14 no dia) e a primeira anatomia real rodou no criativo 1267 (US$ 0,0024, nota de modelagem 81 → 85). Detalhes em [[app-construido-guia-e-arquitetura]] (seção IA) e no [[log]]. Próximo passo natural: rodar a anatomia em mais campeões pela aba [[aba-para-modelar]] (botão "Analisar com a IA") e ver se o resultado faz sentido (F4-03).
 
 **09/10/2026 — Aba "Para modelar".** Tela nova no menu (rota `/modelar`, `GET /api/modelable`): criativos com alta chance de modelar e vender, nota de modelagem 0–100 (vende até 60 + dá para modelar até 40), um criativo por produto, abas Todos / Prontos agora, filtros e o que falta em cada cartão. Tudo em [[aba-para-modelar]]. 12 testes novos, ruff/lint/build ok, conferido no navegador com dados reais (Brasil: 613 criativos, 116 prontos, maior nota 81). Entrada no [[log]].
 
@@ -127,14 +137,14 @@ Feito até agora:
 1. ~~Decidir quem executa a Fase 1~~ — em execução pelo Claude (orquestrador + subagentes) desde 04/10/2026.
 2. **Mandar links de 3 a 20 páginas de concorrentes** no Facebook. Não bloqueia: dá para cadastrar depois, pela tela.
 3. **Mandar palavras-chave dos nichos** dele. Não bloqueia: o plano tem palavras-chave provisórias para começar.
-4. **Chave da API da DeepSeek**: colar em Configurações → Inteligência artificial, clicar em "Testar esta chave" e em "Salvar" (desde 08/10/2026 não precisa mais mexer no `.env` nem reiniciar). Com a chave, testar a anatomia em 10 campeões reais e avaliar se faz sentido (F4-03).
+4. ~~Chave da API da IA~~ — **resolvido em 09/10/2026**: a IA está ligada pelo **muapi.ai** (modelo deepseek-v4-flash) com a chave gravada pela tela. Para trocar de fornecedor (DeepSeek direto ou muapi), de modelo ou de chave: Configurações → Inteligência artificial. Falta só o uso: rodar a anatomia em uns 10 campeões reais e avaliar se faz sentido (F4-03).
 5. **Um ou mais produtos próprios** (nome, público, promessa, preço, prova) cadastrados em Configurações → Meus produtos, para o roteiro modelado.
 7. **Teste de ponta a ponta (F4-07):** escolher um campeão real, gerar o roteiro para um produto seu e exportar a ficha; anotar o que atrapalhou.
 8. **Pasta do Obsidian** para as fichas (hoje saem em `app/data/export/`).
 6. ~~Dados de e-mail (SMTP)~~ — configurado em 08/10/2026: envio pelo Gmail (`smtp.gmail.com`, porta 587, conta de notificações com senha de app, só no `app/.env`, fora do git); destinatário é o e-mail pessoal do usuário. A saúde do app mostra SMTP ligado. Teste enviado em 08/10/2026 a pedido do usuário: o Gmail aceitou e o usuário confirmou que o e-mail chegou. Se a senha de app mudar, atualizar o `.env` e rodar `docker compose up -d`.
 9. **Ligar "Iniciar o Docker Desktop ao entrar"** no Docker Desktop (passo a passo no `app/README.md`), para a coleta rodar sozinha depois de reiniciar o PC. **Em 08/10/2026 não houve coleta nenhuma por isso**: o PC ficou desligado das 07:00 às 00:30 e a janela de coleta (08:00–23:00) passou em branco.
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
-12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir (último push: 09/10/2026).
+12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir (último push: 10/10/2026).
 10. **Copiar `app/data/backups/`** de vez em quando para um pen drive ou nuvem (os backups ficam no mesmo disco do banco).
 13. **Conta de afiliado da Shopee** (gratuita, em `affiliate.shopee.com.br`) e as credenciais da API de afiliados no `app/.env`, se quiser a aba "mais vendidos da Shopee" e o "Semelhante no Brasil" automático. Raspagem direta (Playwright ou Firecrawl) foi testada em 08/10/2026 e a Shopee bloqueia. Opcional: aplicativo no portal de desenvolvedores do Mercado Livre para ter token da API de busca (também dá 403 sem token).
 
@@ -156,7 +166,7 @@ Feito até agora:
 - Sete hipóteses ainda não provadas (H1 a H7), cada uma com tarefa de verificação e plano B: coleta dentro do Docker, estabilidade do `collation_id`, fim de lista, validade dos links de mídia, `country=ALL`, volume diário sem bloqueio, busca por pegadas de plataforma.
 - EUA e México já com anúncios lidos em 07/10/2026. CO, CL, PE e AR estavam em zero porque as palavras do México gastavam a fatia da LATAM antes: **corrigido em 09/10/2026** (rodízio no agendador). Conferir em Coleta → Execuções depois da próxima janela (08:00–23:00) se CO/CL/PE/AR apareceram; se a fatia continuar curta, dividir a LATAM por país.
 - A fatia diária por mercado ultrapassada em ~7 %: **explicado em 09/10/2026**, é o comportamento esperado (a última palavra entra com qualquer saldo; estouro máximo de um `max_ads`). Nada a corrigir.
-- A nota de modelagem ([[aba-para-modelar]]) só passa de ~85 quando a anatomia pela IA rodar: depende da pendência 4.
+- A nota de modelagem ([[aba-para-modelar]]) só passa de ~85 nos criativos em que a anatomia pela IA rodou: a IA está ligada desde 09/10/2026, basta pedir a análise.
 - Medidas F-03 e F-04 do [[plano-v3-paises-em-alta-engajamento-ux]] para fazer 7 dias depois (a partir de 14/10/2026).
 
 ---
@@ -172,7 +182,7 @@ Feito até agora:
 - Alertas por e-mail.
 - App próprio, sem serviço terceirizado de coleta.
 - Só dados públicos.
-- IA integrada (**DeepSeek**) como apoio opcional.
+- IA integrada (**DeepSeek**, direto ou pelo **muapi.ai** com os modelos DeepSeek V4; decisão de 09/10/2026) como apoio opcional, com fornecedor trocável pela tela.
 - Planos em `.md` para outra IA poder executar (04/10/2026).
 - Salvar o andamento na wiki a cada etapa (esta página + [[log]]).
 - Responder sempre em português do Brasil, em linguagem simples.

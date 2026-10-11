@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { FilterDisclosure } from '@/components/filters/FilterDisclosure'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Search, Wand2 } from 'lucide-react'
 import { BatchBar } from '@/components/creative/BatchBar'
 import { CreativeCard, CreativeCardSkeletonGrid } from '@/components/creative/CreativeCard'
@@ -14,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useMetaOptions } from '@/hooks/useMetaOptions'
 import { MODELABLE_PAGE_SIZE, useModelable } from '@/hooks/useModelable'
+import { useUrlFilters } from '@/hooks/useUrlFilters'
 import { OFFER_TYPE_OPTIONS } from '@/lib/filters'
 import { formatName, formatNumber } from '@/lib/format'
 import { useMarket } from '@/lib/market'
@@ -28,6 +30,9 @@ const ORDENS: { value: ModelableSortKey; label: string }[] = [
 ]
 
 const NOTAS_MINIMAS = [0, 40, 55, 65]
+
+/** Filtros da tela, guardados na URL (ver `useUrlFilters`). */
+const FILTROS_PADRAO = { q: '', oferta: '', formato: '', nota: 0, dias: 0, prontos: false, ordem: 'modeling', pagina: 1 }
 const DIAS_MINIMOS = [0, 7, 14, 30]
 
 function corDaNota(n: number): string {
@@ -52,7 +57,7 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
             {item.ready ? (
               <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-emerald-600 dark:text-emerald-400">
                 <Check className="size-3" />
-                pronto
+                Pronto
               </span>
             ) : null}
           </div>
@@ -67,12 +72,12 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
       </Tooltip>
       <div className="mt-1.5 flex flex-wrap gap-1">
         {b.reasons.slice(0, 3).map((r) => (
-          <span key={r} className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
+          <span key={r} className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-2xs text-emerald-700 dark:text-emerald-300">
             {r}
           </span>
         ))}
         {b.missing.slice(0, 2).map((r) => (
-          <span key={r} className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+          <span key={r} className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
             falta: {r}
           </span>
         ))}
@@ -83,7 +88,7 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
 
 function Grade({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6', className)}>
+    <div className={cn('creative-grid', className)}>
       {children}
     </div>
   )
@@ -98,32 +103,25 @@ export default function Modelable() {
   const mercado = useMarket()
   const nomeDoMercado = useNomeDoMercado(mercado)
   const { data: opcoes } = useMetaOptions()
-  const [texto, setTexto] = useState('')
-  const [q, setQ] = useState('')
-  const [offerType, setOfferType] = useState('')
-  const [format, setFormat] = useState('')
-  const [minScore, setMinScore] = useState(0)
-  const [minDays, setMinDays] = useState(0)
-  const [ready, setReady] = useState(false)
-  const [sort, setSort] = useState<ModelableSortKey>('modeling')
-  const [page, setPage] = useState(1)
+  const [filtros, setFiltros] = useUrlFilters(FILTROS_PADRAO)
+  const { q, oferta: offerType, formato: format, nota: minScore, dias: minDays, prontos: ready, pagina: page } = filtros
+  const sort = filtros.ordem as ModelableSortKey
+  const [texto, setTexto] = useState(q)
   const [selecionados, setSelecionados] = useState<Set<number>>(new Set())
 
   useEffect(() => {
     if (texto.trim() === q) return
-    const t = window.setTimeout(() => {
-      setQ(texto.trim())
-      setPage(1)
-    }, 400)
+    const t = window.setTimeout(() => setFiltros({ q: texto.trim(), pagina: 1 }), 400)
     return () => window.clearTimeout(t)
-  }, [texto, q])
+  }, [texto, q, setFiltros])
 
   // Trocar o mercado volta para a primeira página.
-  const [mercadoAnterior, setMercadoAnterior] = useState(mercado)
-  if (mercado !== mercadoAnterior) {
-    setMercadoAnterior(mercado)
-    setPage(1)
-  }
+  const mercadoAnterior = useRef(mercado)
+  useEffect(() => {
+    if (mercadoAnterior.current === mercado) return
+    mercadoAnterior.current = mercado
+    setFiltros({ pagina: 1 })
+  }, [mercado, setFiltros])
 
   const { data, isPending, isError, error, refetch, isPlaceholderData } = useModelable({
     country: mercado,
@@ -147,7 +145,7 @@ export default function Modelable() {
   }
 
   function irPara(p: number) {
-    setPage(p)
+    setFiltros({ pagina: p })
     document.querySelector('main')?.scrollTo({ top: 0 })
   }
 
@@ -165,8 +163,7 @@ export default function Modelable() {
         <Tabs
           value={ready ? 'prontos' : 'todos'}
           onValueChange={(v) => {
-            setReady(v === 'prontos')
-            setPage(1)
+            setFiltros({ prontos: v === 'prontos', pagina: 1 })
           }}
         >
           <TabsList aria-label="Prontos agora ou todos">
@@ -202,13 +199,7 @@ export default function Modelable() {
             size="sm"
             onClick={() => {
               setTexto('')
-              setQ('')
-              setOfferType('')
-              setFormat('')
-              setMinScore(0)
-              setMinDays(0)
-              setReady(false)
-              setPage(1)
+              setFiltros({ q: '', oferta: '', formato: '', nota: 0, dias: 0, prontos: false, pagina: 1 })
             }}
           >
             Limpar filtros
@@ -216,7 +207,8 @@ export default function Modelable() {
         ) : null}
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+      <FilterDisclosure label="Buscar e filtrar criativos" count={[q, offerType, format, minScore, minDays].filter(Boolean).length}>
+      <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -232,8 +224,7 @@ export default function Modelable() {
           aria-label="Tipo de oferta"
           value={offerType}
           onChange={(e) => {
-            setOfferType(e.target.value)
-            setPage(1)
+            setFiltros({ oferta: e.target.value, pagina: 1 })
           }}
         >
           <option value="">Qualquer oferta</option>
@@ -247,8 +238,7 @@ export default function Modelable() {
           aria-label="Formato"
           value={format}
           onChange={(e) => {
-            setFormat(e.target.value)
-            setPage(1)
+            setFiltros({ formato: e.target.value, pagina: 1 })
           }}
         >
           <option value="">Qualquer formato</option>
@@ -262,8 +252,7 @@ export default function Modelable() {
           aria-label="Nota de modelagem mínima"
           value={String(minScore)}
           onChange={(e) => {
-            setMinScore(Number(e.target.value))
-            setPage(1)
+            setFiltros({ nota: Number(e.target.value), pagina: 1 })
           }}
         >
           {NOTAS_MINIMAS.map((n) => (
@@ -276,8 +265,7 @@ export default function Modelable() {
           aria-label="Dias mínimos no ar"
           value={String(minDays)}
           onChange={(e) => {
-            setMinDays(Number(e.target.value))
-            setPage(1)
+            setFiltros({ dias: Number(e.target.value), pagina: 1 })
           }}
         >
           {DIAS_MINIMOS.map((n) => (
@@ -290,8 +278,7 @@ export default function Modelable() {
           aria-label="Ordenar por"
           value={sort}
           onChange={(e) => {
-            setSort(e.target.value as ModelableSortKey)
-            setPage(1)
+            setFiltros({ ordem: e.target.value, pagina: 1 })
           }}
         >
           {ORDENS.map((o) => (
@@ -301,6 +288,8 @@ export default function Modelable() {
           ))}
         </Select>
       </div>
+
+      </FilterDisclosure>
 
       {isError ? (
         <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
@@ -333,12 +322,13 @@ export default function Modelable() {
           </p>
           <Grade className={cn(isPlaceholderData && 'opacity-60 transition-opacity')}>
             {data.items.map((item) => (
-              <div key={item.id} className="flex flex-col overflow-hidden rounded-lg border bg-card">
-                <div className="flex-1 [&>div]:rounded-b-none [&>div]:border-0 [&>div]:shadow-none">
-                  <CreativeCard creative={item} selected={selecionados.has(item.id)} onToggleSelect={() => alternar(item.id)} />
-                </div>
-                <NotaDeModelagem item={item} />
-              </div>
+              <CreativeCard
+                key={item.id}
+                creative={item}
+                selected={selecionados.has(item.id)}
+                onToggleSelect={() => alternar(item.id)}
+                footer={<NotaDeModelagem item={item} />}
+              />
             ))}
           </Grade>
           <Pagination page={data.page} pageSize={MODELABLE_PAGE_SIZE} total={data.total} onChange={irPara} />

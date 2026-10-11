@@ -92,10 +92,11 @@ interface SendToPipelineButtonProps {
   creativeId?: number
   productId?: number
   className?: string
+  label?: string
 }
 
 /** Botão "Mandar para a esteira" (dossiê do criativo e cabeçalho do produto). */
-export function SendToPipelineButton({ creativeId, productId, className }: SendToPipelineButtonProps) {
+export function SendToPipelineButton({ creativeId, productId, className, label }: SendToPipelineButtonProps) {
   const { enviar, pendente } = useSendToPipeline()
   return (
     <Button
@@ -106,7 +107,7 @@ export function SendToPipelineButton({ creativeId, productId, className }: SendT
       onClick={() => void enviar({ creativeId, productId })}
     >
       <FlaskConical />
-      Mandar para a esteira
+      {label ?? 'Mandar para a esteira'}
     </Button>
   )
 }

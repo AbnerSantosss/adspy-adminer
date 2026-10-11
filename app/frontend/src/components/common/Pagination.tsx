@@ -16,11 +16,11 @@ export function Pagination({ page, pageSize, total, onChange }: PaginationProps)
   const to = Math.min(total, page * pageSize)
 
   return (
-    <nav aria-label="Paginação" className="flex items-center justify-between gap-3 pt-2">
+    <nav aria-label="Paginação" className="pagination-bar flex items-center justify-between gap-3 pt-2">
       <p className="text-sm text-muted-foreground">
         Mostrando {formatNumber(from)} a {formatNumber(to)} de {formatNumber(total)}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="pagination-controls">
         <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
           <ChevronLeft />
           Anterior

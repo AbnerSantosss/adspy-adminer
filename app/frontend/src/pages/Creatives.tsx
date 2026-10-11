@@ -102,7 +102,7 @@ export default function Creatives() {
   return (
     <div>
       <PageHeader
-        title="Criativos"
+        title="Biblioteca de anúncios"
         description="Os anúncios que mais parecem estar vendendo. Abra um para ver os detalhes e modelar."
       />
 
@@ -112,14 +112,18 @@ export default function Creatives() {
         onValueChange={(v) => atualizar(patchDaAba(v as AbaRapida, filters))}
         className="min-w-0"
       >
-        <TabsList className="h-auto flex-wrap" aria-label="Atalhos de filtro">
+        <div className="max-w-full rounded-xl border bg-card p-2">
+        <TabsList className="creative-tabs h-auto w-full gap-1.5 bg-transparent p-0" aria-label="Atalhos de filtro">
           {ABAS_RAPIDAS.map((a) => (
             <Tooltip key={a.value}>
               <TooltipTrigger asChild>
-                <TabsTrigger value={a.value}>
+                <TabsTrigger
+                  value={a.value}
+                  className="group cursor-pointer gap-1.5 rounded-lg border border-border bg-background/70 px-3 py-2 shadow-sm hover:border-primary/50 hover:bg-accent data-[state=active]:border-primary/60 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                >
                   {a.label}
                   {contagens && typeof contagens[a.value] === 'number' ? (
-                    <span className="ml-1.5 text-xs tabular-nums text-muted-foreground">
+                    <span className="rounded-full border border-current/20 px-1.5 text-xs tabular-nums text-muted-foreground group-data-[state=active]:text-primary">
                       {formatNumber(contagens[a.value])}
                     </span>
                   ) : null}
@@ -129,6 +133,7 @@ export default function Creatives() {
             </Tooltip>
           ))}
         </TabsList>
+        </div>
       </Tabs>
         <RecipesMenu filters={filters} onApply={aplicarReceita} />
       </div>
@@ -238,7 +243,7 @@ export default function Creatives() {
 
 function Grade({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6', className)}>
+    <div className={cn('creative-grid', className)}>
       {children}
     </div>
   )

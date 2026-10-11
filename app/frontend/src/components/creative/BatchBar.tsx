@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Archive, AudioLines, FileOutput, FolderPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { CollectionPicker } from '@/components/creative/CollectionPicker'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PathsDialog } from '@/components/common/PathsDialog'
 import { Button } from '@/components/ui/button'
 import { api, ApiError, apiJson } from '@/lib/api'
@@ -23,6 +24,7 @@ const ROTULO: Record<Acao, { gerundio: string; pronto: string }> = {
 /** Barra fixa no rodapé com as ações em lote. As chamadas são feitas uma a uma, para não sobrecarregar a API. */
 export function BatchBar({ ids, onClear }: BatchBarProps) {
   const [colecaoAberta, setColecaoAberta] = useState(false)
+  const [confirmando, setConfirmando] = useState<Acao | null>(null)
   const [rodando, setRodando] = useState<Acao | null>(null)
   const [caminhos, setCaminhos] = useState<string[]>([])
   const [caminhosAberto, setCaminhosAberto] = useState(false)
@@ -61,6 +63,8 @@ export function BatchBar({ ids, onClear }: BatchBarProps) {
     }
   }
 
+  const quantos = `${formatNumber(ids.length)} ${ids.length === 1 ? 'criativo' : 'criativos'}`
+
   return (
     <>
       <div
@@ -75,11 +79,11 @@ export function BatchBar({ ids, onClear }: BatchBarProps) {
           <FolderPlus />
           Adicionar à coleção
         </Button>
-        <Button variant="outline" size="sm" disabled={rodando !== null} onClick={() => executar('archive')}>
+        <Button variant="outline" size="sm" disabled={rodando !== null} onClick={() => setConfirmando('archive')}>
           <Archive />
           {rodando === 'archive' ? ROTULO.archive.gerundio : 'Arquivar vídeo'}
         </Button>
-        <Button variant="outline" size="sm" disabled={rodando !== null} onClick={() => executar('transcribe')}>
+        <Button variant="outline" size="sm" disabled={rodando !== null} onClick={() => setConfirmando('transcribe')}>
           <AudioLines />
           {rodando === 'transcribe' ? ROTULO.transcribe.gerundio : 'Transcrever'}
         </Button>
@@ -101,6 +105,24 @@ export function BatchBar({ ids, onClear }: BatchBarProps) {
           creativeIds={ids}
         />
       ) : null}
+      <ConfirmDialog
+        open={confirmando !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) setConfirmando(null)
+        }}
+        title={confirmando === 'transcribe' ? `Transcrever ${quantos}?` : `Arquivar o vídeo de ${quantos}?`}
+        description={
+          confirmando === 'transcribe'
+            ? 'A transcrição roda no seu computador, um vídeo por vez e sem custo. Só vale para criativos com vídeo arquivado; os outros são pulados.'
+            : 'Os vídeos são baixados para o seu computador, um por vez, e o storyboard é gerado em seguida. Criativos sem vídeo são pulados.'
+        }
+        confirmLabel={confirmando === 'transcribe' ? 'Transcrever' : 'Arquivar'}
+        onConfirm={() => {
+          const acao = confirmando
+          setConfirmando(null)
+          if (acao) void executar(acao)
+        }}
+      />
       <PathsDialog
         open={caminhosAberto}
         onOpenChange={setCaminhosAberto}

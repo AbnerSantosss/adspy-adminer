@@ -144,7 +144,7 @@ export default function Pipeline() {
                 <header className="flex items-center justify-between gap-2 px-3 py-2.5">
                   <div className="min-w-0">
                     <h2 className="truncate text-sm font-semibold">{etapa.label}</h2>
-                    <p className="truncate text-[11px] text-muted-foreground">{info?.ajuda}</p>
+                    <p className="truncate text-2xs text-muted-foreground">{info?.ajuda}</p>
                   </div>
                   <span className="rounded-full bg-background px-2 py-0.5 text-xs font-semibold tabular-nums">
                     {etapa.cards.length}
@@ -243,7 +243,7 @@ function CartaoDaEsteira({
         <ProductImage src={imagem} alt={titulo} className="size-12" />
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-sm font-semibold leading-snug">{titulo}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-2xs text-muted-foreground">
             {card.product && card.creative
               ? 'Produto e criativo'
               : card.product
@@ -259,7 +259,7 @@ function CartaoDaEsteira({
         <Thermometer temperature={card.product.temperature} band={card.product.band} hideLabel />
       ) : null}
       <div className="flex items-center gap-2">
-        <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', prioridade.classe)}>
+        <span className={cn('rounded-full px-2 py-0.5 text-2xs font-medium', prioridade.classe)}>
           {prioridade.label}
         </span>
       </div>

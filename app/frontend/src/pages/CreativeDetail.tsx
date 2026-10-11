@@ -2,26 +2,36 @@ import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, ExternalLink, FileOutput, FolderPlus, PenLine } from 'lucide-react'
+import {
+  CardsThree,
+  ChartLineUp,
+  FolderPlus as FolderPlusIcon,
+  MagnifyingGlass,
+  Megaphone,
+  Storefront,
+} from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { COR_ANUNCIOS, SeriesChart } from '@/components/charts/SeriesChart'
 import { CopyButton } from '@/components/common/CopyButton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
-import { Skeleton } from '@/components/common/Skeleton'
-import { BadgeSelo } from '@/components/creative/BadgeSelo'
 import { PathsDialog } from '@/components/common/PathsDialog'
+import { Skeleton } from '@/components/common/Skeleton'
 import { AnatomyTab } from '@/components/creative/AnatomyTab'
+import { BadgeSelo } from '@/components/creative/BadgeSelo'
 import { BriefDialog } from '@/components/creative/BriefDialog'
 import { BriefsTab } from '@/components/creative/BriefsTab'
 import { CollectionPicker } from '@/components/creative/CollectionPicker'
 import { CompactCreativeCard } from '@/components/creative/CompactCreativeCard'
+import { CompetitorCreatives } from '@/components/creative/CompetitorCreatives'
 import { FavoriteButton, SendToPipelineButton } from '@/components/creative/CreativeActions'
 import { CreativePlayer, type CreativePlayerHandle } from '@/components/creative/CreativePlayer'
-import { TranscriptTab } from '@/components/creative/TranscriptTab'
-import { FunnelPanel } from '@/components/product/FunnelPanel'
+import { LandingSummary } from '@/components/creative/LandingSummary'
 import { ReachCard } from '@/components/creative/ReachCard'
 import { ScoreBar } from '@/components/creative/ScoreBar'
 import { ScoreBreakdown } from '@/components/creative/ScoreBreakdown'
+import { TranscriptTab } from '@/components/creative/TranscriptTab'
+import { FunnelPanel } from '@/components/product/FunnelPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -36,11 +46,12 @@ import { countryFlag, formatDate, formatName, formatNumber, SEM_DADO } from '@/l
 import { SELOS } from '@/lib/selos'
 import type { AdItem, CreativeListItem } from '@/lib/types'
 
-function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+/** Bloco pequeno "rótulo em cima, valor embaixo" da faixa de números do dossiê. */
+function Numero({ rotulo, children, title }: { rotulo: string; children: React.ReactNode; title?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 text-sm">
-      <dt className="text-muted-foreground">{rotulo}</dt>
-      <dd className="min-w-0 text-right font-medium">{children}</dd>
+    <div className="min-w-0 rounded-md border bg-card px-2.5 py-1.5" title={title}>
+      <dt className="text-2xs uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
+      <dd className="truncate text-sm font-semibold">{children}</dd>
     </div>
   )
 }
@@ -48,7 +59,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode
 function Grade({ itens, vazio }: { itens: CreativeListItem[]; vazio: string }) {
   if (itens.length === 0) return <EmptyState title="Nada por aqui" description={vazio} />
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
       {itens.map((c) => (
         <CompactCreativeCard key={c.id} creative={c} />
       ))}
@@ -89,6 +100,11 @@ function ListaDeAnuncios({ anuncios }: { anuncios: AdItem[] }) {
   )
 }
 
+/**
+ * Dossiê do criativo em uma tela só (sem rolar a página em telas largas):
+ * esquerda, o anúncio (mídia e texto); centro, os números, a página de venda e as abas;
+ * direita, todos os criativos do mesmo concorrente. Cada coluna rola por dentro.
+ */
 export default function CreativeDetail() {
   const { id } = useParams()
   const { data, isPending, isError, error, refetch } = useCreative(id)
@@ -96,10 +112,12 @@ export default function CreativeDetail() {
   const ia = useCreativeAi(id)
   const { situacao: situacaoIa, bloqueada: iaBloqueada } = useAiStatus()
   const playerRef = useRef<CreativePlayerHandle>(null)
+  const painelCentralRef = useRef<HTMLElement>(null)
   const [params, setParams] = useSearchParams()
   const [colecaoAberta, setColecaoAberta] = useState(false)
   const [roteiroAberto, setRoteiroAberto] = useState(false)
   const [fichaAberta, setFichaAberta] = useState(false)
+  const [textoExpandido, setTextoExpandido] = useState(false)
   const [caminhoFicha, setCaminhoFicha] = useState<string[]>([])
   const exportar = useMutation({
     mutationFn: () => apiJson.post<{ path: string; files?: string[] }>(`/creatives/${id}/export`),
@@ -131,10 +149,10 @@ export default function CreativeDetail() {
   }
 
   const voltar = (
-    <Button asChild variant="ghost" size="sm" className="mb-3">
-      <Link to="/criativos">
+    <Button asChild variant="ghost" size="sm" className="-ml-2">
+      <Link to="/criativos" title="Voltar para a lista de criativos" aria-label="Voltar para a lista de criativos">
         <ArrowLeft />
-        Voltar para os criativos
+        Criativos
       </Link>
     </Button>
   )
@@ -154,15 +172,19 @@ export default function CreativeDetail() {
 
   if (isPending) {
     return (
-      <div>
-        {voltar}
-        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <div className="flex flex-col gap-3 min-[1180px]:h-full min-[1180px]:min-h-0">
+        <div className="flex items-center gap-3">
+          {voltar}
+          <Skeleton className="h-6 w-1/3" />
+        </div>
+        <div className="grid gap-4 min-[1180px]:min-h-0 min-[1180px]:flex-1 min-[1180px]:grid-cols-[240px_minmax(320px,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px]">
           <Skeleton className="aspect-[4/5] w-full" />
-          <div className="grid gap-3">
-            <Skeleton className="h-8 w-1/2" />
-            <Skeleton className="h-24 w-full" />
+          <div className="grid content-start gap-3">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-32 w-full" />
             <Skeleton className="h-40 w-full" />
           </div>
+          <Skeleton className="h-64 w-full" />
         </div>
       </div>
     )
@@ -182,27 +204,108 @@ export default function CreativeDetail() {
   const subiuDeNivel = c.peak_badge && c.peak_badge !== c.badge ? SELOS[c.peak_badge] : null
   const midias = data.media ?? []
   const produto = data.product && data.product.id !== undefined ? data.product : null
-  // Anúncio mais recente: leva para a biblioteca oficial.
   const colecoes = data.collections ?? []
   const ehVideo = (c.display_format ?? '').toLowerCase() === 'video' || midias.some((m) => m.kind === 'video')
   const temVideoArquivado = c.media_status === 'full' || midias.some((m) => m.kind === 'video' && !!m.url)
   const motivoIaBloqueada =
     situacaoIa === 'desligada'
-      ? 'A IA está desligada. Falta a chave no arquivo .env.'
+      ? 'A IA está desligada. Configure a chave em Configurações → Inteligência artificial.'
       : situacaoIa === 'teto'
         ? 'O teto mensal de gasto com IA foi atingido.'
         : null
+  // Anúncio mais recente: leva para a biblioteca oficial.
   const maisRecente = [...anuncios].sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? ''))[0]
+  const picoMaior =
+    c.peak_active_ads !== null && c.peak_active_ads !== undefined && c.active_ads !== null && c.peak_active_ads > c.active_ads
+      ? c.peak_active_ads
+      : null
 
   return (
-    <div>
-      {voltar}
+    <div className="flex flex-col gap-3 min-[1180px]:h-full min-[1180px]:min-h-0">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {voltar}
+        <h1 className="min-w-0 max-w-[28rem] truncate text-base font-semibold" title={titulo}>
+          {titulo}
+        </h1>
+        {c.badge ? (
+          <BadgeSelo badge={c.badge} days={c.days_active} variations={c.active_ads} rule={c.score_breakdown?.badge_rule} />
+        ) : (
+          <span className="text-xs text-muted-foreground">Sem selo ainda</span>
+        )}
+        <ScoreBar score={c.score} confidence={c.confidence} breakdown={c.score_breakdown} className="w-40" />
+        {c.is_active ? <Badge variant="success">Ativo</Badge> : <Badge variant="secondary">Pausado</Badge>}
+        {c.not_champion ? <Badge variant="outline">Não campeão</Badge> : null}
+        {colecoes.map((col) => (
+          <Link key={col.id} to={`/colecoes/${col.id}`} title="Coleção">
+            <Badge variant="secondary" className="hover:bg-secondary/70">
+              <FolderPlus className="mr-1 size-3" />
+              {col.name}
+            </Badge>
+          </Link>
+        ))}
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Button variant="outline" size="sm" onClick={exportarFicha} disabled={exportar.isPending}>
+            <FileOutput />
+            {exportar.isPending ? 'Exportando…' : 'Exportar ficha'}
+          </Button>
+          <Button size="sm" onClick={() => setRoteiroAberto(true)}>
+            <PenLine />
+            Modelar
+          </Button>
+        </div>
+      </header>
 
-      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-        <aside className="grid content-start gap-4">
+      <div className="detail-workspace grid gap-4 min-[1180px]:min-h-0 min-[1180px]:flex-1 min-[1180px]:grid-cols-[240px_minmax(320px,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px]">
+        {/* Esquerda: anúncio no formato de uma publicação, como aparece no feed. */}
+        <aside className="grid content-start gap-3 rounded-lg border p-3 min-[1180px]:min-h-0 min-[1180px]:overflow-y-auto min-[1180px]:pr-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="advertiser-avatar" aria-hidden="true">
+              {(pagina?.name ?? 'A').slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
+              {pagina ? (
+                <Link to={`/paginas/${pagina.id}`} className="block truncate text-sm font-semibold hover:underline">
+                  {pagina.name}
+                </Link>
+              ) : (
+                <p className="truncate text-sm font-semibold">Anunciante não identificado</p>
+              )}
+              <p className="text-2xs text-muted-foreground">
+                Anúncio {c.is_active ? 'ativo' : 'pausado'} · {paises.map(countryFlag).join(' ') || 'Meta Ads'}
+              </p>
+            </div>
+            {c.is_active ? <span className="size-2 rounded-full bg-emerald-500" title="Anúncio ativo" /> : null}
+          </div>
+
+          <section className="rounded-lg border bg-background/60 p-3">
+            <div className="mb-1.5 flex items-start justify-between gap-2">
+              <h2 className="break-words text-sm font-semibold leading-snug">{c.title || titulo}</h2>
+              {texto ? <CopyButton text={texto} /> : null}
+            </div>
+            {texto ? (
+              <>
+                <p className={`whitespace-pre-line break-words text-xs leading-relaxed ${textoExpandido ? '' : 'line-clamp-4'}`}>
+                  {texto}
+                </p>
+                {texto.length > 240 ? (
+                  <button
+                    type="button"
+                    aria-expanded={textoExpandido}
+                    onClick={() => setTextoExpandido((aberto) => !aberto)}
+                    className="mt-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    {textoExpandido ? 'Mostrar menos' : 'Ler texto completo'}
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">Este anúncio não tem texto.</p>
+            )}
+          </section>
+
           <CreativePlayer
             ref={playerRef}
-            key={midias.find((m) => m.kind === 'video')?.id ?? 'sem-video'}
+            key={`${c.id}-${midias.find((m) => m.kind === 'video')?.id ?? 'sem-video'}`}
             media={midias}
             thumbUrl={c.thumb_url}
             format={c.display_format}
@@ -211,136 +314,120 @@ export default function CreativeDetail() {
             mediaStatus={c.media_status}
             onArchive={midia.arquivarVideo}
             archiving={midia.arquivando}
+            storyboardCollapsed
           />
 
-          <div className="flex flex-wrap items-center gap-2">
-            {c.is_active ? <Badge variant="success">Ativo</Badge> : <Badge variant="secondary">Pausado</Badge>}
-            {c.not_champion ? <Badge variant="outline">Marcado como não campeão</Badge> : null}
+          <div className="grid grid-cols-2 gap-2">
+            {maisRecente ? (
+              <Button asChild variant="secondary" size="xs" className="h-auto min-h-8 w-full justify-center whitespace-normal px-1 py-1 text-[10px] leading-tight">
+                <a
+                  href={`https://www.facebook.com/ads/library/?id=${encodeURIComponent(maisRecente.ad_archive_id)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Megaphone weight="duotone" />
+                  Biblioteca
+                </a>
+              </Button>
+            ) : (
+              <Button variant="secondary" size="xs" className="w-full" disabled>
+                <Megaphone weight="duotone" />
+                Biblioteca
+              </Button>
+            )}
+            {c.link_url ? (
+              <Button asChild variant="secondary" size="xs" className="h-auto min-h-8 w-full justify-center whitespace-normal px-1 py-1 text-[10px] leading-tight">
+                <a href={c.link_url} target="_blank" rel="noreferrer">
+                  <Storefront weight="duotone" />
+                  Página de venda
+                </a>
+              </Button>
+            ) : (
+              <Button variant="secondary" size="xs" className="w-full" disabled>
+                <Storefront weight="duotone" />
+                Página de venda
+              </Button>
+            )}
           </div>
 
-          <Card>
-            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm">Texto do anúncio</CardTitle>
-              {texto ? <CopyButton text={texto} /> : null}
-            </CardHeader>
-            <CardContent>
-              <p className="whitespace-pre-line break-words text-sm">{texto ?? 'Este anúncio não tem texto.'}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="grid gap-4 pt-6">
-              {c.title ? (
-                <div>
-                  <p className="text-xs text-muted-foreground">Título</p>
-                  <p className="break-words text-sm font-medium">{c.title}</p>
-                </div>
-              ) : null}
-              <dl className="grid gap-2">
-                <Linha rotulo="Botão">{c.cta_text ?? SEM_DADO}</Linha>
-                <Linha rotulo="Formato">{c.display_format ? formatName(c.display_format) : SEM_DADO}</Linha>
-                <Linha rotulo="Dias ativo">{c.days_active !== null ? formatNumber(c.days_active) : SEM_DADO}</Linha>
-                <Linha rotulo="Variações ativas">{c.active_ads !== null ? formatNumber(c.active_ads) : SEM_DADO}</Linha>
-                <Linha rotulo="Países">
-                  {paises.length > 0 ? paises.map((p) => `${countryFlag(p)} ${p}`).join('  ') : SEM_DADO}
-                </Linha>
-                <Linha rotulo="Domínio">
-                  {c.link_url ? (
-                    <a
-                      href={c.link_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 break-all hover:underline"
-                    >
-                      {dominio ?? c.link_url}
-                      <ExternalLink className="size-3 shrink-0" />
-                    </a>
-                  ) : (
-                    (dominio ?? SEM_DADO)
-                  )}
-                </Linha>
-                <Linha rotulo="Página">
-                  {pagina ? (
-                    <Link to={`/paginas/${pagina.id}`} className="hover:underline">
-                      {pagina.name}
-                    </Link>
-                  ) : (
-                    SEM_DADO
-                  )}
-                </Linha>
-                <Linha rotulo="Produto">
-                  {produto?.id !== undefined ? (
-                    <Link to={`/produtos/${produto.id}`} className="hover:underline">
-                      {nomeDoProduto({ id: produto.id, title: produto.title ?? null, domain: produto.domain ?? null })}
-                      {produto.temperature !== null && produto.temperature !== undefined
-                        ? ` · ${Math.round(produto.temperature)} °C`
-                        : ''}
-                    </Link>
-                  ) : (
-                    SEM_DADO
-                  )}
-                </Linha>
-              </dl>
-              {maisRecente ? (
-                <Button asChild variant="outline" size="sm">
-                  <a
-                    href={`https://www.facebook.com/ads/library/?id=${encodeURIComponent(maisRecente.ad_archive_id)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <ExternalLink />
-                    Ver na biblioteca oficial
-                  </a>
-                </Button>
-              ) : null}
-            </CardContent>
-          </Card>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <Badge variant="outline">{c.display_format ? formatName(c.display_format) : 'formato ' + SEM_DADO}</Badge>
+            <Badge variant="outline" title="Texto do botão do anúncio">
+              Botão: {c.cta_text ?? SEM_DADO}
+            </Badge>
+          </div>
+          {produto ? (
+            <p className="truncate border-t pt-2 text-xs text-muted-foreground" title={produto.title ?? undefined}>
+              Produto:{' '}
+              {produto.id !== undefined
+                ? nomeDoProduto({ id: produto.id, title: produto.title ?? null, domain: produto.domain ?? null })
+                : produto.title ?? produto.domain ?? SEM_DADO}
+            </p>
+          ) : null}
         </aside>
 
-        <div className="min-w-0">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            {c.badge ? (
-              <BadgeSelo
-                badge={c.badge}
-                days={c.days_active}
-                variations={c.active_ads}
-                rule={c.score_breakdown?.badge_rule}
-              />
-            ) : (
-              <span className="text-sm text-muted-foreground">Sem selo ainda</span>
-            )}
-            <ScoreBar score={c.score} confidence={c.confidence} breakdown={c.score_breakdown} className="min-w-48" />
-          </div>
-
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <FavoriteButton id={c.id} favorite={c.favorite} withLabel />
-            <Button variant="outline" size="sm" onClick={() => setColecaoAberta(true)}>
-              <FolderPlus />
-              Coleção
-            </Button>
-            <SendToPipelineButton creativeId={c.id} />
-            <Button variant="outline" size="sm" onClick={exportarFicha} disabled={exportar.isPending}>
-              <FileOutput />
-              {exportar.isPending ? 'Exportando…' : 'Exportar ficha'}
-            </Button>
-            <Button size="sm" onClick={() => setRoteiroAberto(true)}>
-              <PenLine />
-              Modelar
-            </Button>
-          </div>
-
-          {colecoes.length > 0 ? (
-            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Nas coleções:</span>
-              {colecoes.map((col) => (
-                <Link key={col.id} to={`/colecoes/${col.id}`}>
-                  <Badge variant="secondary" className="hover:bg-secondary/70">
-                    {col.name}
-                  </Badge>
+        {/* Centro: números, página de venda e abas */}
+        <section ref={painelCentralRef} className="flex min-w-0 flex-col gap-3 min-[1180px]:min-h-0 min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Numero rotulo="Dias ativo">{c.days_active !== null ? formatNumber(c.days_active) : SEM_DADO}</Numero>
+            <Numero
+              rotulo="Variações ativas"
+              title={picoMaior ? `Já chegou a ${formatNumber(picoMaior)} ao mesmo tempo` : undefined}
+            >
+              {c.active_ads !== null ? formatNumber(c.active_ads) : SEM_DADO}
+              {picoMaior ? (
+                <span className="ml-1 text-xs font-normal text-muted-foreground">pico {formatNumber(picoMaior)}</span>
+              ) : null}
+            </Numero>
+            <Numero rotulo="Réplicas" title="Páginas copiando este criativo">
+              {c.replicas !== null && c.replicas !== undefined ? formatNumber(c.replicas) : SEM_DADO}
+            </Numero>
+            <Numero rotulo="Começou em">{c.start_date ? formatDate(c.start_date) : SEM_DADO}</Numero>
+            <Numero rotulo="Países" title={paises.join(', ') || undefined}>
+              {paises.length > 0 ? paises.map((p) => `${countryFlag(p)} ${p}`).join('  ') : SEM_DADO}
+            </Numero>
+            <Numero rotulo="Domínio" title={c.link_url ?? undefined}>
+              {c.link_url ? (
+                <a href={c.link_url} target="_blank" rel="noreferrer" className="hover:underline">
+                  {dominio ?? c.link_url}
+                </a>
+              ) : (
+                (dominio ?? SEM_DADO)
+              )}
+            </Numero>
+            <Numero rotulo="Produto" title={produto?.title ?? undefined}>
+              {produto?.id !== undefined ? (
+                <Link to={`/produtos/${produto.id}`} className="hover:underline">
+                  {nomeDoProduto({ id: produto.id, title: produto.title ?? null, domain: produto.domain ?? null })}
+                  {produto.temperature !== null && produto.temperature !== undefined
+                    ? ` · ${Math.round(produto.temperature)} °C`
+                    : ''}
                 </Link>
-              ))}
-            </div>
-          ) : null}
+              ) : (
+                SEM_DADO
+              )}
+            </Numero>
+            <Numero rotulo="Página" title={pagina?.name}>
+              {pagina ? (
+                <Link to={`/paginas/${pagina.id}`} className="hover:underline">
+                  {pagina.name}
+                </Link>
+              ) : (
+                SEM_DADO
+              )}
+            </Numero>
+          </dl>
+
+          <div>
+            <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Página de venda</h2>
+            <LandingSummary
+              landing={data.landing_page}
+              linkDoAnuncio={c.link_url}
+              onRead={midia.lerPaginaDeVenda}
+              reading={midia.lendo}
+              onVerTudo={() => mudarAba('funil')}
+            />
+          </div>
 
           <Tabs value={aba} onValueChange={mudarAba}>
             <TabsList className="h-auto flex-wrap justify-start">
@@ -409,7 +496,7 @@ export default function CreativeDetail() {
                       <SeriesChart
                         data={pontos}
                         series={[{ key: 'active_ads', label: 'Anúncios ativos', color: COR_ANUNCIOS }]}
-                        height={220}
+                        height={200}
                       />
                     </>
                   )}
@@ -429,11 +516,7 @@ export default function CreativeDetail() {
             </TabsContent>
 
             <TabsContent value="funil">
-              <FunnelPanel
-                landing={data.landing_page}
-                onRead={midia.lerPaginaDeVenda}
-                reading={midia.lendo}
-              />
+              <FunnelPanel landing={data.landing_page} onRead={midia.lerPaginaDeVenda} reading={midia.lendo} />
             </TabsContent>
 
             <TabsContent value="irmaos" className="grid gap-6">
@@ -489,7 +572,80 @@ export default function CreativeDetail() {
               />
             </TabsContent>
           </Tabs>
-        </div>
+        </section>
+
+        {/* Direita: atalhos claros, como no painel de ações da referência, e outros anúncios do concorrente. */}
+        <aside className="flex flex-col gap-3 rounded-lg border p-3 min-[1180px]:min-h-0 min-[1180px]:overflow-hidden">
+          <section className="grid shrink-0 gap-2 rounded-lg border bg-background/60 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ações do anúncio</h2>
+              <span className="text-2xs text-muted-foreground">{c.is_active ? 'Em veiculação' : 'Pausado'}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {pagina ? (
+                <Button
+                  asChild
+                  variant="secondary"
+                  size="sm"
+                  className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50"
+                >
+                  <Link to={`/paginas/${pagina.id}`}>
+                    <MagnifyingGlass weight="duotone" className="size-4 text-primary" />
+                    <span className="min-w-0">Pesquisar anunciante</span>
+                  </Link>
+                </Button>
+              ) : null}
+              {pagina ? (
+                <Button
+                  asChild
+                  variant="secondary"
+                  size="sm"
+                  className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50"
+                >
+                  <Link to={`/criativos?page_id=${pagina.id}&status=all`}>
+                    <CardsThree weight="duotone" className="size-4 text-primary" />
+                    <span className="min-w-0">Anúncios da página</span>
+                  </Link>
+                </Button>
+              ) : null}
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50"
+                onClick={() => setColecaoAberta(true)}
+              >
+                <FolderPlusIcon weight="duotone" className="size-4 text-primary" />
+                <span className="min-w-0">Adicionar à coleção</span>
+              </Button>
+              <FavoriteButton
+                id={c.id}
+                favorite={c.favorite}
+                withLabel
+                className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50"
+              />
+              <SendToPipelineButton
+                creativeId={c.id}
+                label="Pôr na esteira"
+                className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50"
+                onClick={() => {
+                  mudarAba('evidencia')
+                  painelCentralRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+              >
+                <ChartLineUp weight="duotone" className="size-4 text-primary" />
+                <span className="min-w-0">Analisar tráfego</span>
+              </Button>
+            </div>
+          </section>
+          <section className="flex min-h-0 flex-1 flex-col rounded-lg border bg-background/60 p-3">
+            <CompetitorCreatives page={pagina} currentId={c.id} className="h-[28rem] min-[1180px]:h-full" />
+          </section>
+        </aside>
       </div>
 
       <CollectionPicker

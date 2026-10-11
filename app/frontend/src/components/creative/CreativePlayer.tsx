@@ -16,6 +16,8 @@ interface CreativePlayerProps {
   mediaStatus: string | null
   onArchive: () => Promise<unknown> | void
   archiving: boolean
+  /** Storyboard recolhido (clique para abrir), para o texto do anúncio caber na tela. */
+  storyboardCollapsed?: boolean
 }
 
 /** O que o dossiê pode pedir ao player: pular para um instante (storyboard, transcrição, linha do tempo). */
@@ -57,7 +59,7 @@ function ImagensEmCarrossel({ imagens, alt, muted }: { imagens: MediaItem[]; alt
       >
         <ChevronRight className="size-5" />
       </button>
-      <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white">
+      <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-black/70 px-2 py-0.5 text-2xs font-medium text-white">
         {indice + 1} de {imagens.length}
       </span>
     </div>
@@ -69,7 +71,7 @@ function ImagensEmCarrossel({ imagens, alt, muted }: { imagens: MediaItem[]; alt
  * ou a miniatura com o botão "Arquivar vídeo".
  */
 export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerProps>(function CreativePlayer(
-  { media, thumbUrl, format, alt, muted, mediaStatus, onArchive, archiving },
+  { media, thumbUrl, format, alt, muted, mediaStatus, onArchive, archiving, storyboardCollapsed },
   ref,
 ) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -144,7 +146,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
 
       {!temVideo && ehVideo ? (
         <div className="grid gap-1.5 rounded-lg border border-dashed p-3">
-          <JobButton variant="outline" size="sm" busy={archiving} onRun={onArchive} queuedLabel="arquivando…">
+          <JobButton variant="outline" size="sm" busy={archiving} onRun={onArchive}>
             <Film />
             {mediaStatus === 'failed' || videoFalhou ? 'Tentar arquivar de novo' : 'Arquivar vídeo'}
           </JobButton>
@@ -157,8 +159,11 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
       ) : null}
 
       {temVideo && storyboard.length > 0 ? (
-        <div className="grid gap-1.5">
-          <p className="text-sm font-medium">Storyboard</p>
+        <details open={!storyboardCollapsed} className="group grid gap-1.5">
+          <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-medium marker:hidden">
+            <ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+            <span>Storyboard ({storyboard.length} quadros)</span>
+          </summary>
           <p className="text-xs text-muted-foreground">Clique num quadro para ir direto àquele momento do vídeo.</p>
           <ul className="grid grid-cols-3 gap-2" aria-label="Quadros do vídeo">
             {storyboard.map((q, i) => (
@@ -179,12 +184,12 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
                     <Play className="size-6 fill-white text-white" />
                   </span>
                   {q.time_s !== null && q.time_s !== undefined ? (
-                    <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-2xs font-semibold text-white">
                       {formatSeconds(q.time_s)}
                     </span>
                   ) : null}
                   {i < 3 ? (
-                    <span className="absolute right-1 top-1 rounded bg-amber-400 px-1 py-0.5 text-[10px] font-semibold text-amber-950">
+                    <span className="absolute right-1 top-1 rounded bg-amber-400 px-1 py-0.5 text-2xs font-semibold text-amber-950">
                       gancho visual
                     </span>
                   ) : null}
@@ -192,7 +197,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       ) : null}
     </div>
   )

@@ -154,7 +154,7 @@ export default function CollectionDetail() {
         <EmptyState
           icon={FolderOpen}
           title="Esta coleção está vazia"
-          description="Na grade de criativos, abra o menu “⋯” de um cartão e escolha “Adicionar à coleção”. Dá para marcar vários de uma vez."
+          description="Na grade de criativos, abra o menu “Mais ações” (os três pontinhos) de um cartão e escolha “Adicionar à coleção”. Dá para marcar vários de uma vez."
           action={
             <Button asChild>
               <Link to="/criativos">Ir para os criativos</Link>

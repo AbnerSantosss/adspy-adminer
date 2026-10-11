@@ -6,10 +6,13 @@ import { ApiError } from '@/lib/api'
 export function useCreativeActions(id: number) {
   const mutacao = useUpdateCreative()
 
-  async function aplicar(patch: CreativePatch, sucesso: string) {
+  async function aplicar(patch: CreativePatch, sucesso: string, desfazer?: CreativePatch) {
     try {
       await mutacao.mutateAsync({ id, patch })
-      toast.success(sucesso)
+      toast.success(
+        sucesso,
+        desfazer ? { action: { label: 'Desfazer', onClick: () => void aplicar(desfazer, 'Desfeito.') } } : undefined,
+      )
     } catch (err) {
       toast.error(err instanceof ApiError ? err.detail : 'Não consegui salvar a mudança. Tente de novo.')
     }
@@ -28,6 +31,7 @@ export function useCreativeActions(id: number) {
         valor
           ? 'Marcado como “não é campeão”. Ele deixa de receber o selo de campeão.'
           : 'Voltou a poder receber o selo de campeão.',
+        valor ? { not_champion: false } : undefined,
       ),
   }
 }

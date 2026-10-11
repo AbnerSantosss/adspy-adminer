@@ -1,6 +1,6 @@
 ---
 tipo: index
-atualizado: 2026-10-07
+atualizado: 2026-10-10
 ---
 
 # Wiki — Clone Adminer / AdSpy Próprio (Inteligência de Meta Ads)
@@ -74,4 +74,4 @@ Onde estas páginas e as seções 2 e 3 abaixo divergirem, **valem estas**.
   - Repositórios de engenharia reversa da Meta Ad Library no GitHub
   - Documentação do Chrome Extensions Manifest V3
   - Padrões de detecção de checkouts brasileiros (Yampi, CartPanda, Kiwify) e VSLs (PandaVideo, VTurb)
-- **Última Atualização**: 2026-10-07
+- **Última Atualização**: 2026-10-10
