@@ -225,8 +225,8 @@ def test_tick_nao_faz_commit_e_aceita_banco_vazio(db_session):
 
 
 def test_rodizio_no_grupo_quem_nunca_rodou_vai_primeiro(db_session, monkeypatch):
-    """A fatia da LATAM cabe uma palavra só: a de CO (nunca rodou) ganha da de MX (id menor,
-    rodou ontem). Antes, a ordem por id deixava CO/CL/PE/AR sempre para trás."""
+    """A fatia da LATAM cabe uma palavra só: a de CO (nunca rodou) vai à frente da de MX (id
+    menor, rodou ontem). MX também entra hoje pelo piso de uma coleta por país por dia."""
     monkeypatch.setattr(settings, "collect_daily_ad_budget", 2000)  # latam = 25% = 500 anúncios
     mx = Keyword(
         term="faja", country="MX", language="es", max_ads=500, interval_h=24,
@@ -243,8 +243,84 @@ def test_rodizio_no_grupo_quem_nunca_rodou_vai_primeiro(db_session, monkeypatch)
     r = scheduler.tick(db_session, AGORA)
     db_session.commit()
 
-    assert r.keywords == 1
-    jobs = db_session.execute(select(Job)).scalars().all()
-    assert [j.payload for j in jobs] == [{"keyword_id": co.id}]
-    db_session.refresh(mx)
-    assert mx.next_run_at == AGORA - timedelta(hours=1)  # não perdeu a vez: continua devida
+    assert r.keywords == 2
+    jobs = db_session.execute(select(Job).order_by(Job.id)).scalars().all()
+    assert [j.payload for j in jobs] == [{"keyword_id": co.id}, {"keyword_id": mx.id}]
+
+
+def _latam(s, pais: str, qtd: int, *, rodou: datetime | None = None) -> list[Keyword]:
+    """`qtd` palavras do país, todas vencidas com o MESMO `next_run_at` (como as sementes)."""
+    kws = [
+        Keyword(
+            term=f"{pais.lower()}{i}", country=pais, language="es", max_ads=500, interval_h=24,
+            next_run_at=AGORA - timedelta(days=4), last_run_at=rodou,
+        )
+        for i in range(qtd)
+    ]
+    s.add_all(kws)
+    s.commit()
+    return kws
+
+
+def _paises_na_fila(s) -> list[str]:
+    jobs = s.execute(
+        select(Job).where(Job.kind == "collect_keyword").order_by(Job.id)
+    ).scalars().all()
+    return [s.get(Keyword, int(j.payload["keyword_id"])).country for j in jobs]
+
+
+def _cenario_latam(s) -> None:
+    """Cenário de 11/10/2026: MX de id menor e já rodado, CO/CL/PE/AR nunca rodaram, todos com o
+    mesmo `next_run_at`; o desempate por id fazia CO e CL gastarem a fatia antes de PE e AR."""
+    _latam(s, "MX", 7, rodou=AGORA - timedelta(days=4))
+    _latam(s, "CO", 10)
+    _latam(s, "CL", 9)
+    _latam(s, "PE", 9)
+    _latam(s, "AR", 9)
+
+
+def test_fatia_latam_pequena_todo_pais_roda_no_dia(db_session, monkeypatch):
+    """Fatia da LATAM de 500 anúncios (uma palavra só): mesmo assim cada país ganha uma coleta
+    no dia, e PE e AR (ids maiores, nunca rodaram) não ficam de fora."""
+    monkeypatch.setattr(settings, "collect_daily_ad_budget", 2000)  # latam = 25% = 500
+    _cenario_latam(db_session)
+
+    scheduler.tick(db_session, AGORA)
+    db_session.commit()
+    paises = _paises_na_fila(db_session)
+    assert sorted(paises) == ["AR", "CL", "CO", "MX", "PE"]  # um de cada, nenhum repetido
+    assert paises[:3] == ["CO", "CL", "PE"]  # quem nunca rodou vai à frente de MX
+
+    # ticks seguintes no mesmo dia não repetem país: a fatia acabou e todos já tiveram a vez
+    scheduler.tick(db_session, AGORA + timedelta(minutes=1))
+    db_session.commit()
+    assert len(_paises_na_fila(db_session)) == 5
+
+
+def test_fatia_latam_normal_rodizio_por_pais_sem_repetir_antes_da_hora(db_session, monkeypatch):
+    """Fatia padrão (25% de 15 000 = 3 750, cabem 8 palavras de 500): os 5 países entram um de
+    cada antes de algum repetir, e a ordem da fila segue o rodízio."""
+    _cenario_latam(db_session)
+
+    scheduler.tick(db_session, AGORA)
+    db_session.commit()
+    paises = _paises_na_fila(db_session)
+    assert len(paises) == 8  # 7 x 500 = 3 500 < 3 750: a 8.ª ainda entra com o saldo
+    assert set(paises[:5]) == {"MX", "CO", "CL", "PE", "AR"}
+    assert paises[5:] == ["CO", "CL", "PE"]  # segunda volta, na mesma ordem; AR repete amanhã
+
+
+def test_pais_que_ja_rodou_hoje_nao_ganha_piso_de_novo(db_session, monkeypatch):
+    """Com a fatia gasta, só entra pelo piso o país que ainda não teve coleta hoje."""
+    monkeypatch.setattr(settings, "collect_daily_ad_budget", 2000)  # latam = 500
+    pe = _latam(db_session, "PE", 2)
+    ar = _latam(db_session, "AR", 2)
+    db_session.add(CollectRun(kind="keyword", country="PE", keyword_id=pe[0].id,
+                              started_at=AGORA - timedelta(hours=1), status="ok", ads_seen=500))
+    pe[0].next_run_at = AGORA + timedelta(hours=23)
+    db_session.commit()
+
+    scheduler.tick(db_session, AGORA)
+    db_session.commit()
+    assert _paises_na_fila(db_session) == ["AR"]
+    assert db_session.get(Keyword, ar[1].id).next_run_at == AGORA - timedelta(days=4)

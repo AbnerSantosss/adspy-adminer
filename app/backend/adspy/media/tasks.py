@@ -3,8 +3,8 @@
 - `fetch_thumb`: baixa a miniatura de um `MediaAsset`, grava em WebP, calcula o pHash e agrupa;
 - `fetch_media`: baixa o vídeo (HD, senão SD) ou as imagens/cartões do criativo;
 - `make_storyboard`: quadros-chave do vídeo baixado;
-- `promote_media`: decide quem merece mídia completa (selo, página `watch`, favorito);
-- `cleanup_media`: respeita a cota de disco apagando vídeos antigos de criativos pausados;
+- `promote_media`: decide quem merece mídia completa (selo, favorito e, se ligado, página `watch`);
+- `cleanup_media`: respeita a cota de disco apagando primeiro os vídeos de menor selo e nota;
 - `phash_backfill`: pHash das miniaturas já baixadas, sem rede.
 
 Contrato de `media_assets.kind` (position, caminho relativo ao `MEDIA_DIR`):
@@ -19,7 +19,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Callable, Iterable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -30,7 +30,7 @@ from adspy.collector.parse import parse_ad
 from adspy.config import settings
 from adspy.jobs import queue
 from adspy.jobs.handlers import register
-from adspy.jobs.scheduler import get_setting, local_day, utcnow
+from adspy.jobs.scheduler import get_setting, utcnow
 from adspy.media.download import (
     MediaTooLargeError,
     ProbeError,
@@ -63,8 +63,10 @@ FETCH_MEDIA_PRIORITY = 30
 RECOLLECT_DELAY = timedelta(minutes=5)
 MANUAL_RETRY_DELAY = timedelta(minutes=15)
 IMAGE_WIDTH = 1080
-CLEANUP_MIN_PAUSED_DAYS = 60
-DEFAULT_MEDIA_POLICY = {"max_gb": 50, "archive_min_badge": "validado"}
+# `watch_full_media`: baixar o vídeo de TODO criativo de página acompanhada (`tracking='watch'`).
+# Desligado, a página acompanhada segue a regra geral (selo mínimo ou favorito) e o resto é
+# baixado sob demanda pelo play (`POST /creatives/{id}/archive`).
+DEFAULT_MEDIA_POLICY = {"max_gb": 50, "archive_min_badge": "validado", "watch_full_media": False}
 
 Downloader = Callable[[str], bytes]
 FileDownloader = Callable[..., int]
@@ -575,15 +577,19 @@ def promote_media_for(session: Session, creative_ids: Iterable[int]) -> int:
     """Enfileira `fetch_media` para quem merece mídia completa. Devolve quantas tarefas novas.
 
     Merece: criativo qualificado, com `media_status` none/thumb, e (selo >= `archive_min_badge`
-    OU página `watch` OU favorito). Não repete vídeo já apagado pela cota nem link expirado que
-    continua igual. Também reabre a miniatura expirada quando o anúncio trouxe link novo.
+    OU favorito OU página `watch` quando `media_policy.watch_full_media` está ligado; chave
+    ausente vale desligado). Não repete vídeo apagado pela cota (salvo se o criativo chegou ao
+    selo mínimo ou é favorito) nem link expirado que continua igual. Também reabre a miniatura
+    expirada quando o anúncio trouxe link novo.
     """
     ids = sorted({int(i) for i in creative_ids})
     if not ids:
         return 0
-    minimo = badge_rank(str(_media_policy(session).get("archive_min_badge")))
+    politica = _media_policy(session)
+    minimo = badge_rank(str(politica.get("archive_min_badge")))
     if minimo < 0:
         minimo = badge_rank("validado")
+    watch_tudo = politica.get("watch_full_media") is True
     linhas = session.execute(
         select(Creative.id, Creative.badge, Creative.favorite, Creative.media_status, Page.tracking)
         .join(Page, Page.id == Creative.page_id)
@@ -595,14 +601,16 @@ def promote_media_for(session: Session, creative_ids: Iterable[int]) -> int:
         _refresh_expired_thumb(session, cid)
         if media_status not in ("none", "thumb"):
             continue
-        if not (badge_rank(badge) >= minimo or favorito or tracking == "watch"):
+        campeao = badge_rank(badge) >= minimo or favorito
+        if not (campeao or (watch_tudo and tracking == "watch")):
             continue
         apagado = session.execute(
             select(func.count())
             .select_from(MediaAsset)
             .where(MediaAsset.creative_id == cid, MediaAsset.status == "deleted")
         ).scalar_one()
-        if apagado and not favorito:
+        # vídeo apagado pela cota só volta se o criativo subiu ao selo mínimo (ou é favorito)
+        if apagado and not campeao:
             continue
         if _waiting_fresh_link(session, cid):
             continue
@@ -663,6 +671,9 @@ def enqueue_promote_media(session: Session, creative_ids: Iterable[int]) -> bool
 
 # --------------------------------------------------------------------------- cota de disco
 
+CLEANUP_TARGET_RATIO = 0.9  # ao passar do limite, apaga até ficar em 90 % dele (folga)
+CLEANUP_MIN_AGE = timedelta(hours=24)  # vídeo baixado há menos de 24 h nunca é apagado
+
 
 def disk_usage_bytes(session: Session) -> int:
     """Soma dos bytes dos vídeos baixados (`kind='video'`, `status='ok'`)."""
@@ -674,52 +685,192 @@ def disk_usage_bytes(session: Session) -> int:
     return int(total or 0)
 
 
-def cleanup_media_files(session: Session, *, media_dir: Path | str | None = None) -> int:
-    """Apaga vídeos até caber em `media_policy.max_gb`. Devolve quantos vídeos apagou.
+def _min_badge_rank(session: Session) -> int:
+    minimo = badge_rank(str(_media_policy(session).get("archive_min_badge")))
+    return minimo if minimo >= 0 else badge_rank("validado")
 
-    Só mexe em criativos pausados há mais de 60 dias, sem favorito, sem coleção e que nunca
-    foram campeões, dos mais antigos para os mais novos. Miniaturas nunca são apagadas.
+
+def _protected(creative: Creative, minimo: int) -> bool:
+    """Favorito, campeão (algum dia) ou selo (atual ou de pico) >= `archive_min_badge`."""
+    return (
+        bool(creative.favorite)
+        or creative.peak_badge == "campeao"
+        or badge_rank(creative.peak_badge) >= minimo
+        or badge_rank(creative.badge) >= minimo
+    )
+
+
+def _drop_to_thumb(session: Session, creative: Creative) -> None:
+    """Sem vídeo ok sobrando, o criativo deixa de ser 'full' (a miniatura continua)."""
+    if creative.media_status != "full":
+        return
+    resta = session.execute(
+        select(func.count())
+        .select_from(MediaAsset)
+        .where(
+            MediaAsset.creative_id == creative.id,
+            MediaAsset.kind == "video",
+            MediaAsset.status == "ok",
+        )
+    ).scalar_one()
+    if not resta:
+        creative.media_status = "thumb"
+
+
+def mark_missing_videos(
+    session: Session, *, media_dir: Path | str | None = None, dry_run: bool = False
+) -> list[MediaAsset]:
+    """Vídeos `ok` cujo arquivo sumiu do disco viram `failed`. Devolve esses assets.
+
+    `failed` (e não `expired`) porque o link não foi testado: se o criativo ainda merece mídia,
+    `promote_media` pode baixar de novo. Com `dry_run` só lista. Não faz commit.
     """
-    limite = int(float(_media_policy(session).get("max_gb") or 0) * 1024**3)
-    uso = disk_usage_bytes(session)
-    if uso <= limite:
-        log.info("cleanup_media: %s bytes em vídeo, dentro do limite de %s", uso, limite)
-        return 0
     base = media_base(media_dir)
-    corte = local_day() - timedelta(days=CLEANUP_MIN_PAUSED_DAYS)
-    candidatos = session.execute(
+    assets = session.execute(
+        select(MediaAsset).where(MediaAsset.kind == "video", MediaAsset.status == "ok")
+    ).scalars().all()
+    sumidos = [a for a in assets if not (a.path and (base / a.path).is_file())]
+    n = len(sumidos)
+    total = sum(int(a.bytes or 0) for a in sumidos)
+    for asset in sumidos:
+        if not dry_run:
+            asset.status = "failed"
+            session.flush()
+            creative = session.get(Creative, asset.creative_id)
+            if creative is not None:
+                _drop_to_thumb(session, creative)
+    if n:
+        log.warning(
+            "cleanup_media: %s vídeo(s) registrado(s) como baixado(s) sem arquivo no disco "
+            "(%s bytes)%s", n, total, " [simulação]" if dry_run else "; marcados como failed",
+        )
+    return sumidos
+
+
+def cleanup_candidates(
+    session: Session, *, now: datetime | None = None
+) -> list[tuple[MediaAsset, Creative]]:
+    """Vídeos que a cota pode apagar, na ordem em que serão apagados.
+
+    Protegidos (nunca entram): favorito, criativo em alguma coleção, campeão algum dia, selo
+    atual ou de pico igual ou acima de `media_policy.archive_min_badge`, e vídeo baixado há
+    menos de 24 horas. Ordem: criativos pausados primeiro (pausa mais antiga antes), depois os
+    ativos; dentro de cada grupo, menor nota primeiro e, empatando, o download mais antigo.
+    """
+    minimo = _min_badge_rank(session)
+    corte = (now or utcnow()) - CLEANUP_MIN_AGE
+    linhas = session.execute(
         select(MediaAsset, Creative)
         .join(Creative, Creative.id == MediaAsset.creative_id)
         .where(
             MediaAsset.kind == "video",
             MediaAsset.status == "ok",
-            Creative.is_active.is_(False),
-            Creative.inactive_since.is_not(None),
-            Creative.inactive_since < corte,
             Creative.favorite.is_(False),
             Creative.peak_badge != "campeao",
+            MediaAsset.downloaded_at.is_(None) | (MediaAsset.downloaded_at < corte),
             ~select(CollectionItem.creative_id)
             .where(CollectionItem.creative_id == Creative.id)
             .exists(),
         )
-        .order_by(Creative.inactive_since, MediaAsset.id)
+        .order_by(
+            Creative.is_active,
+            Creative.inactive_since.asc().nulls_last(),
+            Creative.score,
+            MediaAsset.downloaded_at.asc().nulls_first(),
+            MediaAsset.id,
+        )
     ).all()
-    apagados = 0
+    return [(a, c) for a, c in linhas if not _protected(c, minimo)]
+
+
+def run_media_cleanup(
+    session: Session,
+    *,
+    media_dir: Path | str | None = None,
+    dry_run: bool = False,
+    now: datetime | None = None,
+    all_candidates: bool = False,
+) -> dict:
+    """Mantém os vídeos dentro de `media_policy.max_gb`. Devolve um resumo (dict).
+
+    1. vídeos `ok` sem arquivo no disco viram `failed` (deixam de contar no uso);
+    2. se o uso passou do limite, apaga candidatos (`cleanup_candidates`) até ficar em
+       `CLEANUP_TARGET_RATIO` (90 %) do limite, para não voltar a estourar no dia seguinte.
+    Com `all_candidates=True` apaga TODOS os candidatos, sem olhar a cota nem parar nos 90 %
+    (uso pontual: rebaixar à miniatura os vídeos fracos já baixados).
+    Miniaturas, imagens e quadros nunca são apagados. Com `dry_run=True` nada muda (nem no
+    disco nem no banco): o resumo diz o que seria feito. Não faz commit.
+    """
+    politica = _media_policy(session)
+    limite = int(float(politica.get("max_gb") or 0) * 1024**3)
+    alvo = int(limite * CLEANUP_TARGET_RATIO)
+    sumidos = mark_missing_videos(session, media_dir=media_dir, dry_run=dry_run)
+    bytes_sem_arquivo = sum(int(a.bytes or 0) for a in sumidos)
+    uso_inicial = disk_usage_bytes(session) - (bytes_sem_arquivo if dry_run else 0)
+    ids_sumidos = {a.id for a in sumidos}
+    candidatos = [
+        (a, c) for a, c in cleanup_candidates(session, now=now) if a.id not in ids_sumidos
+    ]
+    resumo = {
+        "dry_run": dry_run,
+        "all_candidates": all_candidates,
+        "limit_bytes": limite,
+        "target_bytes": alvo,
+        "missing_files": len(sumidos),
+        "missing_bytes": bytes_sem_arquivo,
+        "usage_before_bytes": uso_inicial,
+        "candidates": len(candidatos),
+        "candidates_bytes": sum(int(a.bytes or 0) for a, _ in candidatos),
+        "deleted": 0,
+        "deleted_bytes": 0,
+        "usage_after_bytes": uso_inicial,
+        "reached_target": uso_inicial <= limite,
+    }
+    if uso_inicial <= limite and not all_candidates:
+        log.info("cleanup_media: %s bytes em vídeo, dentro do limite de %s", uso_inicial, limite)
+        return resumo
+    base = media_base(media_dir)
+    uso = uso_inicial
+    apagados = liberados = 0
     for asset, creative in candidatos:
-        if uso <= limite:
+        if uso <= alvo and not all_candidates:
             break
-        if asset.path:
-            (base / asset.path).unlink(missing_ok=True)
-        uso -= int(asset.bytes or 0)
-        asset.status = "deleted"
-        if creative.media_status == "full":
-            creative.media_status = "thumb"
+        tamanho = int(asset.bytes or 0)
+        if not dry_run:
+            if asset.path:
+                (base / asset.path).unlink(missing_ok=True)
+            asset.status = "deleted"
+            session.flush()
+            _drop_to_thumb(session, creative)
+        uso -= tamanho
+        liberados += tamanho
         apagados += 1
-    log.info("cleanup_media: %s vídeo(s) apagado(s); uso final %s bytes", apagados, uso)
-    return apagados
+    resumo.update(
+        deleted=apagados, deleted_bytes=liberados, usage_after_bytes=uso,
+        reached_target=uso <= alvo,
+    )
+    if uso > alvo and not all_candidates:
+        log.warning(
+            "cleanup_media: os vídeos que a política permite apagar não bastam: uso final %s "
+            "bytes, alvo %s (o resto é de favoritos, coleções ou selo >= %s)",
+            uso, alvo, politica.get("archive_min_badge"),
+        )
+    log.info(
+        "cleanup_media: %s vídeo(s) %s (%s bytes); uso final %s bytes%s",
+        apagados, "seriam apagados" if dry_run else "apagado(s)", liberados, uso,
+        " [simulação]" if dry_run else "",
+    )
+    return resumo
+
+
+def cleanup_media_files(
+    session: Session, *, media_dir: Path | str | None = None, dry_run: bool = False
+) -> int:
+    """Atalho de `run_media_cleanup`: devolve quantos vídeos apagou (ou apagaria)."""
+    return run_media_cleanup(session, media_dir=media_dir, dry_run=dry_run)["deleted"]
 
 
 @register("cleanup_media")
 def cleanup_media(session: Session, payload: dict) -> None:
-    """Handler da fila `media`: payload `{}`."""
-    cleanup_media_files(session)
+    """Handler da fila `media`: payload `{}` (ou `{"dry_run": true}` para só simular)."""
+    run_media_cleanup(session, dry_run=bool(payload.get("dry_run")))

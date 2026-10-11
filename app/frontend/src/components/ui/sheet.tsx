@@ -31,7 +31,10 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
       onCloseAutoFocus={(evento) => {
         onCloseAutoFocus?.(evento)
         const alvo = anterior.current
-        if (!evento.defaultPrevented && alvo?.isConnected && alvo !== document.body) alvo.focus()
+        if (!evento.defaultPrevented && alvo?.isConnected && alvo !== document.body) {
+          evento.preventDefault()
+          alvo.focus()
+        }
       }}
       {...props}
     >

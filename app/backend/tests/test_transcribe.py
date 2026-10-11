@@ -49,6 +49,7 @@ def modelo_com_fala():
 @pytest.fixture
 def sem_ffmpeg(monkeypatch):
     chamadas = []
+    monkeypatch.setattr(tr, "has_audio_stream", lambda video: True)  # sem ffprobe
 
     def falso(video, wav):
         chamadas.append((str(video), str(wav)))
@@ -325,3 +326,121 @@ def test_enqueue_transcriptions_so_selo_validado_com_video_e_sem_transcricao(
     assert enqueue_transcriptions(db_session) == 0  # dedupe: já está na fila
     assert enqueue_transcriptions(db_session, [teste.id]) == 0
     assert enqueue_transcriptions(db_session, []) == 0
+
+
+# ------------------------------------------------------------------ vídeo sem áudio
+
+SEM_STREAM = (
+    "[out#0/wav @ 0x5581] Output file does not contain any stream\n"
+    "Error opening output file /tmp/adspy-audio-x/audio.wav."
+)
+
+
+def _proc(returncode=0, stdout="", stderr=""):
+    return SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
+
+
+def test_has_audio_stream_le_a_resposta_do_ffprobe(monkeypatch):
+    comandos = []
+
+    def roda(saida):
+        def falso(cmd, **kw):
+            comandos.append(cmd)
+            if isinstance(saida, Exception):
+                raise saida
+            return saida
+
+        return falso
+
+    monkeypatch.setattr(tr.subprocess, "run", roda(_proc(stdout="1\n")))
+    assert tr.has_audio_stream("v.mp4") is True
+    assert comandos[0][0] == "ffprobe" and "-select_streams" in comandos[0]
+    monkeypatch.setattr(tr.subprocess, "run", roda(_proc(stdout="")))
+    assert tr.has_audio_stream("v.mp4") is False  # leu o vídeo e não achou faixa de áudio
+    monkeypatch.setattr(tr.subprocess, "run", roda(_proc(returncode=1, stderr="Invalid data")))
+    assert tr.has_audio_stream("v.mp4") is None  # não deu para saber
+    monkeypatch.setattr(tr.subprocess, "run", roda(FileNotFoundError("ffprobe")))
+    assert tr.has_audio_stream("v.mp4") is None
+
+
+def test_extract_audio_reconhece_video_sem_audio_pela_mensagem(monkeypatch, tmp_path):
+    monkeypatch.setattr(tr.subprocess, "run", lambda cmd, **kw: _proc(234, stderr=SEM_STREAM))
+    with pytest.raises(tr.NoAudioError):
+        tr.extract_audio(tmp_path / "v.mp4", tmp_path / "a.wav")
+
+    monkeypatch.setattr(tr.subprocess, "run", lambda cmd, **kw: _proc(1, stderr="moov atom"))
+    with pytest.raises(tr.TranscribeError) as erro:
+        tr.extract_audio(tmp_path / "v.mp4", tmp_path / "a.wav")
+    assert not isinstance(erro.value, tr.NoAudioError)  # outras falhas continuam sendo erro
+
+
+def test_transcribe_file_sem_audio_pelo_ffprobe_nem_chama_o_whisper(monkeypatch, tmp_path):
+    monkeypatch.setattr(tr, "has_audio_stream", lambda video: False)
+
+    def nao_pode(*a, **kw):
+        raise AssertionError("não devia extrair áudio de vídeo mudo")
+
+    monkeypatch.setattr(tr, "extract_audio", nao_pode)
+    modelo = modelo_com_fala()
+    res = tr.transcribe_file(tmp_path / "v.mp4", model=modelo)
+    assert res.no_audio is True and res.text == "" and res.segments == []
+    assert res.language is None and modelo.chamadas == []
+
+
+def test_transcribe_file_sem_audio_pela_mensagem_do_ffmpeg(monkeypatch, tmp_path):
+    monkeypatch.setattr(tr, "has_audio_stream", lambda video: None)  # ffprobe não respondeu
+    monkeypatch.setattr(tr.subprocess, "run", lambda cmd, **kw: _proc(234, stderr=SEM_STREAM))
+    modelo = modelo_com_fala()
+    res = tr.transcribe_file(tmp_path / "v.mp4", model=modelo)
+    assert res.no_audio is True and res.text == "" and modelo.chamadas == []
+
+
+def test_transcribe_creative_sem_audio_grava_vazio_e_marca(db_session, midia, monkeypatch):
+    monkeypatch.setattr(tr, "has_audio_stream", lambda video: False)
+    c = _criativo(db_session)
+    _video(db_session, midia, c)
+
+    assert tr.transcribe_creative(db_session, c.id, model=modelo_com_fala()) == "no_audio"
+    db_session.commit()
+    a = db_session.get(CreativeAnalysis, c.id)
+    assert a.no_audio is True and a.transcript == "" and a.segments == []
+    assert a.language is None and a.transcribed_at is not None
+    assert tr.already_transcribed(db_session, c.id)  # não volta para a fila automática
+
+    # se o arquivo for trocado por um com áudio, a marca sai
+    monkeypatch.setattr(tr, "has_audio_stream", lambda video: True)
+    monkeypatch.setattr(tr, "extract_audio", lambda v, w: Path(w).write_bytes(b"RIFF"))
+    assert tr.transcribe_creative(db_session, c.id, model=modelo_com_fala()) == "ok"
+    assert db_session.get(CreativeAnalysis, c.id).no_audio is False
+
+
+def test_handler_transcribe_video_sem_audio_termina_com_sucesso(
+    db_session, test_sessionmaker, midia, monkeypatch
+):
+    monkeypatch.setattr(worker, "SessionLocal", test_sessionmaker)
+    monkeypatch.setattr(tr, "has_audio_stream", lambda video: None)
+    monkeypatch.setattr(tr.subprocess, "run", lambda cmd, **kw: _proc(234, stderr=SEM_STREAM))
+    monkeypatch.setattr(tr, "get_model", modelo_com_fala)
+    handlers.load_all()
+    c = _criativo(db_session)
+    _video(db_session, midia, c)
+    job = queue.enqueue(db_session, "analyze", "transcribe", {"creative_id": c.id},
+                        dedupe_key=f"transcribe:{c.id}")
+    db_session.commit()
+    job_id = job.id
+
+    assert worker.process_one(["analyze"]) is True
+
+    db_session.expire_all()
+    feito = db_session.get(Job, job_id)
+    assert feito.status == "done" and not feito.last_error
+    assert db_session.get(CreativeAnalysis, c.id).no_audio is True
+
+
+def test_api_expoe_no_audio_no_dossie(client, db_session):
+    c = _criativo(db_session)
+    db_session.add(CreativeAnalysis(creative_id=c.id, transcript="", segments=[],
+                                    no_audio=True, transcribed_at=datetime.now(UTC)))
+    db_session.commit()
+    d = client.get(f"/api/creatives/{c.id}").json()
+    assert d["analysis"]["no_audio"] is True and d["analysis"]["transcript"] == ""

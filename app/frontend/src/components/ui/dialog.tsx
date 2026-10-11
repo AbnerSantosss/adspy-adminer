@@ -21,11 +21,26 @@ const DialogOverlay = React.forwardRef<
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 /**
+ * Para onde o foco deve voltar. Se a janela foi aberta por um item de menu (Radix DropdownMenu), o
+ * item some junto com o menu; nesse caso o alvo é o botão que abriu o menu, que o Radix liga ao
+ * menu por `aria-labelledby`.
+ */
+function alvoDoFoco(ativo: Element | null): HTMLElement | null {
+  if (!(ativo instanceof HTMLElement)) return null
+  const menu = ativo.closest<HTMLElement>('[role="menu"][aria-labelledby]')
+  if (menu) {
+    const gatilho = document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
+    if (gatilho) return gatilho
+  }
+  return ativo
+}
+
+/**
  * Guarda quem tinha o foco quando a janela abriu. Só é montado com a janela aberta e anota já no
  * primeiro desenho, antes de qualquer `autoFocus` de campo levar o foco embora.
  */
 function GuardaFoco({ alvoRef }: { alvoRef: React.MutableRefObject<HTMLElement | null> }) {
-  const [anterior] = React.useState(() => document.activeElement as HTMLElement | null)
+  const [anterior] = React.useState(() => alvoDoFoco(document.activeElement))
   React.useEffect(() => {
     alvoRef.current = anterior
   }, [alvoRef, anterior])
@@ -51,7 +66,11 @@ const DialogContent = React.forwardRef<
       onCloseAutoFocus={(evento) => {
         onCloseAutoFocus?.(evento)
         const alvo = anterior.current
-        if (!evento.defaultPrevented && alvo?.isConnected && alvo !== document.body) alvo.focus()
+        if (!evento.defaultPrevented && alvo?.isConnected && alvo !== document.body) {
+          // Impede o Radix de levar o foco depois para o item de menu, que já não existe.
+          evento.preventDefault()
+          alvo.focus()
+        }
       }}
       {...props}
     >

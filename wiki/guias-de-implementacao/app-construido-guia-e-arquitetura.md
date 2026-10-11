@@ -1,7 +1,7 @@
 ---
 tipo: guia
 status: v1
-atualizado: 2026-10-08
+atualizado: 2026-10-11
 tags: [app, guia, arquitetura, docker, como-usar, fases-1-a-5]
 fontes: [plano-de-implementacao, plano-backend, plano-frontend, app/README.md]
 ---
@@ -104,7 +104,7 @@ Vale para todas as telas (desde 09/10/2026, polimento com o plugin impeccable): 
 3. Criativo novo e qualificado ganha miniatura e leitura da página de venda (checkout, plataforma, preço, player de VSL, pixels).
 4. Página com funil de venda detectado vira **acompanhada automaticamente** (bola de neve, teto de 150), com coleta completa.
 5. A coleta completa de página é a única que prova pausa de criativo.
-6. Notas, selos e temperatura são recalculados. Criativo com selo Validado ou superior ganha vídeo arquivado, storyboard, captura da página e transcrição.
+6. Notas, selos e temperatura são recalculados. Criativo com selo Validado ou superior (ou favorito) ganha vídeo baixado, storyboard, captura da página e transcrição. Os demais ficam só com a miniatura: o vídeo é baixado **sob demanda** pelo botão de play na grade ou no dossiê (desde 11/10/2026; antes, páginas acompanhadas baixavam todos os vídeos, o que encheu o disco; isso agora é o interruptor "Baixar todos os vídeos das páginas acompanhadas" em Configurações → Mídia, desligado por padrão). A limpeza de cota apaga vídeos de criativos sem favorito, fora de coleção e abaixo de Validado, respeitando 24 h após o download; `python -m adspy.media.cleanup_cmd` simula e `--apply` apaga.
 7. Com chave de IA, o usuário pede a anatomia e o roteiro modelado; sem chave, o resto funciona e os botões de IA explicam como ligar.
 8. A ficha em `.md` sai em `app/data/export/` (ou na pasta do Obsidian, quando o usuário escolher).
 

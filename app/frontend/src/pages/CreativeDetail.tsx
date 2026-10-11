@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import {
@@ -44,11 +44,18 @@ import { useAiStatus } from '@/hooks/useAiStatus'
 import { useCreativeAi } from '@/hooks/useCreativeAi'
 import { useCreativeMedia } from '@/hooks/useCreativeMedia'
 import { useCreative } from '@/hooks/useCreatives'
+import { useScrollFade } from '@/hooks/useScrollFade'
 import { ApiError, apiJson } from '@/lib/api'
 import { nomeDoProduto } from '@/lib/products'
 import { formatDate, formatName, formatNumber, SEM_DADO } from '@/lib/format'
 import { SELOS } from '@/lib/selos'
 import type { AdItem, CreativeListItem } from '@/lib/types'
+import { cn } from '@/lib/utils'
+
+/** Contagem curta para a aba: até 99 o número, acima disso "99+" (cabe na largura de dois dígitos e um sinal). */
+function contagemCurta(n: number): string {
+  return n > 99 ? '99+' : String(n)
+}
 
 /**
  * Moldura e grade do dossiê, usadas tanto no esqueleto de carregamento quanto no conteúdo, para
@@ -147,6 +154,9 @@ export default function CreativeDetail() {
   const [fichaAberta, setFichaAberta] = useState(false)
   const [textoExpandido, setTextoExpandido] = useState(false)
   const [caminhoFicha, setCaminhoFicha] = useState<string[]>([])
+  // "Baixar e assistir" clicado aqui: o vídeo toca sozinho quando chegar.
+  const [querAssistir, setQuerAssistir] = useState(false)
+  const [guardarAbas, esmaecerAbas] = useScrollFade<HTMLDivElement>()
   const exportar = useMutation({
     mutationFn: () => apiJson.post<{ path: string; files?: string[] }>(`/creatives/${id}/export`),
   })
@@ -159,10 +169,30 @@ export default function CreativeDetail() {
     setParams(novo, { replace: true })
   }
 
-  /** Pula o vídeo do painel para o instante. Sem vídeo arquivado, explica o que fazer. */
+  // Play automático: pedido aqui ("Baixar e assistir") ou pelo play da grade (`?play=1`).
+  const tocarSozinho = querAssistir || params.get('play') === '1'
+  const jaTocou = useCallback(() => {
+    setQuerAssistir(false)
+    setParams(
+      (atual) => {
+        if (!atual.has('play')) return atual
+        const novo = new URLSearchParams(atual)
+        novo.delete('play')
+        return novo
+      },
+      { replace: true },
+    )
+  }, [setParams])
+
+  function baixarEAssistir() {
+    setQuerAssistir(true)
+    return midia.arquivarVideo()
+  }
+
+  /** Pula o vídeo do painel para o instante. Sem vídeo baixado, explica o que fazer. */
   function irPara(segundos: number) {
     const ok = playerRef.current?.seek(segundos) ?? false
-    if (!ok) toast.info('Arquive o vídeo (coluna da esquerda) para poder pular até esse momento.')
+    if (!ok) toast.info('Baixe o vídeo (play na coluna da esquerda) para poder pular até esse momento.')
     return ok
   }
 
@@ -226,6 +256,7 @@ export default function CreativeDetail() {
   const anuncios = data.ads ?? []
   const irmaos = data.siblings ?? []
   const replicas = data.replicas ?? []
+  const totalDeIrmaos = irmaos.length + replicas.length
   const pontos = snapshots.map((s) => ({ day: s.day, active_ads: s.is_active ? s.active_ads : 0 }))
   const dominio = c.domain ?? c.product?.domain ?? null
   const titulo = c.title?.trim() || `Criativo ${id}`
@@ -303,7 +334,7 @@ export default function CreativeDetail() {
                 {paises.length > 0 ? <CountryTags codes={paises} max={6} /> : 'Meta Ads'}
               </p>
             </div>
-            {c.is_active ? <span className="size-2 rounded-full bg-emerald-500" title="Anúncio ativo" /> : null}
+            {c.is_active ? <span className="size-2 rounded-full bg-success" title="Anúncio ativo" /> : null}
           </div>
 
           <section className="rounded-lg border bg-background/60 p-3">
@@ -341,8 +372,10 @@ export default function CreativeDetail() {
             alt={texto?.slice(0, 80) ?? titulo}
             muted={!c.is_active}
             mediaStatus={c.media_status}
-            onArchive={midia.arquivarVideo}
+            onArchive={baixarEAssistir}
             archiving={midia.arquivando}
+            autoPlay={tocarSozinho}
+            onAutoPlayed={jaTocou}
             storyboardCollapsed
           />
 
@@ -460,15 +493,27 @@ export default function CreativeDetail() {
 
           <Tabs value={aba} onValueChange={mudarAba}>
             {/* De 1280 a 1535 px o centro é estreito: abas em 12 px e com menos respiro, para caberem em uma
-                linha em 1366 px; de 1280 a 1339 px o rótulo mais longo ainda encurta para "Irmãos". */}
-            <TabsList className="h-auto flex-wrap justify-start [&>button]:px-2.5 xl:[&>button]:px-1.5 xl:[&>button]:text-xs 2xl:[&>button]:px-2.5 2xl:[&>button]:text-sm">
+                linha em 1366 px; de 1280 a 1339 px o rótulo mais longo ainda encurta para "Irmãos". A
+                contagem vai sem parênteses e para em "99+" (a dica mostra o número inteiro). Se mesmo
+                assim não couber, a faixa nunca quebra: rola de lado, com a borda esmaecida. */}
+            <TabsList
+              ref={guardarAbas}
+              className={cn(
+                'h-auto max-w-full flex-nowrap justify-start overflow-x-auto [&>button]:px-2.5 xl:[&>button]:px-1.5 xl:[&>button]:text-xs 2xl:[&>button]:px-2.5 2xl:[&>button]:text-sm',
+                esmaecerAbas,
+              )}
+            >
               <TabsTrigger value="evidencia">Evidência</TabsTrigger>
               <TabsTrigger value="funil">Funil</TabsTrigger>
-              <TabsTrigger value="irmaos" title="Irmãos e réplicas" className="gap-1">
+              <TabsTrigger
+                value="irmaos"
+                title={`Irmãos e réplicas: ${formatNumber(totalDeIrmaos)}`}
+                className="gap-1"
+              >
                 <span>
                   Irmãos<span className="xl:hidden min-[1340px]:inline"> e réplicas</span>
                 </span>
-                <span>({formatNumber(irmaos.length + replicas.length)})</span>
+                <span className="text-2xs tabular-nums opacity-75">{contagemCurta(totalDeIrmaos)}</span>
               </TabsTrigger>
               <TabsTrigger value="anatomia">Anatomia</TabsTrigger>
               <TabsTrigger value="transcricao">Transcrição</TabsTrigger>

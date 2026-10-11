@@ -18,10 +18,10 @@ import { formatBytes, formatGb, nomeDaFila, nomeDaTarefa } from '@/lib/ops'
 import { cn } from '@/lib/utils'
 
 const COR_PONTO: Record<CorSaude, string> = {
-  verde: 'bg-emerald-500',
-  amarelo: 'bg-amber-500',
-  vermelho: 'bg-red-500',
-  cinza: 'bg-zinc-400',
+  verde: 'bg-success',
+  amarelo: 'bg-aviso',
+  vermelho: 'bg-perigo',
+  cinza: 'bg-muted-foreground',
 }
 
 function erroDe(err: unknown, padrao: string): string {
@@ -149,13 +149,13 @@ export function HealthTab() {
                   className={cn(
                     'flex items-start gap-2 rounded-md border px-3 py-2 text-sm',
                     a.level === 'erro'
-                      ? 'border-red-500/40 bg-red-500/5'
-                      : 'border-amber-500/40 bg-amber-500/5',
+                      ? 'border-perigo/40 bg-perigo/5'
+                      : 'border-aviso/40 bg-aviso/5',
                   )}
                 >
                   <Warning
                     weight="duotone"
-                    className={cn('mt-0.5 size-4 shrink-0', a.level === 'erro' ? 'text-red-500' : 'text-amber-500')}
+                    className={cn('mt-0.5 size-4 shrink-0', a.level === 'erro' ? 'text-perigo' : 'text-aviso')}
                     aria-hidden="true"
                   />
                   <span>{a.message}</span>
@@ -182,7 +182,7 @@ export function HealthTab() {
           </Linha>
           <Linha rotulo="Falhas seguidas">{health.failing_streak ?? 0}</Linha>
           {emPausa && pausa ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-500/40 bg-red-500/5 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-perigo/40 bg-perigo/5 px-3 py-2">
               <span>
                 Coleta pausada até <strong>{formatDateTime(pausa)}</strong>.
               </span>
@@ -410,7 +410,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode
 
 function Barra({ pct, rotulo }: { pct: number | null; rotulo: string }) {
   if (pct === null) return null
-  const cor = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
+  const cor = pct >= 90 ? 'bg-perigo' : pct >= 70 ? 'bg-aviso' : 'bg-success'
   return (
     <div
       role="progressbar"

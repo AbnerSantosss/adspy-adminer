@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MicrophoneSlash, Waveform } from '@phosphor-icons/react'
+import { MicrophoneSlash, SpeakerSlash, Waveform } from '@phosphor-icons/react'
 import { CopyButton } from '@/components/common/CopyButton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { JobButton } from '@/components/common/JobButton'
@@ -36,7 +36,9 @@ export function TranscriptTab({
   const original = analysis?.transcript?.trim() || null
   const portugues = analysis?.transcript_pt?.trim() || null
   const segmentos = (analysis?.segments ?? []).filter((s) => s.text?.trim())
-  const jaTranscreveu = !!analysis?.transcribed_at
+  const semAudio = analysis?.no_audio === true
+  // Vídeo sem faixa de áudio conta como transcrição concluída, mesmo sem data registrada.
+  const jaTranscreveu = !!analysis?.transcribed_at || semAudio
 
   if (!original && !(jaTranscreveu && !transcrevendo)) {
     if (!ehVideo) {
@@ -55,20 +57,32 @@ export function TranscriptTab({
         description={
           temVideoArquivado
             ? 'A transcrição roda no seu computador, sem custo. Depois dela dá para clicar numa frase e o vídeo pula para o momento.'
-            : 'Arquive o vídeo primeiro (botão na coluna da esquerda). A transcrição é feita em cima do arquivo guardado no seu computador.'
+            : 'Baixe o vídeo primeiro (play na coluna da esquerda). A transcrição é feita em cima do arquivo guardado no seu computador.'
         }
         action={
           <JobButton
             busy={transcrevendo}
             queuedLabel={transcrevendo ? 'Processando…' : 'Na fila…'}
             disabled={!temVideoArquivado || enfileirando}
-            title={temVideoArquivado ? undefined : 'Arquive o vídeo antes de transcrever.'}
+            title={temVideoArquivado ? undefined : 'Baixe o vídeo antes de transcrever.'}
             onRun={onTranscrever}
           >
             <Waveform weight="duotone" />
             Transcrever
           </JobButton>
         }
+      />
+    )
+  }
+
+  if (!original && semAudio) {
+    return (
+      <EmptyState
+        icon={SpeakerSlash}
+        title="Vídeo sem áudio"
+        description={`Este vídeo não tem faixa de som: só imagem e texto na tela. Não há fala para transcrever${
+          analysis?.transcribed_at ? ` (conferido em ${formatDateTime(analysis.transcribed_at)})` : ''
+        }. Para modelar, use o storyboard e o texto do anúncio.`}
       />
     )
   }

@@ -77,6 +77,17 @@ TIMEZONES = {
     "FR": "Europe/Paris",
 }
 
+# Memória do Chromium: sem GPU, um só processo de renderer, heap do V8 limitado.
+CHROMIUM_ARGS = [
+    "--disable-gpu",
+    "--disable-dev-shm-usage",
+    "--renderer-process-limit=1",
+    "--js-flags=--max-old-space-size=2048",
+    "--disable-extensions",
+    "--disable-background-networking",
+]
+BLOCKED_RESOURCES = {"image", "media", "font"}
+
 # Frases (em minúsculas) que indicam bloqueio, em qualquer página.
 BLOCK_TEXT_HARD = (
     "temporariamente bloqueado",
@@ -448,7 +459,10 @@ class MetaBrowserCollector:
         page = None
         try:
             with sync_playwright() as pw:
-                browser = pw.chromium.launch(headless=self.headless)
+                browser = pw.chromium.launch(
+                    headless=self.headless,
+                    args=CHROMIUM_ARGS,  # limita memória do renderer
+                )
                 try:
                     ua = self.user_agent or (
                         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -459,6 +473,14 @@ class MetaBrowserCollector:
                         timezone_id=TIMEZONES.get(country.upper(), "America/Sao_Paulo"),
                         viewport={"width": 1366, "height": 900},
                         user_agent=ua,
+                    )
+                    # imagens/vídeos/fontes não entram na extração (só o JSON do GraphQL);
+                    # bloqueá-los evita que o renderer passe de GBs em rolagens longas.
+                    context.route(
+                        "**/*",
+                        lambda route: route.abort()
+                        if route.request.resource_type in BLOCKED_RESOURCES
+                        else route.continue_(),
                     )
                     page = context.new_page()
                     page.on("response", on_response)

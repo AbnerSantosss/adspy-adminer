@@ -40,9 +40,9 @@ export function AiStatusCard() {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="flex items-center gap-2 font-medium">
           {ai.enabled ? (
-            <CheckCircle weight="duotone" className="size-4 text-emerald-500" />
+            <CheckCircle weight="duotone" className="size-4 text-success" />
           ) : (
-            <XCircle weight="duotone" className="size-4 text-red-500" />
+            <XCircle weight="duotone" className="size-4 text-perigo" />
           )}
           {ai.enabled ? 'IA ligada' : 'IA desligada'}
         </p>
@@ -82,7 +82,7 @@ export function AiStatusCard() {
             <div
               className={cn(
                 'h-full rounded-full transition-[width]',
-                ai.cap_reached ? 'bg-red-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500',
+                ai.cap_reached ? 'bg-perigo' : pct >= 80 ? 'bg-aviso' : 'bg-success',
               )}
               style={{ width: `${pct}%` }}
             />

@@ -44,7 +44,7 @@ function Crescimento({ delta }: { delta: number | null }) {
   if (delta === null || delta === undefined) return <SemDado />
   if (delta === 0) return <span className="text-muted-foreground">0</span>
   return (
-    <span className={cn('font-medium', delta > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive')}>
+    <span className={cn('font-medium', delta > 0 ? 'text-success' : 'text-destructive')}>
       {delta > 0 ? '+' : '−'}
       {formatNumber(Math.abs(delta))}
     </span>

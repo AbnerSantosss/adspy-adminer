@@ -166,13 +166,23 @@ Feita por um orquestrador em Fable 5.1 com executores em Opus 5.5, a pedido do u
 
 ---
 
-## 7. O que continua aberto
+## 7. O que continua aberto (atualizado em 11/10/2026, manhã)
+
+Os quatro itens técnicos desta lista (foco do teclado, cores fixas, folga das abas, toque em tablet) foram resolvidos na terceira rodada; veja a seção 8. Fica:
 
 - **Nome único do app** (decisão do usuário).
 - **Tons dos selos no tema claro:** foram escolhidos tons escuros para dar leitura; é questão de gosto (5 linhas `--selo-*` em `index.css`).
-- "Adicionar à coleção" aberto pelo menu do cartão: ao fechar, o foco do teclado não volta ao cartão.
-- Ícones e blocos que ainda usam cor fixa do Tailwind (coração vermelho, avisos, etiquetas da anatomia em `lib/anatomy.ts`): não são texto; padronizar por variável é trabalho à parte.
-- Abas do dossiê em 1280 px têm só 10 px de folga; uma contagem de 3 dígitos em "Irmãos (N)" pode quebrar a linha.
-- Área de toque de 44 px vale só abaixo de 640 px; tablet com toque fica como antes.
 - O projeto não tem `PRODUCT.md` nem `DESIGN.md` para o Impeccable (`/impeccable init` cria os dois, com perguntas ao usuário).
-- Não conferido: Firefox e Safari; a animação dos pontos do banner em movimento.
+- Não conferido: Firefox e Safari reais; a animação dos pontos do banner em movimento.
+
+## 8. Terceira rodada (11/10/2026, manhã): o que restava da seção 7
+
+Feita por um orquestrador em Fable 5.1 com um executor em Opus 5.5. Conferida com build e lint (0 erros, 0 avisos).
+
+- **Foco do teclado:** ao fechar qualquer diálogo ou a gaveta do menu, o foco volta ao botão que abriu (`components/ui/dialog.tsx` e `sheet.tsx`). Resolve o caso "Adicionar à coleção" pelo menu do cartão.
+- **Cores fixas trocadas por variáveis:** novos tokens `success`, `aviso`, `perigo`, `quente` e `favorito` e as cores das etiquetas da anatomia em `src/index.css` e `tailwind.config.ts`; `lib/anatomy.ts`, `pipeline.ts`, `products.ts`, `selos.ts`, `yield.ts` e os componentes de criativo, produto, coleta e configurações passaram a usá-los. Tema claro e escuro.
+- **Abas do dossiê:** não quebram linha em nenhuma largura; contagens acima de 99 mostram "99+"; entre 1280 e 1535 px as abas ficam compactas. Em 1280 px (Chromium) sobram cerca de 5 px de folga.
+- **Toque em tablet:** variante `toque:` do Tailwind (`pointer: coarse`) no lugar de "abaixo de 640 px"; área de 44 px em qualquer tela com toque.
+- **Vídeo sem áudio:** a aba Transcrição mostra "Vídeo sem áudio" quando o backend marca `no_audio` (veja [[log]], entrada de 11/10 sobre transcrição).
+- **Erro corrigido no caminho:** resumo da página de venda (`LandingSummary.tsx`) quebrava em um caso de dado ausente.
+- **Não conferido:** Firefox e Safari reais (só os motores do Playwright); a animação dos pontos do banner em movimento.

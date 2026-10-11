@@ -12,13 +12,15 @@ interface CreativeThumbProps {
   /** Texto do bloco quando não há imagem (padrão: nome do formato). */
   emptyLabel?: string
   className?: string
+  /** Esconde o ícone de play decorativo (quem usa põe um botão de play de verdade por cima). */
+  hidePlay?: boolean
 }
 
 /**
  * Miniatura 4:5 por padrão (a proporção pode ser trocada pelo `className`).
  * Se faltar ou falhar, mostra um bloco neutro com o ícone do formato (nunca a imagem quebrada).
  */
-export function CreativeThumb({ src, format, alt, muted, emptyLabel, className }: CreativeThumbProps) {
+export function CreativeThumb({ src, format, alt, muted, emptyLabel, className, hidePlay }: CreativeThumbProps) {
   const [falhou, setFalhou] = useState(false)
   const [srcAnterior, setSrcAnterior] = useState(src)
   if (src !== srcAnterior) {
@@ -48,7 +50,7 @@ export function CreativeThumb({ src, format, alt, muted, emptyLabel, className }
           <span className="text-xs">{emptyLabel ?? (f ? formatName(f) : 'Sem imagem')}</span>
         </div>
       )}
-      {ehVideo && src && !falhou ? (
+      {ehVideo && src && !falhou && !hidePlay ? (
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <span className="flex size-10 items-center justify-center rounded-full bg-black/55 text-white">
             <Play weight="duotone" className="size-5 translate-x-0.5" aria-hidden="true" />

@@ -62,6 +62,7 @@ Onde estas páginas e as seções 2 e 3 abaixo divergirem, **valem estas**.
 
 ### 4. Referências e Fontes
 - [[links-e-fontes-pesquisadas]] — Catálogo de links oficiais do Adminer, repositórios open-source no GitHub (`MetaAdsCollector`, `curl_cffi`, Apify) e documentações técnicas.
+- [Especialista em Docker](<../../Especialistas/05 - Especialista em Docker/wiki/index.md>) — Wiki irmã (fora deste vault) com Docker Desktop no Windows, Compose, Postgres, Playwright em contêiner, backup, limpeza de disco e o caso deste app (`casos/adspy-adminer-abner`). Criada em 11/10/2026.
 
 ---
 

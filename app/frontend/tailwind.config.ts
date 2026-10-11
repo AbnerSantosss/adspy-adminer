@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss'
+import plugin from 'tailwindcss/plugin'
 
 const config: Config = {
   darkMode: 'class',
@@ -45,7 +46,28 @@ const config: Config = {
           muted: 'hsl(var(--hero-muted))',
           border: 'hsl(var(--hero-border))',
         },
+        // Cores de estado ligadas ao tema (index.css): escuras no claro, claras no escuro.
         success: 'hsl(var(--success))',
+        aviso: {
+          DEFAULT: 'hsl(var(--aviso))',
+          foreground: 'hsl(var(--aviso-foreground))',
+        },
+        perigo: 'hsl(var(--perigo))',
+        quente: 'hsl(var(--quente))',
+        favorito: 'hsl(var(--favorito))',
+        // Blocos da estrutura do anúncio (aba Anatomia), sempre com `text-bloco-foreground`.
+        bloco: {
+          foreground: 'hsl(var(--bloco-foreground))',
+          gancho: 'hsl(var(--bloco-gancho))',
+          problema: 'hsl(var(--bloco-problema))',
+          solucao: 'hsl(var(--bloco-solucao))',
+          prova: 'hsl(var(--bloco-prova))',
+          oferta: 'hsl(var(--bloco-oferta))',
+          garantia: 'hsl(var(--bloco-garantia))',
+          urgencia: 'hsl(var(--bloco-urgencia))',
+          chamada: 'hsl(var(--bloco-chamada))',
+          outro: 'hsl(var(--bloco-outro))',
+        },
         selo: {
           // Ligadas ao tema (index.css): no claro são mais escuras, para o texto do selo ter contraste.
           campeao: 'hsl(var(--selo-campeao) / <alpha-value>)',
@@ -88,7 +110,13 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // `toque:` vale no celular (até 639 px) e em qualquer tela cuja entrada principal é o dedo (tablet).
+    // Mesma condição do `.tap-44` em index.css.
+    plugin(({ addVariant }) => {
+      addVariant('toque', '@media (max-width: 639px), (pointer: coarse)')
+    }),
+  ],
 }
 
 export default config

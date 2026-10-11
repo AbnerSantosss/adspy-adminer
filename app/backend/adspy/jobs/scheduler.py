@@ -10,7 +10,8 @@
 - prioridade: páginas `watch` (10), palavras-chave (50), páginas `auto` (100);
 - fatia por mercado (plano v3, A-02): o orçamento diário das palavras-chave é dividido entre os
   grupos de mercado na proporção de `settings.collect_market_weights`; grupo que já usou a
-  fatia do dia espera o dia seguinte, sem tirar a vez dos outros;
+  fatia do dia espera o dia seguinte, sem tirar a vez dos outros. Dentro do grupo as palavras
+  entram em rodízio por país, e todo país ativo tem ao menos uma coleta por dia (piso);
 - tarefas diárias (§12.3): `rollup_day`, `revalidate_landings` e `cleanup_media` uma vez por dia
   civil, fora da janela e do orçamento (não leem a Meta); a chave `daily_tasks_last_run` em
   `settings` guarda o último dia;
@@ -33,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from adspy.config import settings
 from adspy.jobs import queue
-from adspy.markets import DEFAULT_MARKET_WEIGHTS, GROUPS, group_of
+from adspy.markets import DEFAULT_MARKET_WEIGHTS, GROUPS, group_of, normalize_country
 from adspy.models import CollectRun, Job, Keyword, Page, Setting
 
 log = logging.getLogger(__name__)
@@ -291,9 +292,8 @@ def market_usage_today(session: Session, now: datetime | None = None) -> dict[st
     return uso
 
 
-def _reserved_by_group(session: Session) -> dict[str, int]:
-    """Anúncios já prometidos a tarefas de palavra-chave que ainda estão na fila ou rodando."""
-    reservado = dict.fromkeys(GROUPS, 0)
+def _queued_keywords(session: Session) -> list[tuple[str, int]]:
+    """(país, max_ads) de cada tarefa de palavra-chave que ainda está na fila ou rodando."""
     ids = [
         int(v)
         for v in session.execute(
@@ -304,19 +304,56 @@ def _reserved_by_group(session: Session) -> dict[str, int]:
         if v and str(v).isdigit()
     ]
     if not ids:
-        return reservado
-    for pais, max_ads in session.execute(
-        select(Keyword.country, Keyword.max_ads).where(Keyword.id.in_(ids))
+        return []
+    por_id = {
+        kid: (normalize_country(pais), int(max_ads or 0))
+        for kid, pais, max_ads in session.execute(
+            select(Keyword.id, Keyword.country, Keyword.max_ads).where(Keyword.id.in_(ids))
+        )
+    }
+    return [por_id[i] for i in ids if i in por_id]
+
+
+def _keyword_runs_today(session: Session, now: datetime) -> dict[str, int]:
+    """Coletas de palavra-chave que terminaram hoje (ok ou parcial), contadas por país."""
+    tz = get_tz()
+    inicio, fim = _day_bounds(local_day(now, tz), tz)
+    vez: dict[str, int] = {}
+    for pais, n in session.execute(
+        select(CollectRun.country, func.count())
+        .where(
+            CollectRun.keyword_id.is_not(None),
+            CollectRun.status.in_(("ok", "partial")),
+            CollectRun.started_at >= inicio,
+            CollectRun.started_at < fim,
+        )
+        .group_by(CollectRun.country)
     ):
-        reservado[group_of(pais)] += int(max_ads or 0)
-    return reservado
+        c = normalize_country(pais)
+        vez[c] = vez.get(c, 0) + int(n)
+    return vez
 
 
 def _enqueue_keywords(session: Session, now: datetime) -> int:
+    """Enfileira as palavras-chave vencidas, em rodízio por país dentro da fatia do grupo.
+
+    - Rodízio por país: a cada passo vai o país com MENOS vezes hoje (coletas feitas + tarefas na
+      fila); no empate, o que tem a palavra mais "atrasada" (nunca rodou, depois quem rodou há
+      mais tempo, depois `next_run_at`, depois id). Assim MX, CO, CL, PE e AR entram um de cada
+      antes de algum repetir, e a ordem das tarefas na fila segue o mesmo rodízio.
+    - Fatia do grupo: enquanto sobra saldo, entra mais uma palavra (estouro máximo de um
+      `max_ads`, como antes).
+    - Piso de um por país: país do grupo que ainda não teve nenhuma vez hoje entra mesmo com a
+      fatia do grupo gasta, desde que o grupo tenha peso maior que zero. Garante ao menos uma
+      coleta por dia para cada país ativo (antes PE e AR ficavam dias sem rodar).
+    """
     limites = market_budgets(session)
-    usado = market_usage_today(session, now)
-    reservado = _reserved_by_group(session)
-    resta = {g: limites[g] - usado[g] - reservado[g] for g in GROUPS}
+    resta = {g: limites[g] - u for g, u in market_usage_today(session, now).items()}
+    vez = _keyword_runs_today(session, now)
+    for pais, max_ads in _queued_keywords(session):
+        resta[group_of(pais)] -= max_ads
+        vez[pais] = vez.get(pais, 0) + 1
+
     alvos = (
         session.execute(
             select(Keyword)
@@ -324,8 +361,6 @@ def _enqueue_keywords(session: Session, now: datetime) -> int:
                 Keyword.active.is_(True),
                 or_(Keyword.next_run_at.is_(None), Keyword.next_run_at <= now),
             )
-            # rodízio: quem nunca rodou vai primeiro, depois quem rodou há mais tempo. Sem isso,
-            # as palavras de id menor (MX) gastavam a fatia do grupo e CO/CL/PE/AR nunca rodavam.
             .order_by(
                 Keyword.last_run_at.asc().nulls_first(),
                 Keyword.next_run_at.asc().nulls_first(),
@@ -335,11 +370,24 @@ def _enqueue_keywords(session: Session, now: datetime) -> int:
         .scalars()
         .all()
     )
+    ordem = {kw.id: i for i, kw in enumerate(alvos)}
+    por_pais: dict[str, list[Keyword]] = {}
+    for kw in alvos:  # cada país mantém a ordem do rodízio das suas palavras
+        por_pais.setdefault(normalize_country(kw.country), []).append(kw)
+
     n = 0
-    for kw in alvos:
-        grupo = group_of(kw.country)
-        if resta[grupo] <= 0:  # a fatia do grupo acabou hoje: a palavra espera, sem perder a vez
+    while por_pais:
+        pais = min(por_pais, key=lambda c: (vez.get(c, 0), ordem[por_pais[c][0].id]))
+        grupo = group_of(pais)
+        piso = vez.get(pais, 0) == 0 and limites[grupo] > 0
+        if resta[grupo] <= 0 and not piso:
+            # fatia do grupo gasta e o país já teve a vez hoje: as palavras esperam, sem perder
+            # a vez (continuam vencidas e voltam no próximo tick ou no dia seguinte)
+            del por_pais[pais]
             continue
+        kw = por_pais[pais].pop(0)
+        if not por_pais[pais]:
+            del por_pais[pais]
         job = queue.enqueue(
             session, QUEUE_COLLECT, "collect_keyword", {"keyword_id": kw.id},
             dedupe_key=f"collect_keyword:{kw.id}", priority=PRIORITY_KEYWORD,
@@ -348,6 +396,7 @@ def _enqueue_keywords(session: Session, now: datetime) -> int:
             # recuperação de atraso: conta a partir de agora, não da data perdida
             kw.next_run_at = now + timedelta(hours=kw.interval_h)
             resta[grupo] -= int(kw.max_ads or 0)
+            vez[pais] = vez.get(pais, 0) + 1
             n += 1
     return n
 

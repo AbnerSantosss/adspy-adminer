@@ -14,11 +14,11 @@ export function ErrorState({ message, onRetry, className }: ErrorStateProps) {
     <div
       role="alert"
       className={cn(
-        'flex flex-col items-center justify-center gap-3 rounded-lg border border-red-500/30 bg-red-500/5 px-6 py-12 text-center',
+        'flex flex-col items-center justify-center gap-3 rounded-lg border border-perigo/30 bg-perigo/5 px-6 py-12 text-center',
         className,
       )}
     >
-      <div className="flex size-12 items-center justify-center rounded-full bg-red-500/10 text-red-500">
+      <div className="flex size-12 items-center justify-center rounded-full bg-perigo/10 text-perigo">
         <Warning weight="duotone" className="size-6" />
       </div>
       <h2 className="text-base font-semibold">Algo deu errado</h2>

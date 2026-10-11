@@ -70,7 +70,7 @@ export function useCreativeAi(id: string | number | undefined) {
     const agora = { transcrevendo, analisando, modelando }
     if (antes.transcrevendo && !transcrevendo) {
       if (feitoTranscricao(consulta.data)) {
-        toast.success('Transcrição pronta.')
+        toast.success(consulta.data?.analysis?.no_audio ? 'Pronto: o vídeo não tem áudio, só imagem e texto na tela.' : 'Transcrição pronta.')
         qc.invalidateQueries({ queryKey: ['creatives'] })
       } else {
         toast.info('A transcrição está demorando. Volte aqui em alguns minutos.')

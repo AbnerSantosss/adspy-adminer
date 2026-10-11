@@ -225,6 +225,17 @@ def test_sem_fala_detectada(db_session, dirs):
     assert "Nenhuma fala detectada no vídeo." in res.path.read_text(encoding="utf-8")
 
 
+def test_video_sem_audio(db_session, dirs):
+    media, export = dirs
+    creative = make_creative(db_session)
+    db_session.add(CreativeAnalysis(creative_id=creative.id, transcript="", no_audio=True,
+                                    transcribed_at=NOW))
+    db_session.commit()
+    res = export_creative(db_session, creative.id, export_dir=export, media_dir=media, now=NOW)
+    texto = res.path.read_text(encoding="utf-8")
+    assert "Vídeo sem áudio" in texto and "Nenhuma fala detectada" not in texto
+
+
 def test_criativo_inexistente(db_session, dirs):
     media, export = dirs
     with pytest.raises(LookupError):

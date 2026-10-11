@@ -51,7 +51,7 @@ function Numero({ valor }: { valor: number | null }) {
 function CartaoDeMercado({ m }: { m: MarketUsage }) {
   const pct = m.budget > 0 ? Math.min(100, Math.round((m.used / m.budget) * 100)) : 0
   return (
-    <li className={cn('grid gap-1.5 rounded-lg border bg-card p-3 text-sm', m.stale && 'border-amber-500/50')}>
+    <li className={cn('grid gap-1.5 rounded-lg border bg-card p-3 text-sm', m.stale && 'border-aviso/50')}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{m.label}</span>
         <CountryTags codes={m.countries} />
@@ -77,7 +77,7 @@ function CartaoDeMercado({ m }: { m: MarketUsage }) {
         {formatNumber(m.ads_7d)} anúncios lidos em 7 dias
       </p>
       {m.stale ? (
-        <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+        <p className="text-xs font-medium text-aviso">
           Tem palavra-chave ligada, mas nada foi lido em 7 dias.
         </p>
       ) : null}

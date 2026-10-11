@@ -127,6 +127,11 @@ def build_messages(
         if idioma:
             cab += f" — idioma detectado: {idioma}"
         partes.append(cab + "\n" + transcricao)
+    elif analysis is not None and analysis.no_audio:
+        partes.append(
+            "## Transcrição do vídeo\n(o vídeo não tem áudio: a mensagem está no texto do anúncio "
+            "e no texto mostrado na tela, que você não vê; baseie-se no texto do anúncio)"
+        )
     else:
         partes.append("## Transcrição do vídeo\n(não há transcrição: sem vídeo ou sem fala)")
 

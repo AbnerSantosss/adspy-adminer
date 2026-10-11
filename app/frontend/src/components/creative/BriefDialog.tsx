@@ -79,7 +79,7 @@ export function BriefDialog({
         </DialogHeader>
 
         {bloqueio ? (
-          <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+          <p role="alert" className="rounded-md border border-aviso/40 bg-aviso/10 px-3 py-2 text-sm">
             {bloqueio}{' '}
             {motivoIaBloqueada ? (
               <Link to="/config" className="font-medium underline" onClick={() => onOpenChange(false)}>

@@ -113,7 +113,8 @@ _index = _static_dir / "index.html"
 if _index.is_file():
     _assets = _static_dir / "assets"
     if _assets.is_dir():
-        # Os arquivos de /assets levam hash no nome (Vite): versão nova, nome novo. Cache longo é seguro.
+        # Os arquivos de /assets levam hash no nome (Vite): versão nova, nome novo.
+        # Cache longo é seguro.
         app.mount("/assets", MediaFiles(directory=str(_assets)), name="assets")
 
     @app.get("/{full_path:path}", include_in_schema=False)

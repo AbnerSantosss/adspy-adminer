@@ -96,7 +96,7 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
       {landing.cloaker_suspect ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-700 dark:text-red-300"
+          className="flex items-start gap-2 rounded-lg border border-perigo/40 bg-perigo/10 px-3 py-2.5 text-sm text-perigo"
         >
           <ShieldWarning weight="duotone" className="mt-0.5 size-4 shrink-0" />
           <p>
@@ -115,9 +115,9 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
       {falhou ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2.5 text-sm"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-perigo/30 bg-perigo/5 px-3 py-2.5 text-sm"
         >
-          <Warning weight="duotone" className="size-4 shrink-0 text-red-500" />
+          <Warning weight="duotone" className="size-4 shrink-0 text-perigo" />
           <p className="min-w-0 flex-1">
             Não consegui ler esta página
             {landing.http_status ? ` (a página respondeu com o código ${landing.http_status})` : ''}.

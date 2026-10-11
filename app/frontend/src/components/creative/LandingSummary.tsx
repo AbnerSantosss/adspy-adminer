@@ -36,7 +36,8 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 py-3 text-sm">
         <FileMagnifyingGlass weight="duotone" className="size-5 shrink-0 text-muted-foreground" />
-        <p className="min-w-0 flex-1 text-muted-foreground">
+        {/* `basis-56`: sem uma base, o texto encolhia até uma palavra por linha em vez de quebrar a fila. */}
+        <p className="min-w-0 flex-1 basis-56 text-muted-foreground">
           A página de venda ainda não foi lida. Ao ler, o sistema descobre preço, checkout, plataforma e tira uma
           captura.
         </p>
@@ -127,7 +128,7 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
       </div>
 
       {landing.cloaker_suspect ? (
-        <p className="flex items-start gap-1.5 rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1.5 text-xs text-red-700 dark:text-red-300">
+        <p className="flex items-start gap-1.5 rounded-md border border-perigo/40 bg-perigo/10 px-2 py-1.5 text-xs text-perigo">
           <ShieldWarning weight="regular" className="mt-0.5 size-3.5 shrink-0" />
           Suspeita de cloaker: a página que o robô viu pode ser diferente da que o público vê.
         </p>
@@ -138,7 +139,7 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
         </p>
       ) : null}
       {falhou ? (
-        <p className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
+        <p className="flex items-center gap-1.5 text-xs text-perigo">
           <Warning weight="regular" className="size-3.5" /> Não consegui ler esta página
           {landing.http_status ? ` (código ${landing.http_status})` : ''}.
         </p>

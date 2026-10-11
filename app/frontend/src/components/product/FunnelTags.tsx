@@ -49,7 +49,7 @@ export function FunnelTags({ funnel, fallbackCheckout, className }: FunnelTagsPr
       {funnel?.cloaker_suspect ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-2xs font-medium leading-4 text-red-600 dark:text-red-400">
+            <span className="inline-flex items-center gap-1 rounded-full border border-perigo/40 bg-perigo/10 px-2 py-0.5 text-2xs font-medium leading-4 text-perigo">
               <ShieldWarning weight="bold" className="size-3" />
               Suspeita de cloaker
             </span>

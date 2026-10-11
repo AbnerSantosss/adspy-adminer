@@ -346,7 +346,7 @@ def _promover(db, ids):
     return sorted(j.payload["creative_id"] for j in jobs(db, "fetch_media"))
 
 
-def test_promote_media_regras_de_selo_watch_e_favorito(db_session, midia):
+def test_promote_media_regras_de_selo_e_favorito_sem_watch(db_session, midia):
     pg = _page(db_session)
     watch = _page(db_session, "watch", nome="W")
     teste = _creative(db_session, pg, "a", raw=raw_video(), badge="teste")
@@ -365,12 +365,32 @@ def test_promote_media_regras_de_selo_watch_e_favorito(db_session, midia):
     todos = [teste, validado, campeao, ascensao, favorito, de_watch, nao_qualif, ja_full, falhou]
 
     ids = _promover(db_session, [c.id for c in todos])
-    assert ids == sorted(c.id for c in (validado, campeao, ascensao, favorito, de_watch))
+    # página acompanhada com selo teste NÃO baixa: `watch_full_media` vem desligado
+    assert ids == sorted(c.id for c in (validado, campeao, ascensao, favorito))
     for j in jobs(db_session, "fetch_media"):
         assert j.queue == "media" and j.priority == 30
         assert j.dedupe_key == f"fetch_media:{j.payload['creative_id']}"
     # repetir não duplica (dedupe)
     assert _promover(db_session, [c.id for c in todos]) == ids
+
+
+def test_promote_media_pagina_watch_so_baixa_tudo_com_watch_full_media(db_session, midia):
+    pg = _page(db_session)
+    watch = _page(db_session, "watch", nome="W")
+    de_watch = _creative(db_session, watch, "a", raw=raw_video(), badge="teste")
+    avulso = _creative(db_session, pg, "b", raw=raw_video(), badge="teste")
+    campeao_watch = _creative(db_session, watch, "c", raw=raw_video(), badge="campeao")
+    todos = [de_watch.id, avulso.id, campeao_watch.id]
+
+    # política antiga gravada no banco, sem a chave: vale desligado
+    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "validado"})
+    db_session.commit()
+    assert _promover(db_session, todos) == [campeao_watch.id]
+
+    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "validado",
+                                             "watch_full_media": True})
+    db_session.commit()
+    assert _promover(db_session, todos) == sorted([de_watch.id, campeao_watch.id])
 
 
 def test_promote_media_usa_o_selo_minimo_da_configuracao(db_session, midia):
@@ -385,8 +405,10 @@ def test_promote_media_usa_o_selo_minimo_da_configuracao(db_session, midia):
 
 
 def test_promote_media_nao_repete_video_apagado_nem_link_expirado_igual(db_session, midia):
-    pg = _page(db_session)
-    apagado = _creative(db_session, pg, "a", raw=raw_video(), badge="campeao",
+    pg = _page(db_session, "watch")
+    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "validado",
+                                             "watch_full_media": True})
+    apagado = _creative(db_session, pg, "a", raw=raw_video(), badge="teste",
                         media_status="thumb")
     db_session.add(MediaAsset(creative_id=apagado.id, kind="video", position=0,
                               status="deleted", path="x/video-0.mp4"))
@@ -400,6 +422,34 @@ def test_promote_media_nao_repete_video_apagado_nem_link_expirado_igual(db_sessi
                               status="expired", source_url="https://cdn/velho.mp4"))
     db_session.commit()
     assert _promover(db_session, [apagado.id, igual.id, novo.id]) == [novo.id]
+
+
+def test_promote_media_video_apagado_volta_quando_o_criativo_sobe_de_selo(db_session, midia):
+    pg = _page(db_session)
+    c = _creative(db_session, pg, "a", raw=raw_video(), badge="validado", media_status="thumb")
+    db_session.add(MediaAsset(creative_id=c.id, kind="video", position=0,
+                              status="deleted", path="x/video-0.mp4"))
+    db_session.commit()
+    assert _promover(db_session, [c.id]) == [c.id]
+
+
+def test_fetch_media_manual_baixa_qualquer_selo_e_fica_protegido_24h(db_session, midia):
+    base, _ = midia
+    pg = _page(db_session, "watch")
+    c = _creative(db_session, pg, "a", raw=raw_video(), badge="teste", media_status="failed")
+    db_session.add(MediaAsset(creative_id=c.id, kind="video", position=0,
+                              status="deleted", path="x/video-0.mp4"))
+    db_session.commit()
+    assert mt.fetch_media_creative(db_session, c.id, manual=True) == "full"
+    db_session.commit()
+    db_session.refresh(c)
+    (video,) = assets(db_session, c.id, "video")
+    assert c.media_status == "full" and video.status == "ok"
+    assert (base / video.path).is_file()
+    # baixado agora: a limpeza não apaga nas próximas 24 h, nem com --all-candidates
+    assert mt.cleanup_candidates(db_session) == []
+    depois = datetime.now(UTC) + timedelta(hours=25)
+    assert [a.id for a, _ in mt.cleanup_candidates(db_session, now=depois)] == [video.id]
 
 
 def test_promote_media_reabre_miniatura_expirada_com_link_novo(db_session, midia):
@@ -526,50 +576,199 @@ def test_cleanup_media_dentro_do_limite_nao_apaga(db_session, midia):
     assert a.status == "ok" and (base / a.path).is_file()
 
 
-def test_cleanup_media_apaga_so_os_elegiveis_e_para_quando_cabe(db_session, midia):
-    base, _ = midia
-    pg = _page(db_session)
-    mais_antigo = _pausado(db_session, pg, "a", 400)
-    antigo = _pausado(db_session, pg, "b", 200)
-    recente = _pausado(db_session, pg, "c", 10)  # pausado há pouco: protegido
-    favorito = _pausado(db_session, pg, "d", 500, favorite=True)
-    campeao = _pausado(db_session, pg, "e", 500, peak_badge="campeao")
-    em_colecao = _pausado(db_session, pg, "f", 500)
-    ativo = _creative(db_session, pg, "g", media_status="full")
+GB = 1024**3
+
+
+def _cenario_cota(db, base):
+    """9 vídeos de 0,5 GB: 3 que a política deixa apagar e 6 protegidos."""
+    pg = _page(db)
+    elegiveis = {
+        "pausado": _pausado(db, pg, "a", 3, score=90),
+        "nota_baixa": _creative(db, pg, "b", media_status="full", score=10),
+        "nota_alta": _creative(db, pg, "c", media_status="full", score=50),
+    }
+    protegidos = {
+        "favorito": _pausado(db, pg, "d", 5, favorite=True),
+        "campeao": _pausado(db, pg, "e", 5, peak_badge="campeao", badge="ex_campeao"),
+        "validado": _creative(db, pg, "f", badge="validado", peak_badge="validado"),
+        "pico_ascensao": _creative(db, pg, "g", badge="teste", peak_badge="ascensao"),
+        "em_colecao": _pausado(db, pg, "h", 5),
+        "recente": _pausado(db, pg, "i", 5),
+    }
     col = Collection(name="Minha")
-    db_session.add(col)
-    db_session.flush()
-    db_session.add(CollectionItem(collection_id=col.id, creative_id=em_colecao.id))
-    gb = 1024**3
-    todos = [mais_antigo, antigo, recente, favorito, campeao, em_colecao, ativo]
-    vids = {c.id: _video_ok(db_session, base, c, gb // 2) for c in todos}
-    thumb = MediaAsset(creative_id=mais_antigo.id, kind="thumb", position=0, status="ok",
-                       path="thumbs/t.webp", bytes=10)
+    db.add(col)
+    db.flush()
+    db.add(CollectionItem(collection_id=col.id, creative_id=protegidos["em_colecao"].id))
+    todos = {**elegiveis, **protegidos}
+    vids = {nome: _video_ok(db, base, c, GB // 2) for nome, c in todos.items()}
+    vids["recente"].downloaded_at = datetime.now(UTC) - timedelta(hours=2)
+    for nome in todos:
+        if nome != "recente":
+            vids[nome].downloaded_at = datetime.now(UTC) - timedelta(days=3)
+    return elegiveis, protegidos, vids
+
+
+def test_cleanup_candidatos_respeitam_a_politica_e_a_ordem(db_session, midia):
+    base, _ = midia
+    elegiveis, _protegidos, vids = _cenario_cota(db_session, base)
+    db_session.commit()
+    ordem = [a.id for a, _c in mt.cleanup_candidates(db_session)]
+    # pausado primeiro; entre os ativos, a menor nota antes
+    assert ordem == [vids["pausado"].id, vids["nota_baixa"].id, vids["nota_alta"].id]
+
+    # baixar o selo mínimo para "ascensao" libera o criativo só "validado"
+    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "ascensao"})
+    db_session.commit()
+    ordem = [a.id for a, _c in mt.cleanup_candidates(db_session)]
+    assert vids["validado"].id in ordem and vids["pico_ascensao"].id not in ordem
+    assert len(ordem) == 4
+
+
+def test_cleanup_media_apaga_os_elegiveis_ate_90_por_cento_do_limite(db_session, midia):
+    base, _ = midia
+    elegiveis, protegidos, vids = _cenario_cota(db_session, base)
+    thumb = MediaAsset(creative_id=elegiveis["pausado"].id, kind="thumb", position=0,
+                       status="ok", path="thumbs/t.webp", bytes=10)
     db_session.add(thumb)
-    # 7 vídeos x 0,5 GB = 3,5 GB; limite 3,2 GB: basta apagar um (o mais antigo)
-    set_setting(db_session, "media_policy", {"max_gb": 3.2, "archive_min_badge": "validado"})
+    # 9 x 0,5 = 4,5 GB; limite 4,2 GB, alvo 3,78 GB: sem a folga bastaria 1, com ela vão 2
+    set_setting(db_session, "media_policy", {"max_gb": 4.2, "archive_min_badge": "validado"})
     db_session.commit()
 
-    assert mt.cleanup_media_files(db_session) == 1
+    resumo = mt.run_media_cleanup(db_session)
     db_session.commit()
-    for c in todos:
-        db_session.refresh(c)
-        db_session.refresh(vids[c.id])
-    assert vids[mais_antigo.id].status == "deleted"
-    assert not (base / vids[mais_antigo.id].path).exists()
-    assert mais_antigo.media_status == "thumb"
-    for c in (antigo, recente, favorito, campeao, em_colecao, ativo):
-        assert vids[c.id].status == "ok" and (base / vids[c.id].path).is_file()
-        assert c.media_status == "full"
+    assert resumo["deleted"] == 2 and resumo["deleted_bytes"] == GB
+    assert resumo["candidates"] == 3 and resumo["reached_target"] is True
+    assert mt.disk_usage_bytes(db_session) == 7 * (GB // 2)
+    for nome in ("pausado", "nota_baixa"):
+        db_session.refresh(vids[nome])
+        db_session.refresh(elegiveis[nome])
+        assert vids[nome].status == "deleted"
+        assert not (base / vids[nome].path).exists()
+        assert elegiveis[nome].media_status == "thumb"
+    for nome in ["nota_alta", *protegidos]:
+        db_session.refresh(vids[nome])
+        assert vids[nome].status == "ok" and (base / vids[nome].path).is_file(), nome
     db_session.refresh(thumb)
     assert thumb.status == "ok"  # miniatura nunca é apagada
-
-    # limite ainda menor: leva o outro elegível; os protegidos continuam
-    set_setting(db_session, "media_policy", {"max_gb": 0.1, "archive_min_badge": "validado"})
-    db_session.commit()
-    assert mt.cleanup_media_files(db_session) == 1
-    db_session.commit()
-    db_session.refresh(vids[antigo.id])
-    assert vids[antigo.id].status == "deleted"
-    assert mt.disk_usage_bytes(db_session) == 5 * (gb // 2)
     assert handlers.HANDLERS["cleanup_media"] is mt.cleanup_media
+
+
+def test_cleanup_media_politica_que_protege_quase_tudo_apaga_so_o_permitido(db_session, midia):
+    base, _ = midia
+    _elegiveis, _protegidos, vids = _cenario_cota(db_session, base)
+    set_setting(db_session, "media_policy", {"max_gb": 1, "archive_min_badge": "validado"})
+    db_session.commit()
+    resumo = mt.run_media_cleanup(db_session)
+    db_session.commit()
+    assert resumo["deleted"] == 3  # todos os elegíveis, e mesmo assim não cabe
+    assert resumo["reached_target"] is False
+    assert mt.disk_usage_bytes(db_session) == 6 * (GB // 2)
+
+
+def test_cleanup_media_dry_run_nao_muda_nada(db_session, midia):
+    base, _ = midia
+    _elegiveis, _protegidos, vids = _cenario_cota(db_session, base)
+    set_setting(db_session, "media_policy", {"max_gb": 4.2, "archive_min_badge": "validado"})
+    db_session.commit()
+    resumo = mt.run_media_cleanup(db_session, dry_run=True)
+    assert resumo["dry_run"] is True and resumo["deleted"] == 2
+    assert mt.cleanup_media_files(db_session, dry_run=True) == 2
+    db_session.commit()
+    for v in vids.values():
+        db_session.refresh(v)
+        assert v.status == "ok" and (base / v.path).is_file()
+    assert mt.disk_usage_bytes(db_session) == 9 * (GB // 2)
+
+
+def test_cleanup_media_all_candidates_simula_todos_sem_apagar(db_session, midia):
+    base, _ = midia
+    elegiveis, _protegidos, vids = _cenario_cota(db_session, base)
+    db_session.commit()  # limite padrão de 50 GB: a cota sozinha não apagaria nada
+    assert mt.run_media_cleanup(db_session, dry_run=True)["deleted"] == 0
+
+    resumo = mt.run_media_cleanup(db_session, dry_run=True, all_candidates=True)
+    assert resumo["all_candidates"] is True and resumo["dry_run"] is True
+    assert resumo["deleted"] == 3 and resumo["deleted_bytes"] == 3 * (GB // 2)
+    assert resumo["usage_after_bytes"] == 6 * (GB // 2)
+    db_session.commit()
+    for v in vids.values():
+        db_session.refresh(v)
+        assert v.status == "ok" and (base / v.path).is_file()
+    assert mt.disk_usage_bytes(db_session) == 9 * (GB // 2)
+
+    resumo = mt.run_media_cleanup(db_session, all_candidates=True)
+    db_session.commit()
+    assert resumo["deleted"] == 3
+    for nome, c in elegiveis.items():
+        db_session.refresh(vids[nome])
+        db_session.refresh(c)
+        assert vids[nome].status == "deleted" and c.media_status == "thumb"
+    assert mt.disk_usage_bytes(db_session) == 6 * (GB // 2)
+
+
+def test_cleanup_cmd_all_candidates_sem_apply_so_simula(monkeypatch):
+    from contextlib import contextmanager
+
+    from adspy.media import cleanup_cmd
+
+    chamadas = {}
+
+    class _Sessao:
+        def rollback(self):
+            chamadas["rollback"] = True
+
+    @contextmanager
+    def _scope():
+        yield _Sessao()
+
+    def _run(session, **kw):
+        chamadas.update(kw)
+        return {"deleted": 0}
+
+    monkeypatch.setattr(cleanup_cmd, "session_scope", _scope)
+    monkeypatch.setattr(cleanup_cmd, "run_media_cleanup", _run)
+    cleanup_cmd.main(["--all-candidates", "--no-orphans"])
+    assert chamadas == {"dry_run": True, "all_candidates": True, "rollback": True}
+
+
+def test_cleanup_media_marca_video_sem_arquivo_como_failed(db_session, midia):
+    base, _ = midia
+    pg = _page(db_session)
+    c = _creative(db_session, pg, "a", badge="campeao", peak_badge="campeao")
+    v = _video_ok(db_session, base, c, 1000)
+    outro = _creative(db_session, pg, "b")
+    w = _video_ok(db_session, base, outro, 500)
+    db_session.commit()
+    (base / v.path).unlink()
+
+    simulado = mt.run_media_cleanup(db_session, dry_run=True)
+    assert simulado["missing_files"] == 1 and simulado["missing_bytes"] == 1000
+    assert simulado["usage_before_bytes"] == 500
+    db_session.refresh(v)
+    assert v.status == "ok"
+
+    resumo = mt.run_media_cleanup(db_session)
+    db_session.commit()
+    db_session.refresh(v)
+    db_session.refresh(c)
+    db_session.refresh(w)
+    assert resumo["missing_files"] == 1 and resumo["deleted"] == 0
+    assert v.status == "failed" and c.media_status == "thumb"
+    assert w.status == "ok"
+    assert mt.disk_usage_bytes(db_session) == 500
+
+
+def test_orphan_files_conta_arquivos_sem_registro(db_session, midia):
+    from adspy.media.cleanup_cmd import orphan_files
+
+    base, _ = midia
+    c = _creative(db_session, _page(db_session), "a")
+    _video_ok(db_session, base, c, 1)
+    db_session.commit()
+    (base / "9" / "9").mkdir(parents=True)
+    (base / "9" / "9" / "video-0.mp4").write_bytes(b"x" * 10)
+    (base / "9" / "9" / "image-0.webp").write_bytes(b"y" * 5)
+    (base / "products").mkdir()
+    (base / "products" / "1.webp").write_bytes(b"z" * 7)  # de outra tabela: não é órfão
+    orfaos = orphan_files(db_session, base)
+    assert orfaos == {"files": 2, "bytes": 15, "videos": 1, "video_bytes": 10}

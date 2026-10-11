@@ -1,6 +1,15 @@
-import { memo, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowSquareOut, Eye, FilmStrip, ShieldWarning, ThumbsUp, TrendUp } from '@phosphor-icons/react'
+import { memo, type MouseEvent, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  ArrowSquareOut,
+  CircleNotch,
+  Eye,
+  FilmStrip,
+  Play,
+  ShieldWarning,
+  ThumbsUp,
+  TrendUp,
+} from '@phosphor-icons/react'
 import { CountryTags } from '@/components/common/CountryTag'
 import { Skeleton } from '@/components/common/Skeleton'
 import { BadgeSelo } from './BadgeSelo'
@@ -8,6 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { CreativeMenu, FavoriteButton } from './CreativeActions'
 import { CreativeThumb } from './CreativeThumb'
 import { ScoreBar } from './ScoreBar'
+import { useArchiveVideo } from '@/hooks/useArchiveVideo'
 import { countryName, formatCompact, formatDayMonth, formatMoney, formatNumber, SEM_DADO } from '@/lib/format'
 import { infoDaBanda } from '@/lib/products'
 import type { CreativeListItem, FunnelTagsData } from '@/lib/types'
@@ -90,6 +100,62 @@ function etiquetasDoFunil(funnel: FunnelTagsData | null | undefined, checkoutDoP
   return itens
 }
 
+/**
+ * Play da miniatura. Vídeo já baixado: abre o dossiê tocando. Ainda não baixado: pede o download
+ * (só no clique, nunca ao passar o mouse), mostra "Baixando…" e avisa "Vídeo pronto" quando chegar.
+ * Fica dentro do link do cartão, por isso o clique não deixa o link navegar.
+ */
+function VideoPlayButton({ creative: c }: { creative: CreativeListItem }) {
+  const navigate = useNavigate()
+  const destino = `/criativos/${c.id}?play=1`
+  const video = useArchiveVideo(c.id, { label: 'Assistir', onClick: () => navigate(destino) })
+  const baixado = c.has_video === true || c.media_status === 'full' || video.baixou
+
+  function aoClicar(e: MouseEvent<HTMLButtonElement>) {
+    e.preventDefault()
+    e.stopPropagation()
+    if (baixado) navigate(destino)
+    else void video.baixar(c.media_status)
+  }
+
+  const rotulo = video.baixando
+    ? 'Baixando o vídeo…'
+    : baixado
+      ? 'Assistir o vídeo'
+      : c.media_status === 'failed'
+        ? 'Tentar baixar o vídeo de novo e assistir'
+        : 'Baixar e assistir o vídeo'
+
+  return (
+    <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2">
+      <button
+        type="button"
+        onClick={aoClicar}
+        aria-label={rotulo}
+        aria-busy={video.baixando}
+        title={rotulo}
+        className={cn(
+          'pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition',
+          'hover:scale-105 hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/60',
+          'toque:size-14',
+          video.baixando && 'cursor-progress bg-black/75 hover:scale-100',
+        )}
+      >
+        {video.baixando ? (
+          <CircleNotch weight="bold" className="size-5 motion-safe:animate-spin" aria-hidden="true" />
+        ) : (
+          <Play weight="fill" className="size-5 translate-x-0.5" aria-hidden="true" />
+        )}
+      </button>
+      {video.baixando ? (
+        <span className="rounded-full bg-black/75 px-2 py-0.5 text-2xs font-medium text-white" aria-hidden="true">
+          Baixando…
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 interface CreativeCardProps {
   creative: CreativeListItem
   /** Quando informado, o cartão mostra uma caixa de seleção (ações em lote). */
@@ -128,6 +194,7 @@ function CreativeCardBase({
   const selecionavel = !!(onToggleSelect || onToggleSelectId)
   const nomeDaPagina = c.page?.name ?? 'Página desconhecida'
   const etiquetas = etiquetasDoFunil(c.funnel, produto?.checkout)
+  const ehVideo = (c.display_format ?? '').toLowerCase() === 'video' || c.has_video === true
   const temperatura =
     produto && produto.temperature !== null && produto.temperature !== undefined && !Number.isNaN(produto.temperature)
       ? Math.max(0, Math.min(100, produto.temperature))
@@ -181,13 +248,15 @@ function CreativeCardBase({
             alt={texto ? texto.slice(0, 80) : `Criativo ${c.id}`}
             muted={!c.is_active}
             className={cn('creative-thumb', PROPORCAO_DA_MINIATURA)}
+            hidePlay={ehVideo}
           />
+          {ehVideo ? <VideoPlayButton creative={c} /> : null}
           {c.has_video ? (
             <span
               className="absolute bottom-2 right-2 flex size-6 items-center justify-center rounded-full bg-black/70 text-white"
-              title="Vídeo arquivado no seu computador"
+              title="Vídeo guardado no seu computador"
             >
-              <FilmStrip weight="regular" className="size-3.5" aria-label="Vídeo arquivado" />
+              <FilmStrip weight="regular" className="size-3.5" aria-label="Vídeo guardado no seu computador" />
             </span>
           ) : null}
           {!c.is_active ? (
@@ -209,7 +278,7 @@ function CreativeCardBase({
         <div className="min-w-0">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium leading-5">
             <span
-              className={cn('size-1.5 shrink-0 rounded-full', c.is_active ? 'bg-emerald-500' : 'bg-muted-foreground/50')}
+              className={cn('size-1.5 shrink-0 rounded-full', c.is_active ? 'bg-success' : 'bg-muted-foreground/50')}
               title={c.is_active ? 'Anúncio ativo' : 'Anúncio pausado'}
               aria-hidden="true"
             />
@@ -259,7 +328,7 @@ function CreativeCardBase({
           {temAlcance ? (
             <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
               {crescimento ? (
-                <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1 font-medium text-success">
                   <TrendUp weight="regular" className="size-3.5 shrink-0" aria-hidden="true" />
                   {crescimento}
                 </span>
@@ -296,7 +365,7 @@ function CreativeCardBase({
               {c.funnel?.cloaker_suspect ? (
                 <span
                   title="A página que o robô viu pode ser diferente da que o público vê. Confira abrindo o link do anúncio."
-                  className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-1.5 font-medium leading-4 text-red-600 dark:text-red-400"
+                  className="inline-flex items-center gap-1 rounded-full border border-perigo/40 bg-perigo/10 px-1.5 font-medium leading-4 text-perigo"
                 >
                   <ShieldWarning weight="bold" className="size-3 shrink-0" aria-hidden="true" />
                   Suspeita de cloaker
@@ -354,7 +423,7 @@ function CreativeCardBase({
           />
         </div>
       ) : null}
-      <div className="absolute right-2 top-3 flex items-center">
+      <div className="creative-card-actions absolute right-2 top-3 flex items-center">
         <FavoriteButton id={c.id} favorite={c.favorite} />
         <CreativeMenu id={c.id} notChampion={!!c.not_champion} />
       </div>

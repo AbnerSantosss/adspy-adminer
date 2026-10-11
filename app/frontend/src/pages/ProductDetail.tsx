@@ -155,7 +155,7 @@ export default function ProductDetail() {
                 aria-pressed={p.favorite}
                 onClick={() => acoes.favoritar(!p.favorite)}
               >
-                <Heart weight={p.favorite ? 'fill' : 'duotone'} className={cn(p.favorite && 'text-red-500')} />
+                <Heart weight={p.favorite ? 'fill' : 'duotone'} className={cn(p.favorite && 'text-favorito')} />
                 {p.favorite ? 'Tirar dos favoritos' : 'Favoritar'}
               </Button>
               <Button variant="outline" size="sm" disabled={acoes.pendente} onClick={() => acoes.ocultar(!p.hidden)}>
@@ -268,10 +268,10 @@ export default function ProductDetail() {
             {criativosNaTela.map((c) => (
               <div
                 key={c.id}
-                className={cn('relative rounded-lg', c.id === melhorId && 'ring-2 ring-amber-400 ring-offset-2 ring-offset-background')}
+                className={cn('relative rounded-lg', c.id === melhorId && 'ring-2 ring-aviso ring-offset-2 ring-offset-background')}
               >
                 {c.id === melhorId ? (
-                  <span className="absolute -top-2.5 left-3 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-2xs font-semibold text-amber-950">
+                  <span className="absolute -top-2.5 left-3 z-10 inline-flex items-center gap-1 rounded-full bg-aviso px-2 py-0.5 text-2xs font-semibold text-aviso-foreground">
                     <Trophy weight="bold" className="size-3" />
                     Melhor criativo
                   </span>

@@ -12,6 +12,7 @@ x-app: &app
 
 services:
   db:
+    mem_limit: 1g
     image: postgres:16
     restart: unless-stopped
     env_file: .env
@@ -30,6 +31,7 @@ services:
       retries: 20
 
   api:
+    mem_limit: 768m
     <<: *app
     build:
       context: ./backend
@@ -42,12 +44,14 @@ services:
       - ./frontend/dist:/srv/frontend:ro
 
   worker-coleta:
+    mem_limit: 3g
     <<: *app
     build:
       context: ./backend
       dockerfile: Dockerfile.coleta
 
   worker-geral:
+    mem_limit: 1536m
     <<: *app
     build:
       context: ./backend

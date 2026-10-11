@@ -1,18 +1,22 @@
 import type { AnatomyBlock } from './types'
 
-/** Cor de cada tipo de bloco da estrutura do anúncio (a IA escolhe o nome; aqui só agrupamos por palavra). */
+/**
+ * Cor de cada tipo de bloco da estrutura do anúncio (a IA escolhe o nome; aqui só agrupamos por palavra).
+ * As cores são variáveis de tema (`--bloco-*` em index.css): claras no tema claro, médias no escuro,
+ * sempre com texto escuro por cima.
+ */
 const CORES: { palavras: string[]; classe: string }[] = [
-  { palavras: ['gancho', 'abertura', 'hook'], classe: 'bg-amber-500 text-amber-950' },
-  { palavras: ['problema', 'dor', 'agita'], classe: 'bg-red-500 text-white' },
-  { palavras: ['solucao', 'solução', 'mecanismo', 'produto', 'apresenta'], classe: 'bg-sky-500 text-sky-950' },
-  { palavras: ['prova', 'depoimento', 'resultado', 'demonstra'], classe: 'bg-emerald-500 text-emerald-950' },
-  { palavras: ['oferta', 'preco', 'preço', 'bonus', 'bônus'], classe: 'bg-violet-500 text-white' },
-  { palavras: ['garantia', 'risco'], classe: 'bg-teal-500 text-teal-950' },
-  { palavras: ['urgencia', 'urgência', 'escassez'], classe: 'bg-orange-500 text-orange-950' },
-  { palavras: ['chamada', 'cta', 'fechamento', 'acao', 'ação'], classe: 'bg-pink-500 text-pink-950' },
+  { palavras: ['gancho', 'abertura', 'hook'], classe: 'bg-bloco-gancho text-bloco-foreground' },
+  { palavras: ['problema', 'dor', 'agita'], classe: 'bg-bloco-problema text-bloco-foreground' },
+  { palavras: ['solucao', 'solução', 'mecanismo', 'produto', 'apresenta'], classe: 'bg-bloco-solucao text-bloco-foreground' },
+  { palavras: ['prova', 'depoimento', 'resultado', 'demonstra'], classe: 'bg-bloco-prova text-bloco-foreground' },
+  { palavras: ['oferta', 'preco', 'preço', 'bonus', 'bônus'], classe: 'bg-bloco-oferta text-bloco-foreground' },
+  { palavras: ['garantia', 'risco'], classe: 'bg-bloco-garantia text-bloco-foreground' },
+  { palavras: ['urgencia', 'urgência', 'escassez'], classe: 'bg-bloco-urgencia text-bloco-foreground' },
+  { palavras: ['chamada', 'cta', 'fechamento', 'acao', 'ação'], classe: 'bg-bloco-chamada text-bloco-foreground' },
 ]
 
-const CINZA = 'bg-zinc-500 text-white'
+const CINZA = 'bg-bloco-outro text-bloco-foreground'
 
 export function corDoBloco(nome: string): string {
   const n = nome.toLowerCase()

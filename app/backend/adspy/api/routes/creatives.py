@@ -460,13 +460,26 @@ def patch_creative(creative_id: int, body: CreativePatch, db: Session = Depends(
 
 @router.post("/creatives/{creative_id}/archive", response_model=JobQueued)
 def archive_creative(creative_id: int, db: Session = Depends(get_db)):
-    """Baixa o vídeo (ou a imagem) do criativo agora, sem esperar a promoção automática."""
+    """Baixa o vídeo (ou a imagem) do criativo agora, sem esperar a promoção automática.
+
+    Vale para qualquer criativo, com qualquer selo e `media_status` (none, thumb, failed ou
+    vídeo já apagado pela cota): é o "Baixar e assistir" do play. Se a promoção automática já
+    tinha enfileirado o mesmo download e ele ainda espera, passa para a frente da fila e vira
+    pedido manual (tenta de novo depois de uma coleta se o link tiver expirado).
+    """
     if db.get(Creative, creative_id) is None:
         raise HTTPException(status_code=404, detail="Criativo não encontrado.")
-    return enqueue_manual(
-        db, "media", "fetch_media", {"creative_id": creative_id, "manual": True},
-        dedupe_key=f"fetch_media:{creative_id}",
+    payload = {"creative_id": creative_id, "manual": True}
+    out = enqueue_manual(
+        db, "media", "fetch_media", payload, dedupe_key=f"fetch_media:{creative_id}"
     )
+    if not out.queued and out.job_id is not None:
+        job = db.get(Job, out.job_id)
+        if job is not None and job.status == "pending":
+            job.priority = min(job.priority, MANUAL_PRIORITY)
+            job.payload = {**(job.payload or {}), **payload}
+            db.commit()
+    return out
 
 
 @router.post("/creatives/{creative_id}/enrich", response_model=JobQueued)

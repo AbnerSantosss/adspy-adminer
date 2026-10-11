@@ -143,8 +143,14 @@ SETTINGS_META: list[SettingMeta] = [
        "Limite de disco para vídeos e imagens arquivados.", "midia", "GB", 1, 100000),
     SettingMeta(
         "media_policy.archive_min_badge", "Selo mínimo para arquivar a mídia",
-        "A mídia completa (vídeo) só é baixada para criativos com este selo ou melhor.",
+        "O vídeo é baixado sozinho para criativos com este selo ou melhor (e para os favoritos). "
+        "Os outros você baixa pelo play.",
         "midia", "text", options=BADGE_OPTIONS,
+    ),
+    SettingMeta(
+        "media_policy.watch_full_media", "Baixar todos os vídeos das páginas acompanhadas",
+        "Desligado, as páginas acompanhadas baixam só os campeões; o resto você baixa pelo play.",
+        "midia", "bool",
     ),
     # ---------------------------------------------------------------- IA
     SettingMeta(

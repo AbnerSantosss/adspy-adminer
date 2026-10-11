@@ -225,6 +225,7 @@ class AnalysisOut(BaseModel):
     segments: list | None = None
     language: str | None = None
     transcript_pt: str | None = None
+    no_audio: bool = False  # vídeo sem faixa de áudio: transcrição vazia de propósito
     anatomy: dict | None = None
     model: str | None = None
     cost_usd: float = 0.0

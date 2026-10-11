@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     ForeignKey,
     Integer,
     Numeric,
@@ -30,6 +31,10 @@ class CreativeAnalysis(Base):
     segments: Mapped[list | None] = mapped_column(JSONB)
     language: Mapped[str | None] = mapped_column(Text)
     transcript_pt: Mapped[str | None] = mapped_column(Text)
+    # vídeo sem faixa de áudio (anúncio mudo): transcrição gravada vazia de propósito
+    no_audio: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     anatomy: Mapped[dict | None] = mapped_column(JSONB)
     model: Mapped[str | None] = mapped_column(Text)
     cost_usd: Mapped[Decimal] = mapped_column(

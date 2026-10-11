@@ -179,6 +179,33 @@ def test_build_messages_sem_transcricao_diz_que_nao_ha(db_session):
     assert "transcricao_pt" not in texto
 
 
+def test_build_messages_video_sem_audio_avisa_e_usa_o_texto_do_anuncio(db_session):
+    c = _criativo(db_session)
+    a = CreativeAnalysis(creative_id=c.id, cost_usd=0, transcript="", segments=[],
+                         no_audio=True, transcribed_at=datetime.now(UTC))
+    texto = an.build_messages(c, a, None, None)[1]["content"]
+    assert "o vídeo não tem áudio" in texto and "Acabe com a dor nas costas" in texto
+    assert "transcricao_pt" not in texto
+
+
+def test_analyze_video_sem_audio_nao_falha(db_session, tmp_path, monkeypatch):
+    monkeypatch.setattr(tr.settings, "media_dir", str(tmp_path))
+    monkeypatch.setattr(tr, "has_audio_stream", lambda video: False)
+    c = _criativo(db_session)
+    rel = f"{c.id % 1000}/{c.id}/video-0.mp4"
+    (tmp_path / rel).parent.mkdir(parents=True)
+    (tmp_path / rel).write_bytes(b"VIDEO")
+    db_session.add(MediaAsset(creative_id=c.id, kind="video", position=0, path=rel,
+                              status="ok", duration_s=14.0))
+    db_session.flush()
+    cli = FakeClient([RESPOSTA_COMPLETA])
+
+    assert an.analyze_creative(db_session, c.id, client=cli) == "ok"
+    a = db_session.get(CreativeAnalysis, c.id)
+    assert a.no_audio is True and a.transcript == "" and a.anatomy is not None
+    assert "o vídeo não tem áudio" in cli.chamadas[0]["messages"][1]["content"]
+
+
 # ------------------------------------------------------------------ analyze_creative
 
 

@@ -1,6 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
-import { CaretLeft, CaretRight, DownloadSimple, FilmStrip, Play } from '@phosphor-icons/react'
-import { JobButton } from '@/components/common/JobButton'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { CaretLeft, CaretRight, CircleNotch, DownloadSimple, Play } from '@phosphor-icons/react'
 import { CreativeThumb } from '@/components/creative/CreativeThumb'
 import { formatSeconds } from '@/lib/format'
 import type { MediaItem } from '@/lib/types'
@@ -18,6 +17,10 @@ interface CreativePlayerProps {
   archiving: boolean
   /** Storyboard recolhido (clique para abrir), para o texto do anúncio caber na tela. */
   storyboardCollapsed?: boolean
+  /** Toca o vídeo assim que ele estiver disponível (play da grade ou "Baixar e assistir"). */
+  autoPlay?: boolean
+  /** Chamado depois de tentar o play automático, para quem pediu desligar o pedido. */
+  onAutoPlayed?: () => void
 }
 
 /** O que o dossiê pode pedir ao player: pular para um instante (storyboard, transcrição, linha do tempo). */
@@ -67,11 +70,80 @@ function ImagensEmCarrossel({ imagens, alt, muted }: { imagens: MediaItem[]; alt
 }
 
 /**
- * Coluna da esquerda do dossiê: vídeo arquivado (com storyboard clicável), imagens do anúncio
- * ou a miniatura com o botão "Arquivar vídeo".
+ * Vídeo ainda não baixado: a miniatura vira um play grande "Baixar e assistir". O clique pede o
+ * download (o mesmo do play da grade) e o vídeo começa sozinho quando chegar.
+ */
+function BaixarEAssistir({
+  thumb,
+  format,
+  alt,
+  muted,
+  baixando,
+  falhou,
+  onClick,
+}: {
+  thumb: string | null
+  format: string | null
+  alt: string
+  muted?: boolean
+  baixando: boolean
+  falhou: boolean
+  onClick: () => void
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={baixando}
+        aria-busy={baixando}
+        aria-describedby="baixar-e-assistir-ajuda"
+        className="group relative block w-full overflow-hidden rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-progress"
+      >
+        <CreativeThumb src={thumb} format={format} alt={alt} muted={muted} hidePlay />
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/35 transition-colors group-hover:bg-black/45 group-disabled:bg-black/50">
+          <span className="flex size-16 items-center justify-center rounded-full bg-white/95 text-neutral-900 shadow-lg transition-transform group-hover:scale-105 group-disabled:scale-100">
+            {baixando ? (
+              <CircleNotch weight="bold" className="size-8 motion-safe:animate-spin" aria-hidden="true" />
+            ) : (
+              <Play weight="fill" className="size-8 translate-x-0.5" aria-hidden="true" />
+            )}
+          </span>
+          <span className="rounded-full bg-black/75 px-3 py-1 text-sm font-semibold text-white">
+            {baixando ? 'Baixando o vídeo…' : falhou ? 'Tentar baixar de novo' : 'Baixar e assistir'}
+          </span>
+        </span>
+      </button>
+      <div id="baixar-e-assistir-ajuda" className="grid gap-0.5 text-xs text-muted-foreground" aria-live="polite">
+        {baixando ? (
+          <p>Pode levar de alguns segundos a alguns minutos. O vídeo começa sozinho quando chegar.</p>
+        ) : falhou ? (
+          <p className="text-perigo">A última tentativa de baixar o vídeo falhou.</p>
+        ) : null}
+        <p>O vídeo fica guardado no seu PC. Campeões são baixados sozinhos.</p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Coluna da esquerda do dossiê: vídeo baixado (com storyboard clicável), imagens do anúncio
+ * ou a miniatura com o play "Baixar e assistir".
  */
 export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerProps>(function CreativePlayer(
-  { media, thumbUrl, format, alt, muted, mediaStatus, onArchive, archiving, storyboardCollapsed },
+  {
+    media,
+    thumbUrl,
+    format,
+    alt,
+    muted,
+    mediaStatus,
+    onArchive,
+    archiving,
+    storyboardCollapsed,
+    autoPlay,
+    onAutoPlayed,
+  },
   ref,
 ) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -91,6 +163,19 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
     void el.play().catch(() => undefined)
     return true
   }
+
+  // Play automático: o navegador pode recusar com som; aí tenta sem som (o controle volta o som).
+  useEffect(() => {
+    const el = videoRef.current
+    if (!autoPlay || !temVideo || !el) return
+    el.play()
+      .catch(() => {
+        el.muted = true
+        return el.play()
+      })
+      .catch(() => undefined)
+      .finally(() => onAutoPlayed?.())
+  }, [autoPlay, temVideo, onAutoPlayed])
 
   useImperativeHandle(ref, () => ({
     seek: (segundos) => {
@@ -126,6 +211,16 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
             {video.duration_s ? ` (${formatSeconds(video.duration_s)})` : ''}
           </a>
         </>
+      ) : ehVideo ? (
+        <BaixarEAssistir
+          thumb={miniatura}
+          format={format}
+          alt={alt}
+          muted={muted}
+          baixando={archiving}
+          falhou={mediaStatus === 'failed' || videoFalhou}
+          onClick={() => void onArchive()}
+        />
       ) : imagens.length > 1 ? (
         <ImagensEmCarrossel imagens={imagens} alt={alt} muted={muted} />
       ) : (
@@ -139,23 +234,9 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
       )}
 
       {videoFalhou ? (
-        <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs">
-          Não consegui tocar o vídeo arquivado. O arquivo pode ter sumido do disco: arquive de novo.
+        <p role="alert" className="rounded-md border border-perigo/30 bg-perigo/5 px-3 py-2 text-xs">
+          Não consegui tocar o vídeo guardado. O arquivo pode ter sumido do disco: baixe de novo.
         </p>
-      ) : null}
-
-      {!temVideo && ehVideo ? (
-        <div className="grid gap-1.5 rounded-lg border border-dashed p-3">
-          <JobButton variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal py-1.5" busy={archiving} onRun={onArchive}>
-            <FilmStrip weight="duotone" />
-            {mediaStatus === 'failed' || videoFalhou ? 'Tentar arquivar de novo' : 'Arquivar vídeo'}
-          </JobButton>
-          <p className="text-xs text-muted-foreground">
-            {mediaStatus === 'failed'
-              ? 'A última tentativa de baixar o vídeo falhou.'
-              : 'Baixa o vídeo para o seu computador. Assim você assiste mesmo se o anúncio sair do ar, e o sistema gera o storyboard.'}
-          </p>
-        </div>
       ) : null}
 
       {temVideo && storyboard.length > 0 ? (
@@ -189,7 +270,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
                     </span>
                   ) : null}
                   {i < 3 ? (
-                    <span className="absolute right-1 top-1 rounded bg-amber-400 px-1 py-0.5 text-2xs font-semibold text-amber-950">
+                    <span className="absolute right-1 top-1 rounded bg-aviso px-1 py-0.5 text-2xs font-semibold text-aviso-foreground">
                       gancho visual
                     </span>
                   ) : null}

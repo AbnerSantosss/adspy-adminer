@@ -158,7 +158,7 @@ SETTINGS_DEFAULTS_STATIC: dict[str, object] = {
         "growth": 25,
         "velocity": 20,
     },
-    "media_policy": {"max_gb": 50, "archive_min_badge": "validado"},
+    "media_policy": {"max_gb": 50, "archive_min_badge": "validado", "watch_full_media": False},
     # Coleta (editáveis na tela de Configurações). Os padrões espelham o .env, que só vale como
     # padrão: o agendador lê estas chaves da tabela `settings`.
     "collect_window": "08:00-23:00",

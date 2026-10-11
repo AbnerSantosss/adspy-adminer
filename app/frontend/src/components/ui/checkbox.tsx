@@ -3,12 +3,12 @@ import { cn } from '@/lib/utils'
 
 /**
  * Caixa de marcar enxuta, baseada no <input type="checkbox"> nativo (teclado e leitor de tela já funcionam).
- * No celular, o invólucro estende a área de toque para 44×44 px sem mudar o desenho da caixa.
+ * No celular e no tablet (tela de toque), o invólucro estende a área de toque para 44×44 px sem mudar o desenho da caixa.
  */
 const Checkbox = React.forwardRef<HTMLInputElement, Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>>(
   ({ className, ...props }, ref) => (
     <span
-      className="relative inline-flex shrink-0 before:absolute before:left-1/2 before:top-1/2 before:hidden before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:cursor-pointer before:content-[''] max-sm:before:block"
+      className="relative inline-flex shrink-0 before:absolute before:left-1/2 before:top-1/2 before:hidden before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:cursor-pointer before:content-[''] toque:before:block"
       onClick={(e) => {
         // Toque na folga em volta da caixa: repassa para ela. O preventDefault evita que um <label> em volta marque de novo.
         if (e.target !== e.currentTarget) return

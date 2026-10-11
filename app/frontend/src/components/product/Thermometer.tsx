@@ -83,7 +83,7 @@ export function TemperatureBreakdown({
       </ul>
 
       {breakdown.cap_applied ? (
-        <p className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-400">
+        <p className="flex items-start gap-1.5 rounded-md bg-aviso/10 px-2 py-1.5 text-xs text-aviso">
           <Warning weight="regular" className="mt-0.5 size-3.5 shrink-0" />
           Menos de 3 anúncios ativos: limitado a 74 °C.
         </p>

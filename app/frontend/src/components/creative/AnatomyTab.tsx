@@ -145,9 +145,9 @@ function Conteudo({ a, onSeek }: { a: Anatomy; onSeek: (s: number) => boolean })
       ) : null}
 
       {gancho && (texto(gancho.texto) || texto(gancho.tipo) || texto(gancho.por_que_funciona)) ? (
-        <Secao titulo="Gancho" className="border-amber-500/40">
+        <Secao titulo="Gancho" className="border-aviso/40">
           {texto(gancho.texto) ? (
-            <blockquote className="border-l-2 border-amber-500 pl-3 text-base font-medium">“{gancho.texto}”</blockquote>
+            <blockquote className="border-l-2 border-aviso pl-3 text-base font-medium">“{gancho.texto}”</blockquote>
           ) : null}
           {texto(gancho.tipo) ? (
             <div>
@@ -202,11 +202,11 @@ function Conteudo({ a, onSeek }: { a: Anatomy; onSeek: (s: number) => boolean })
       <LinhaDoTempo a={a} onSeek={onSeek} />
 
       {modelar.length > 0 ? (
-        <Secao titulo="O que vale modelar" className="border-emerald-500/40">
+        <Secao titulo="O que vale modelar" className="border-success/40">
           <ul className="grid gap-1.5 text-sm">
             {modelar.map((m, i) => (
               <li key={i} className="flex gap-2">
-                <Target weight="duotone" className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                <Target weight="duotone" className="mt-0.5 size-4 shrink-0 text-success" />
                 <span>{m}</span>
               </li>
             ))}
@@ -215,10 +215,10 @@ function Conteudo({ a, onSeek }: { a: Anatomy; onSeek: (s: number) => boolean })
       ) : null}
 
       {alertas.length > 0 ? (
-        <Card className="border-amber-500/50 bg-amber-500/5">
+        <Card className="border-aviso/50 bg-aviso/5">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <Warning weight="duotone" className="size-4 text-amber-500" />
+              <Warning weight="duotone" className="size-4 text-aviso" />
               Alertas de política
             </CardTitle>
           </CardHeader>

@@ -35,7 +35,25 @@
     --hero-foreground: 240 10% 10%;
     --hero-muted: 240 4% 34%;
     --hero-border: 240 6% 82%;
-    --success: 158 64% 34%;
+    /* Cores de estado (texto, ícone, bolinha e fundo com transparência). No claro são escuras,
+       para o texto ter contraste de leitura sobre o branco e sobre o próprio fundo clarinho. */
+    --success: 161 84% 24%;
+    --aviso: 28 92% 31%;
+    --aviso-foreground: 0 0% 100%;
+    --perigo: 0 74% 42%;
+    --quente: 18 90% 36%;
+    --favorito: 350 78% 46%;
+    /* Blocos da estrutura do anúncio (aba Anatomia): tons claros, sempre com texto escuro por cima. */
+    --bloco-foreground: 240 10% 10%;
+    --bloco-gancho: 38 92% 70%;
+    --bloco-problema: 0 85% 80%;
+    --bloco-solucao: 199 85% 76%;
+    --bloco-prova: 152 55% 70%;
+    --bloco-oferta: 258 80% 84%;
+    --bloco-garantia: 173 55% 68%;
+    --bloco-urgencia: 24 92% 75%;
+    --bloco-chamada: 330 80% 82%;
+    --bloco-outro: 240 5% 80%;
     /* Selos: tons escuros no tema claro, para o texto ter contraste sobre o fundo clarinho do selo. */
     --selo-campeao: 40 88% 25%;
     --selo-ascensao: 22 90% 36%;
@@ -70,7 +88,22 @@
     --hero-foreground: 30 15% 96%;
     --hero-muted: 220 6% 72%;
     --hero-border: 220 6% 25%;
-    --success: 158 56% 46%;
+    --success: 158 56% 48%;
+    --aviso: 40 92% 58%;
+    --aviso-foreground: 30 60% 8%;
+    --perigo: 0 88% 69%;
+    --quente: 25 95% 61%;
+    --favorito: 350 85% 63%;
+    --bloco-foreground: 240 10% 8%;
+    --bloco-gancho: 38 92% 55%;
+    --bloco-problema: 0 80% 66%;
+    --bloco-solucao: 199 85% 60%;
+    --bloco-prova: 152 55% 50%;
+    --bloco-oferta: 258 72% 72%;
+    --bloco-garantia: 173 60% 46%;
+    --bloco-urgencia: 24 92% 60%;
+    --bloco-chamada: 330 75% 68%;
+    --bloco-outro: 240 5% 60%;
     --selo-campeao: 44 80% 46%;
     --selo-ascensao: 25 95% 53%;
     --selo-validado: 142 71% 45%;
@@ -227,7 +260,6 @@
     .section-heading p { max-width: 40ch; }
     .creative-grid { gap: 16px; }
     input, select, textarea { font-size: 16px !important; }
-    button:not([role=switch]):not([role=checkbox]), select { min-height: 44px; }
     [role=tablist] { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
     .filter-fields { grid-template-columns: minmax(0,1fr); }
     .filter-primary > div { flex-basis: 100%; }
@@ -243,6 +275,11 @@
     .overview-carousel-art { width: 46%; }
     .overview-carousel::after { background: linear-gradient(90deg, hsl(var(--hero)) 0%, hsl(var(--hero)) 54%, hsl(var(--hero) / 0) 68%); }
     .overview-carousel-copy h1 { font-size: clamp(24px, 3.4vw, 28px); }
+  }
+  /* Área de toque de 44 px: no celular (até 639 px) e em qualquer tela cuja entrada principal é o
+     dedo (tablet), seja qual for a largura. Com mouse, o desktop fica como está. */
+  @media (max-width: 639px), (pointer: coarse) {
+    button:not([role=switch]):not([role=checkbox]), select { min-height: 44px; }
   }
   @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 }
@@ -289,16 +326,19 @@
   @media(max-width: 639px) {
     .page-heading { padding: 14px 16px; }
     .page-heading h1 { font-size: 22px; }
-    .overview-carousel-cta { min-height: 44px; }
     .pagination-controls { width: 100%; justify-content: space-between; gap: 4px; }
     .pagination-controls button { padding-inline: 8px; gap: 4px; }
     .pagination-controls > span { min-width: 0; font-size: 12px; }
-    .creative-card > div.absolute button { min-width: 40px; }
+  }
+  @media (max-width: 639px), (pointer: coarse) {
+    .overview-carousel-cta { min-height: 44px; }
+    .creative-card-actions button { min-width: 40px; }
   }
 }
 
-/* Alvo de toque de 44 px no celular. Fica fora das camadas, depois dos utilitários, para valer
-   também sobre um `min-h-*` do próprio elemento. O Button já traz a classe; links soltos a recebem à mão. */
-@media(max-width: 639px) {
+/* Alvo de toque de 44 px no celular e em telas de toque (tablet). Fica fora das camadas, depois dos
+   utilitários, para valer também sobre um `min-h-*` do próprio elemento. O Button já traz a classe;
+   links soltos a recebem à mão. Nos componentes, a mesma condição é a variante `toque:` do Tailwind. */
+@media (max-width: 639px), (pointer: coarse) {
   .tap-44 { min-height: 44px; }
 }

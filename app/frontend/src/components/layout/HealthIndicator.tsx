@@ -4,10 +4,10 @@ import { interpretarSaude, type CorSaude } from '@/lib/health'
 import { cn } from '@/lib/utils'
 
 const BOLINHA: Record<CorSaude, string> = {
-  verde: 'bg-emerald-500',
-  amarelo: 'bg-amber-400',
-  vermelho: 'bg-red-500',
-  cinza: 'bg-zinc-500',
+  verde: 'bg-success',
+  amarelo: 'bg-aviso',
+  vermelho: 'bg-perigo',
+  cinza: 'bg-muted-foreground',
 }
 
 export function HealthIndicator() {

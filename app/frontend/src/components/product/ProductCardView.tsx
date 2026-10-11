@@ -49,7 +49,7 @@ export function ProductCardView({ product: p }: { product: ProductCard }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-1">
             <h2 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug">{nome}</h2>
-            {p.favorite ? <Heart weight="fill" className="mt-0.5 size-3.5 shrink-0 text-red-500" aria-label="Favorito" /> : null}
+            {p.favorite ? <Heart weight="fill" className="mt-0.5 size-3.5 shrink-0 text-favorito" aria-label="Favorito" /> : null}
           </div>
           {p.title?.trim() || !p.domain ? (
             <p className="truncate text-xs text-muted-foreground">{p.domain ?? 'domínio desconhecido'}</p>

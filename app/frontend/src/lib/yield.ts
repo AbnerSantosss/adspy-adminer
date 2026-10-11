@@ -20,7 +20,7 @@ export function rendimentoPercentual(
 
 /** Abaixo de 10% vermelho, de 10 a 25% amarelo, acima de 25% verde. */
 export function corDoRendimento(pct: number): string {
-  if (pct < 10) return 'bg-red-500'
-  if (pct <= 25) return 'bg-amber-400'
-  return 'bg-emerald-500'
+  if (pct < 10) return 'bg-perigo'
+  if (pct <= 25) return 'bg-aviso'
+  return 'bg-success'
 }

@@ -249,8 +249,8 @@ function Avisos({ alertas }: { alertas: NonNullable<TodayData['alerts']> }) {
             className={cn(
               'flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm',
               erro
-                ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
-                : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+                ? 'border-perigo/40 bg-perigo/10 text-perigo'
+                : 'border-aviso/40 bg-aviso/10 text-aviso',
             )}
           >
             <Icone className="size-4 shrink-0" weight="duotone" />
@@ -291,11 +291,11 @@ function ResumoDaColeta({ coleta }: { coleta: NonNullable<TodayData['collect']> 
           {pausada ? (
             <span className="text-destructive">bloqueada até {formatDateTime(pausa)}</span>
           ) : (coleta.failing_streak ?? 0) > 0 ? (
-            <span className="text-amber-700 dark:text-amber-400">
+            <span className="text-aviso">
               {coleta.failing_streak} {coleta.failing_streak === 1 ? 'falha seguida' : 'falhas seguidas'}
             </span>
           ) : (
-            <span className="text-emerald-700 dark:text-emerald-400">tudo certo</span>
+            <span className="text-success">tudo certo</span>
           )}
         </span>
       </span>
@@ -554,11 +554,11 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
                   >
                     <span className="min-w-0 truncate font-medium">{c.name}</span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">
-                      <span className="text-emerald-700 dark:text-emerald-400">+{c.new_ads} {c.new_ads === 1 ? 'novo' : 'novos'}</span>
+                      <span className="text-success">+{c.new_ads} {c.new_ads === 1 ? 'novo' : 'novos'}</span>
                       {' · '}
-                      <span className="text-red-500">−{c.paused_ads} {c.paused_ads === 1 ? 'pausado' : 'pausados'}</span>
+                      <span className="text-perigo">−{c.paused_ads} {c.paused_ads === 1 ? 'pausado' : 'pausados'}</span>
                       {' · '}
-                      <span className="text-amber-700 dark:text-amber-400">↑{c.scaled} {c.scaled === 1 ? 'escalado' : 'escalados'}</span>
+                      <span className="text-aviso">↑{c.scaled} {c.scaled === 1 ? 'escalado' : 'escalados'}</span>
                     </span>
                   </Link>
                 </li>
@@ -605,7 +605,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
                     <span
                       className={cn(
                         'w-16 shrink-0 text-right text-xs font-medium tabular-nums',
-                        delta == null ? 'text-muted-foreground' : delta > 0 ? 'text-emerald-500' : 'text-red-500',
+                        delta == null ? 'text-muted-foreground' : delta > 0 ? 'text-success' : 'text-perigo',
                       )}
                       title="Variação da temperatura em 24 horas"
                     >

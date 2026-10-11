@@ -6,6 +6,10 @@ tempos -> grava em `creative_analyses` (transcript, segments, language, transcri
 O modelo é baixado na primeira vez para `MODELS_DIR` (volume `/data/models`) e fica em cache no
 processo. Vídeo sem fala (menos de 10 palavras no total) grava `transcript = ''` e segue.
 
+Vídeo sem faixa de áudio (anúncio mudo, só texto na tela) é caso normal: antes de extrair, o
+`ffprobe` confere se há áudio; se não houver (ou se o ffmpeg disser que a saída "does not contain
+any stream"), grava `transcript = ''`, `no_audio = true` e a tarefa termina com sucesso.
+
 Testes passam `model=` (objeto com `.transcribe(path, ...)`) e trocam `extract_audio`.
 """
 
@@ -35,11 +39,18 @@ log = logging.getLogger(__name__)
 QUEUE_ANALYZE = "analyze"
 MIN_WORDS = 10  # abaixo disto o vídeo é tratado como sem fala
 FFMPEG_TIMEOUT_S = 600
+FFPROBE_TIMEOUT_S = 60
+# como o ffmpeg avisa que o vídeo não tem faixa de áudio para extrair
+NO_AUDIO_MARKERS = ("does not contain any stream", "matches no streams")
 AUTO_PRIORITY = 120  # abaixo das tarefas pedidas pelo usuário (prioridade 10)
 
 
 class TranscribeError(RuntimeError):
     """Falha ao preparar ou transcrever o áudio (ffmpeg ausente, arquivo ilegível...)."""
+
+
+class NoAudioError(TranscribeError):
+    """O vídeo não tem faixa de áudio. Não é falha: quem chama grava a transcrição vazia."""
 
 
 @dataclass
@@ -49,6 +60,7 @@ class TranscriptResult:
     language: str | None = None
     duration_s: float = 0.0
     elapsed_s: float = 0.0
+    no_audio: bool = False  # o vídeo não tem faixa de áudio (anúncio mudo)
 
     @property
     def words(self) -> int:
@@ -100,8 +112,34 @@ def get_model() -> Any:
     return _model
 
 
+def has_audio_stream(video_path: Path | str) -> bool | None:
+    """O vídeo tem faixa de áudio? Pergunta ao `ffprobe`.
+
+    Devolve None quando não dá para saber (ffprobe ausente, demorou ou não leu o arquivo): aí
+    quem chama tenta a extração mesmo assim e reconhece o "sem áudio" pela mensagem do ffmpeg.
+    """
+    cmd = [
+        "ffprobe", "-v", "error", "-select_streams", "a",
+        "-show_entries", "stream=index", "-of", "csv=p=0", str(video_path),
+    ]
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=FFPROBE_TIMEOUT_S, check=False
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        log.info("ffprobe indisponível para conferir o áudio (%s); seguindo com o ffmpeg", exc)
+        return None
+    if proc.returncode != 0:
+        return None
+    return bool((proc.stdout or "").strip())
+
+
 def extract_audio(video_path: Path | str, out_wav: Path | str) -> None:
-    """Extrai o áudio do vídeo em WAV mono 16 kHz com `ffmpeg`."""
+    """Extrai o áudio do vídeo em WAV mono 16 kHz com `ffmpeg`.
+
+    Levanta `NoAudioError` se o vídeo não tiver faixa de áudio e `TranscribeError` nas demais
+    falhas.
+    """
     cmd = [
         "ffmpeg", "-nostdin", "-y", "-loglevel", "error",
         "-i", str(video_path), "-vn", "-ac", "1", "-ar", "16000", str(out_wav),
@@ -115,17 +153,28 @@ def extract_audio(video_path: Path | str, out_wav: Path | str) -> None:
     except subprocess.TimeoutExpired as exc:
         raise TranscribeError("O ffmpeg demorou demais para extrair o áudio.") from exc
     if proc.returncode != 0 or not Path(out_wav).is_file():
+        saida = proc.stderr or ""
+        if any(m in saida for m in NO_AUDIO_MARKERS):
+            raise NoAudioError("O vídeo não tem faixa de áudio.")
         raise TranscribeError(
             "Não foi possível extrair o áudio do vídeo: " + (proc.stderr or "").strip()[-300:]
         )
 
 
 def transcribe_file(video_path: Path | str, *, model: Any = None) -> TranscriptResult:
-    """Transcreve um arquivo de vídeo. Sem fala (< 10 palavras) devolve texto e segmentos vazios."""
+    """Transcreve um arquivo de vídeo. Sem fala (< 10 palavras) devolve texto e segmentos vazios.
+
+    Sem faixa de áudio devolve texto vazio com `no_audio=True` (sem rodar o Whisper).
+    """
     inicio = time.monotonic()
+    if has_audio_stream(video_path) is False:
+        return _sem_audio(inicio)
     with tempfile.TemporaryDirectory(prefix="adspy-audio-") as tmp:
         wav = Path(tmp) / "audio.wav"
-        extract_audio(video_path, wav)
+        try:
+            extract_audio(video_path, wav)
+        except NoAudioError:
+            return _sem_audio(inicio)
         modelo = model if model is not None else get_model()
         brutos, info = modelo.transcribe(str(wav), beam_size=5, vad_filter=True)
         segmentos: list[dict[str, Any]] = []
@@ -152,6 +201,13 @@ def transcribe_file(video_path: Path | str, *, model: Any = None) -> TranscriptR
         segments=segmentos,
         language=idioma,
         duration_s=round(duracao, 2),
+        elapsed_s=round(time.monotonic() - inicio, 2),
+    )
+
+
+def _sem_audio(inicio: float) -> TranscriptResult:
+    return TranscriptResult(
+        text="", segments=[], language=None, no_audio=True,
         elapsed_s=round(time.monotonic() - inicio, 2),
     )
 
@@ -200,7 +256,8 @@ def transcribe_creative(
 ) -> str:
     """Transcreve o vídeo arquivado do criativo e grava em `creative_analyses`.
 
-    Devolve "ok", "no_speech" (gravou texto vazio), "no_video" ou "missing" (criativo não existe).
+    Devolve "ok", "no_speech" (gravou texto vazio), "no_audio" (vídeo sem faixa de áudio: gravou
+    texto vazio e `no_audio = true`), "no_video" ou "missing" (criativo não existe).
     Não faz commit e não apaga a `anatomy` que já exista.
     """
     if session.get(Creative, creative_id) is None:
@@ -212,12 +269,15 @@ def transcribe_creative(
         return "no_video"
 
     res = transcribe_file(caminho, model=model)
-    razao = res.elapsed_s / res.duration_s if res.duration_s else 0.0
-    log.info(
-        "Transcrição do criativo %s: vídeo de %.1fs transcrito em %.1fs (%.2f vezes a duração), "
-        "idioma %s, %s palavras",
-        creative_id, res.duration_s, res.elapsed_s, razao, res.language or "?", res.words,
-    )
+    if res.no_audio:
+        log.info("Transcrição do criativo %s: o vídeo não tem áudio; gravada vazia", creative_id)
+    else:
+        razao = res.elapsed_s / res.duration_s if res.duration_s else 0.0
+        log.info(
+            "Transcrição do criativo %s: vídeo de %.1fs transcrito em %.1fs (%.2f vezes a "
+            "duração), idioma %s, %s palavras",
+            creative_id, res.duration_s, res.elapsed_s, razao, res.language or "?", res.words,
+        )
 
     analysis = session.get(CreativeAnalysis, creative_id)
     if analysis is None:
@@ -228,8 +288,11 @@ def transcribe_creative(
     analysis.transcript = res.text
     analysis.segments = res.segments
     analysis.language = res.language if res.text else None
+    analysis.no_audio = res.no_audio
     analysis.transcribed_at = now or utcnow()
     session.flush()
+    if res.no_audio:
+        return "no_audio"
     return "ok" if res.text else "no_speech"
 
 

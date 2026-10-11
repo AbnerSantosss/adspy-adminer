@@ -205,6 +205,20 @@ def test_archive_enfileira_na_fila_media_sem_duplicar(client, db_session):
     assert job.dedupe_key == f"fetch_media:{c.id}"
 
 
+def test_archive_adianta_o_download_automatico_que_ainda_espera(client, db_session):
+    from adspy.jobs.queue import enqueue
+
+    c = make_creative(db_session)
+    auto = enqueue(db_session, "media", "fetch_media", {"creative_id": c.id},
+                   dedupe_key=f"fetch_media:{c.id}", priority=30)
+    db_session.commit()
+    r = client.post(f"/api/creatives/{c.id}/archive").json()
+    assert r == {"queued": False, "job_id": auto.id}
+    db_session.refresh(auto)
+    assert auto.priority == 10
+    assert auto.payload == {"creative_id": c.id, "manual": True}
+
+
 def test_enrich_do_criativo(client, db_session):
     lp = make_landing(db_session)
     c = make_creative(db_session, landing_page_id=lp.id)

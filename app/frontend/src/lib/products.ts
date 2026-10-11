@@ -1,6 +1,6 @@
 import type { ProductSortKey, TempBand } from './types'
 
-/** Faixas de temperatura (criativos-campeoes-e-modelagem §6). Cores fixas por faixa. */
+/** Faixas de temperatura (criativos-campeoes-e-modelagem §6). Cor por faixa, via variáveis de tema (index.css). */
 export interface BandInfo {
   value: TempBand
   label: string
@@ -13,22 +13,22 @@ export interface BandInfo {
 }
 
 export const BANDAS: Record<TempBand, BandInfo> = {
-  teste: { value: 'teste', label: 'Em teste', faixa: '0 a 49 °C', bar: 'bg-zinc-500', text: 'text-muted-foreground' },
+  teste: { value: 'teste', label: 'Em teste', faixa: '0 a 49 °C', bar: 'bg-muted-foreground', text: 'text-muted-foreground' },
   aquecendo: {
     value: 'aquecendo',
     label: 'Aquecendo',
     faixa: '50 a 74 °C',
-    bar: 'bg-amber-400',
-    text: 'text-amber-700 dark:text-amber-400',
+    bar: 'bg-aviso',
+    text: 'text-aviso',
   },
   muito_quente: {
     value: 'muito_quente',
     label: 'Muito quente',
     faixa: '75 a 89 °C',
-    bar: 'bg-orange-500',
-    text: 'text-orange-700 dark:text-orange-400',
+    bar: 'bg-quente',
+    text: 'text-quente',
   },
-  fervendo: { value: 'fervendo', label: 'Fervendo', faixa: '90 a 100 °C', bar: 'bg-red-500', text: 'text-red-600 dark:text-red-400' },
+  fervendo: { value: 'fervendo', label: 'Fervendo', faixa: '90 a 100 °C', bar: 'bg-perigo', text: 'text-perigo' },
 }
 
 export function bandaDaTemperatura(t: number | null | undefined): TempBand {

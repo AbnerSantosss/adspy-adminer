@@ -256,6 +256,8 @@ def _transcript_section(analysis: CreativeAnalysis | None) -> list[str]:
     texto_pt = (analysis.transcript_pt or "").strip()
     if not texto and not texto_pt:
         if analysis.transcript == "" and analysis.transcribed_at is not None:
+            if analysis.no_audio:
+                return ["## Transcrição", "", "Vídeo sem áudio (só imagem e texto na tela)."]
             return ["## Transcrição", "", "Nenhuma fala detectada no vídeo."]
         return []
     linhas = ["## Transcrição", ""]

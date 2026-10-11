@@ -359,6 +359,8 @@ export interface CreativeAnalysis {
   segments: TranscriptSegment[] | null
   language: string | null
   transcript_pt: string | null
+  /** O vídeo não tem faixa de áudio: a transcrição terminou vazia de propósito (conta como feita). */
+  no_audio?: boolean
   anatomy: Anatomy | null
   model: string | null
   cost_usd: number

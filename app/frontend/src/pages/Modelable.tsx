@@ -37,9 +37,9 @@ const FILTROS_PADRAO = { q: '', oferta: '', formato: '', nota: 0, dias: 0, pront
 const DIAS_MINIMOS = [0, 7, 14, 30]
 
 function corDaNota(n: number): string {
-  if (n >= 75) return 'bg-emerald-500'
-  if (n >= 50) return 'bg-amber-500'
-  return 'bg-slate-400'
+  if (n >= 75) return 'bg-success'
+  if (n >= 50) return 'bg-aviso'
+  return 'bg-muted-foreground'
 }
 
 /** Barra da nota de modelagem com os motivos (por que entrou) e o que ainda falta. */
@@ -56,7 +56,7 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
               <div className={cn('h-full rounded-full', corDaNota(n))} style={{ width: `${n}%` }} />
             </div>
             {item.ready ? (
-              <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-success">
                 <Check weight="bold" className="size-3" aria-hidden="true" />
                 Pronto
               </span>
@@ -73,7 +73,7 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
       </Tooltip>
       <div className="mt-1.5 flex flex-wrap gap-1">
         {b.reasons.slice(0, 3).map((r) => (
-          <span key={r} className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-2xs text-emerald-700 dark:text-emerald-300">
+          <span key={r} className="rounded bg-success/10 px-1.5 py-0.5 text-2xs text-success">
             {r}
           </span>
         ))}

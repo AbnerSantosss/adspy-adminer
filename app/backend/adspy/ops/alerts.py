@@ -181,8 +181,9 @@ def build_alerts(
         add(
             "aviso", "disco_cota",
             f"Os vídeos ocupam {disk['media_gb']:.1f} GB, acima do limite de "
-            f"{disk['limit_gb']:g} GB. A limpeza automática só apaga vídeos antigos "
-            "sem favorito; aumente o limite em Configurações se preferir.",
+            f"{disk['limit_gb']:g} GB. A limpeza automática (uma vez por dia) só apaga vídeos "
+            "sem favorito, fora de coleção e com selo abaixo do mínimo para arquivar; aumente "
+            "o limite em Configurações se preferir.",
         )
     if ai and ai.get("enabled") and ai.get("cap_reached"):
         add(

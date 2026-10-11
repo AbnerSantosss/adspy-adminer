@@ -551,3 +551,38 @@ nenhum rodando.
 
 **Para continuar**
 Nada em andamento. Se `git status -sb` mostrar commits à frente do `origin/main`, rodar `git push origin main`. Na próxima sessão: mostrar ao usuário o bloco "O que fica para você".
+
+## [2026-10-11] operacao | Pendências resolvidas (orquestrador Fable 5.1, executores Opus 5.5 e Haiku 5.5)
+
+### Pedido
+- [09:04] "corrija tudo para mim veja as pendencias, o doker está aberto, crie um agente orquetrador definia o modelo do subagente de acordo com a complexidade da tarefa sendo o orquetrador vc p fabel gerando as tarefas detalhadas para os subagentes". Depois: "ok resolva tudo".
+- [manhã] Sobre os 60 GB de vídeos: "vs pode so deixar a miniatura do video em exebicao Caso o usuário queira ver, ele crie e [seja] carregado ou abaixado". Escolha nas perguntas: **sob demanda + campeões automáticos** e **apagar os fracos**. Confirmou que entende que o arquivo do vídeo fraco some ("Nesse caso, acaba o vídeo, né?" → "ok").
+
+### Andamento
+- [09:10] Docker Desktop "Iniciar ao entrar": `AutoStart=true` em `%APPDATA%\Docker\settings-store.json`; entrada "Docker Desktop" em `HKCU\...\Run`; `StartupApproved\Run` de 03 (desativado) para 02 (ativado) via PowerShell. Atalho antigo em Startup removido. Observado no caminho: entrada de inicialização "binho" rodando `cmd.exe /c start www.vengvenger.org` (parece adware; não mexido, avisado ao usuário).
+- [09:15] Fichas de teste do criativo 37184 apagadas (`app/data/export/pack-clip-mastertm-...`).
+- [09:20] Quatro agentes em paralelo (Opus): A interface (seção 7 de [[layout-atual]]), B transcrição sem áudio, C coleta PE/AR, D disco. Resultados:
+  - A: foco volta ao botão ao fechar diálogo e gaveta; tokens de cor `success/aviso/perigo/quente/favorito` e anatomia; abas do dossiê sem quebra e "99+"; variante `toque:` (`pointer: coarse`); estado "Vídeo sem áudio" na aba Transcrição; bug em `LandingSummary.tsx`. Build ok, lint 0/0. Seção 8 de [[layout-atual]].
+  - B: `modeling/transcribe.py` detecta faixa de áudio com ffprobe (`has_audio_stream`, `NoAudioError`) e grava `no_audio=true` com transcrição vazia; coluna `creative_analyses.no_audio` (migração `0004_video_sem_audio`, aplicada); `AnalysisOut.no_audio`; prompt da IA e ficha `.md` avisam "Vídeo sem áudio". 18 tarefas de transcrição falhadas recolocadas na fila.
+  - C: `jobs/scheduler.py` `_enqueue_keywords`: rodízio por país dentro do grupo e piso de 1 coleta por país por dia (`_queued_keywords`, `_keyword_runs_today`). Causa: fatia LATAM 3.750 cabia ~8 palavras × 500 e o desempate por id deixava PE e AR de fora.
+  - D: `media/tasks.py` `cleanup_candidates()`, `run_media_cleanup(dry_run)` até 90 % da cota, `mark_missing_videos()`; regra de 60 dias pausado removida (nunca achava candidato). Novo `media/cleanup_cmd.py` (simula; `--apply` apaga). Simulação: 1.014 vídeos fracos, 30,33 GiB. Achado: 1.053 vídeos "teste" (35 GB) vieram de páginas `watch`, que baixavam tudo.
+- [09:50] Mudanças sem autor identificado, mantidas após conferir que a coleta seguia (PE com 4 execuções ok): `mem_limit` no `docker-compose.yml` (db 1g, api 768m, worker-coleta 3g, worker-geral 1536m; contêineres recriados 09:32 e 09:57) e `CHROMIUM_ARGS` + bloqueio de imagem/mídia/fonte em `collector/meta_browser.py`.
+- [10:00] API deu 500 por coluna `no_audio` ausente → `alembic upgrade head`. Banco de teste `adspy_test` com esquema antigo (368 falhas) → `DROP SCHEMA public CASCADE; CREATE SCHEMA public` + extensões. O apagamento dos 12 bancos de teste antigos foi bloqueado (precisa do usuário). `docker compose restart api worker-geral`; saúde 200.
+- [10:02] Agente E (Opus) disparado: vídeo sob demanda + só campeões (`media_policy.watch_full_media`, play na grade e no dossiê, interruptor em Configurações, `cleanup_cmd --all-candidates`).
+- [10:05] Wiki: [[estado-atual]] (Onde parou, "O que fica para você", pendência 9, técnicas, decisão) e [[layout-atual]] (seções 7 e 8).
+
+### Resposta
+- [manhã] Ao usuário, em várias mensagens de status: o que cada agente entregou; explicado que "60" era a regra de 60 dias pausado da limpeza antiga e que os vídeos ficam em `app/data` (disco do Windows, não no Docker); proposta de vídeo sob demanda aceita.
+
+### Estado
+Gravado em: 2026-10-11 10:05
+
+**Plano**
+- [x] Docker ao entrar; fichas de teste; agentes A, B, C, D; migração; banco de teste; reinício api/worker-geral.
+- [x] Pedido extra do usuário: pasta `Projetos/Especialistas/05 - Especialista em Docker` criada com CLAUDE.md, GEMINI.md, raw/ e wiki (18 páginas + index, log, estado-atual; wikilinks conferidos). Link de ida no [[index]] (seção 4) e de volta em `casos/adspy-adminer-abner`.
+- [x] Agente E (Opus 5.5) entregou o vídeo sob demanda: `media_policy.watch_full_media` (desligado; interruptor em Configurações → Mídia), `promote_media_for` só baixa automático para selo ≥ mínimo, favorito ou página acompanhada com a chave ligada; `POST /creatives/{id}/archive` para qualquer criativo (fila com prioridade manual); `cleanup_cmd --all-candidates`; hook `useArchiveVideo.ts` (consulta a cada 5 s por até 10 min, aviso "Vídeo pronto"); play na miniatura da grade (`CreativeCard.tsx`, 44 px, 56 px no toque) e play grande no dossiê (`CreativePlayer.tsx`, `?play=1`); "arquivar" virou "baixar". pytest 1012 passed/11 skipped, ruff ok, lint 0/0, build ok. Simulação: 1.014 vídeos, 30,33 GB (uso 61,13 → 30,8 GB).
+- [x] `api` e `worker-geral` reiniciados; health 200. CRLF→LF em `alerts.py`, `docker-compose.yml`, `anatomy.ts`, `tailwind.config.ts` (diff limpo).
+- [ ] **Limpeza real bloqueada:** `cleanup_cmd --apply --all-candidates` foi negado pelo classificador do modo automático ("Irreversible Local Destruction"). Fica para o usuário rodar (item 9 de "O que fica para você" no [[estado-atual]]).
+- [x] Entrada fechada; resumo final ao usuário com os itens que precisam dele (limpeza, bancos de teste antigos, adware). Sem commit.
+
+**Aberto no código (anotado pelo agente E):** não há campo "pedido à mão" para a limpeza apagar por último (proteção só pela janela de 24 h); botão de play dentro do link do cartão (`<button>` em `<a>`) funciona mas não é HTML estrito; `scheduler.py` e `types.ts` já eram CRLF no commit e ficaram assim.

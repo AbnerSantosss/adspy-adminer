@@ -4,7 +4,7 @@ export interface SeloInfo {
   value: Badge
   emoji: string
   label: string
-  /** Classes Tailwind (cores fixas do plano-frontend §5.1). */
+  /** Classes Tailwind (cores do plano-frontend §5.1, via variáveis `--selo-*` do tema). */
   className: string
   /** Regra padrão que dá o selo (criativos-campeoes-e-modelagem §4). */
   regra: string
@@ -97,9 +97,9 @@ export const ABAS_RAPIDAS: { value: AbaRapida; label: string; ajuda: string }[] 
 ]
 
 export function corDaNota(n: number): string {
-  if (n >= 75) return 'bg-emerald-500'
-  if (n >= 50) return 'bg-amber-400'
-  return 'bg-zinc-500'
+  if (n >= 75) return 'bg-success'
+  if (n >= 50) return 'bg-aviso'
+  return 'bg-muted-foreground'
 }
 
 export function temDecomposicao(b: ScoreBreakdownData | null | undefined): b is ScoreBreakdownData {

@@ -60,7 +60,7 @@ export function FavoriteButton({ id, favorite, className, withLabel }: FavoriteB
         setPedido((p) => ({ n: (p?.n ?? 0) + 1, valor: !favorite }))
       }}
     >
-      <Heart weight={favorite ? 'fill' : 'duotone'} className={cn(favorite && 'text-red-500')} />
+      <Heart weight={favorite ? 'fill' : 'duotone'} className={cn(favorite && 'text-favorito')} />
       {withLabel ? (favorite ? 'Favorito' : 'Favoritar') : null}
     </Button>
     {pedido ? <SalvarFavorito id={id} pedido={pedido} onFim={() => setPendente(false)} /> : null}
