@@ -14,6 +14,7 @@ import { usePipeline, useUpdatePipelineCard } from '@/hooks/usePipeline'
 import { ApiError } from '@/lib/api'
 import { ETAPAS, infoDaPrioridade, tituloDoCartao } from '@/lib/pipeline'
 import type { PipelineCard, PipelineStage, PipelineStageKey } from '@/lib/types'
+import { SkeletonSwap, SwapText } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 interface Alvo {
@@ -95,103 +96,111 @@ export default function Pipeline() {
         description="Acompanhe cada produto do achado até a validação. Arraste os cartões entre as colunas ou abra um para anotar e mudar a etapa."
       />
 
-      {isError ? (
-        <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
-      ) : isPending ? (
-        <div className="flex gap-[18px] overflow-x-auto pb-2">
-          {ETAPAS.map((e) => (
-            <Skeleton key={e.key} className="h-80 w-72 shrink-0" />
-          ))}
-        </div>
-      ) : total === 0 ? (
-        <EmptyState
-          icon={Flask}
-          title="A esteira está vazia"
-          description="Para colocar algo aqui, abra um criativo ou um produto e use o botão “Mandar para a esteira”. No cartão da grade, ele está no menu dos três pontinhos."
-          action={
-            <>
-              <Button asChild>
-                <Link to="/criativos">Ver criativos</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link to="/produtos">Ver produtos quentes</Link>
-              </Button>
-            </>
-          }
-        />
-      ) : (
-        <div className="flex items-start gap-[18px] overflow-x-auto pb-3">
-          {etapas.map((etapa) => {
-            const info = ETAPAS.find((x) => x.key === etapa.key)
-            const soltandoAqui = alvo?.stage === etapa.key
-            const semArrastado = etapa.cards.filter((c) => c.id !== arrastandoId)
-            return (
-              <section
-                key={etapa.key}
-                aria-label={`Etapa ${etapa.label}`}
-                onDragOver={(e) => aoArrastarSobre(e, etapa.key)}
-                onDrop={(e) => aoSoltar(e, etapa.key)}
-                onDragLeave={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                    setAlvo((a) => (a?.stage === etapa.key ? null : a))
-                  }
-                }}
-                className={cn(
-                  'flex w-72 shrink-0 flex-col rounded-lg border bg-muted/30 transition-colors',
-                  soltandoAqui && 'border-primary bg-primary/5',
-                )}
-              >
-                <header className="flex items-center justify-between gap-2 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-sm font-semibold">{etapa.label}</h2>
-                    <p className="truncate text-2xs text-muted-foreground">{info?.ajuda}</p>
-                  </div>
-                  <span className="rounded-full bg-background px-2 py-0.5 text-xs font-semibold tabular-nums">
-                    {etapa.cards.length}
-                  </span>
-                </header>
-                <div
-                  ref={(el) => {
-                    colunas.current[etapa.key] = el
-                  }}
-                  className="flex min-h-24 flex-col gap-2 px-2 pb-2"
-                >
-                  {etapa.cards.length === 0 && !soltandoAqui ? (
-                    <p className="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
-                      Nada aqui. Arraste um cartão para esta coluna.
-                    </p>
-                  ) : null}
-                  {etapa.cards.map((card) => {
-                    const posicaoSemArrastado = semArrastado.findIndex((c) => c.id === card.id)
-                    const marcaAntes =
-                      soltandoAqui && card.id !== arrastandoId && alvo.index === posicaoSemArrastado
-                    return (
-                      <div key={card.id} className="contents">
-                        {marcaAntes ? <MarcaDeSoltura /> : null}
-                        <CartaoDaEsteira
-                          card={card}
-                          arrastando={arrastandoId === card.id}
-                          onAbrir={() => setAbertoId(card.id)}
-                          onDragStart={(e) => {
-                            e.dataTransfer.effectAllowed = 'move'
-                            e.dataTransfer.setData('text/plain', String(card.id))
-                            setArrastandoId(card.id)
-                          }}
-                          onDragEnd={() => {
-                            setArrastandoId(null)
-                            setAlvo(null)
-                          }}
-                        />
+      <SkeletonSwap
+        loading={isPending}
+        skeleton={
+          <div className="flex gap-[18px] overflow-x-auto pb-2">
+            {ETAPAS.map((e) => (
+              <Skeleton key={e.key} className="h-80 w-72 shrink-0" />
+            ))}
+          </div>
+        }
+      >
+        {() =>
+          isError ? (
+            <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
+          ) : !data ? null : total === 0 ? (
+            <EmptyState
+              icon={Flask}
+              title="A esteira está vazia"
+              description="Para colocar algo aqui, abra um criativo ou um produto e use o botão “Mandar para a esteira”. No cartão da grade, ele está no menu dos três pontinhos."
+              action={
+                <>
+                  <Button asChild>
+                    <Link to="/criativos">Ver criativos</Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to="/produtos">Ver produtos quentes</Link>
+                  </Button>
+                </>
+              }
+            />
+          ) : (
+            <div className="flex items-start gap-[18px] overflow-x-auto pb-3">
+              {etapas.map((etapa) => {
+                const info = ETAPAS.find((x) => x.key === etapa.key)
+                const soltandoAqui = alvo?.stage === etapa.key
+                const semArrastado = etapa.cards.filter((c) => c.id !== arrastandoId)
+                return (
+                  <section
+                    key={etapa.key}
+                    aria-label={`Etapa ${etapa.label}`}
+                    onDragOver={(e) => aoArrastarSobre(e, etapa.key)}
+                    onDrop={(e) => aoSoltar(e, etapa.key)}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                        setAlvo((a) => (a?.stage === etapa.key ? null : a))
+                      }
+                    }}
+                    className={cn(
+                      'flex w-72 shrink-0 flex-col rounded-lg border bg-muted/30 transition-colors',
+                      soltandoAqui && 'border-primary bg-primary/5',
+                    )}
+                  >
+                    <header className="flex items-center justify-between gap-2 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <h2 className="truncate text-sm font-semibold">{etapa.label}</h2>
+                        <p className="truncate text-2xs text-muted-foreground">{info?.ajuda}</p>
                       </div>
-                    )
-                  })}
-                  {soltandoAqui && alvo.index >= semArrastado.length ? <MarcaDeSoltura /> : null}
-                </div>
-              </section>
-            )
-          })}
-        </div>
-      )}
+                      {/* Contagem troca quando um cartão entra ou sai da coluna. */}
+                      <span className="rounded-full bg-background px-2 py-0.5 text-xs font-semibold tabular-nums">
+                        <SwapText value={etapa.cards.length} />
+                      </span>
+                    </header>
+                    <div
+                      ref={(el) => {
+                        colunas.current[etapa.key] = el
+                      }}
+                      className="flex min-h-24 flex-col gap-2 px-2 pb-2"
+                    >
+                      {etapa.cards.length === 0 && !soltandoAqui ? (
+                        <p className="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
+                          Nada aqui. Arraste um cartão para esta coluna.
+                        </p>
+                      ) : null}
+                      {etapa.cards.map((card) => {
+                        const posicaoSemArrastado = semArrastado.findIndex((c) => c.id === card.id)
+                        const marcaAntes =
+                          soltandoAqui && card.id !== arrastandoId && alvo.index === posicaoSemArrastado
+                        return (
+                          <div key={card.id} className="contents">
+                            {marcaAntes ? <MarcaDeSoltura /> : null}
+                            <CartaoDaEsteira
+                              card={card}
+                              arrastando={arrastandoId === card.id}
+                              onAbrir={() => setAbertoId(card.id)}
+                              onDragStart={(e) => {
+                                e.dataTransfer.effectAllowed = 'move'
+                                e.dataTransfer.setData('text/plain', String(card.id))
+                                setArrastandoId(card.id)
+                              }}
+                              onDragEnd={() => {
+                                setArrastandoId(null)
+                                setAlvo(null)
+                              }}
+                            />
+                          </div>
+                        )
+                      })}
+                      {soltandoAqui && alvo.index >= semArrastado.length ? <MarcaDeSoltura /> : null}
+                    </div>
+                  </section>
+                )
+              })}
+            </div>
+          )
+        }
+      </SkeletonSwap>
 
       <PipelineSheet card={aberto} onClose={() => setAbertoId(null)} />
     </div>
@@ -217,7 +226,6 @@ function CartaoDaEsteira({
 }) {
   const titulo = tituloDoCartao(card)
   const prioridade = infoDaPrioridade(card.priority)
-  const imagem = card.product?.image_url ?? card.creative?.thumb_url ?? null
   return (
     <div
       role="button"
@@ -240,7 +248,13 @@ function CartaoDaEsteira({
       )}
     >
       <div className="flex items-start gap-2">
-        <ProductImage src={imagem} alt={titulo} className="size-12" />
+        <ProductImage
+          src={card.product?.image_url}
+          creativeId={card.creative?.id}
+          thumbUrl={card.creative?.thumb_url}
+          alt={titulo}
+          className="size-12"
+        />
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-sm font-semibold leading-snug">{titulo}</p>
           <p className="mt-0.5 text-2xs text-muted-foreground">

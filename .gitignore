@@ -19,3 +19,8 @@ __pycache__/
 .obsidian/workspace.json
 .obsidian/workspace-mobile.json
 .obsidian/graph.json
+
+# Build do executável (app/installer)
+app/installer/.venv/
+app/installer/build/
+app/installer/dist/

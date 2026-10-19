@@ -23,6 +23,7 @@ O objetivo do projeto é minerar anúncios do Meta Ads em tempo real, identifica
 ### 0.0 App construído (Fases 1 a 5 em 04/10/2026, Fase 6 em 07/10/2026) — **o que existe hoje**
 O código está em `app/` (guia de uso em `app/README.md`). Interface em http://127.0.0.1:8000 com `docker compose up -d` dentro de `app/`.
 - [[app-construido-guia-e-arquitetura]] — Como ligar e usar, os 4 contêineres, mapa do código, o que cada tela faz, fluxo de ponta a ponta, operação (backup, e-mail, bloqueio).
+- [[instalador-executavel]] — **Instalador executável (16/10/2026).** `AdminerAbner.exe` para passar a um amigo: confere Windows/WSL 2/Docker Desktop, instala o que faltar, copia o app embutido, cria o `.env`, sobe tudo e abre o navegador; como gerar com `app/installer/build.ps1`; o que foi e o que não foi testado.
 - [[layout-atual]] — **Layout atual do app (revisto em 11/10/2026).** Esqueleto, medidas, cores, letras, cada tela, o que foi resolvido dos 11 achados e das pendências T1 a T13, a segunda rodada de correções e o que continua aberto.
 - [[aba-para-modelar]] — **Tela "Para modelar" (09/10/2026).** Criativos com alta chance de modelar e vender: nota de modelagem 0–100 (vende até 60 + dá para modelar até 40), um por produto, abas Todos/Prontos agora, filtros, o que falta em cada cartão.
 - [[resultado-fase-6-execucao]] — **Resultado da Fase 6 (07/10/2026).** Entregas por bloco (mercados, Em alta, alcance da Meta, página de venda e lojas, filtros), verificação, dados reais da coleta internacional, pontos de atenção e o que ficou aberto.
@@ -32,6 +33,7 @@ O código está em `app/` (guia de uso em `app/README.md`). Interface em http://
 Onde estas páginas e as seções 2 e 3 abaixo divergirem, **valem estas**.
 - [[plano-de-implementacao]] — **Comece por aqui.** Roteiro tarefa por tarefa (fases F1 a F6), regras para a IA executora, palavras-chave semente, registro das hipóteses.
 - [[plano-v3-paises-em-alta-engajamento-ux]] — **Plano v3 / F6 (07/10/2026), executado no mesmo dia.** Auditoria do app pronto + tarefas: mercados internacionais (EUA e LATAM primeiro, Europa depois), "Em alta" real, engajamento honesto (faixa de impressões), página de venda e lojas vencedoras, UX dos filtros.
+- [[plano-v4-inteligencia-de-oportunidades]] — **Plano v4 (18/10/2026), em execução.** Opportunity Score explicável, categorias prioritárias (desempenho masculino, calvície, emagrecimento), precificação com CPA máximo e lucro mínimo de R$ 30, IA com veredito e adaptação para o Brasil, aba Recomendados, UX de estados. Auditorias: [[auditoria-arquitetura]], [[auditoria-filtros-produtos]], [[auditoria-ia]], [[auditoria-ux]]. Entregas: [[t0-fundacao]], [[t1-oportunidade]], [[t2-ia]], [[t3-ux-base]], [[t4-telas]], [[miniaturas-sob-demanda]], [[movimento-hyperframes]], [[movimento-aplicado]].
 - [[analise-critica-e-decisoes-v2]] — Revisão do projeto: sete problemas encontrados, decisões novas (criativo no centro, stack simplificada), hipóteses H1–H7.
 - [[criativos-campeoes-e-modelagem]] — O método: produto → criativo → anúncio, sinais de venda, selos, nota do criativo, temperatura do produto, Bancada de Modelagem.
 - [[plano-backend]] — Banco de dados (DDL), coletor, ingestão, funil, mídia, notas, transcrição e IA, fila de tarefas, API.
@@ -76,4 +78,4 @@ Onde estas páginas e as seções 2 e 3 abaixo divergirem, **valem estas**.
   - Repositórios de engenharia reversa da Meta Ad Library no GitHub
   - Documentação do Chrome Extensions Manifest V3
   - Padrões de detecção de checkouts brasileiros (Yampi, CartPanda, Kiwify) e VSLs (PandaVideo, VTurb)
-- **Última Atualização**: 2026-10-11
+- **Última Atualização**: 2026-10-16

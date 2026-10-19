@@ -40,6 +40,12 @@ class ProductCard(BaseModel):
     landing_status: str | None = None
     top_creatives: list[TopCreative] = []
     first_seen_at: datetime
+    # plano v4: categoria da taxonomia, ruído, Opportunity Score e preço em R$
+    category: str | None = None
+    is_noise: bool = False
+    opportunity: float | None = None
+    price_brl: float | None = None
+    evidence_level: str | None = None  # comprovada | sinal
 
 
 class ProductList(BaseModel):

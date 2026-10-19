@@ -18,6 +18,7 @@ from adspy.models import (
     ProductDailyStat,
 )
 from adspy.scoring.creative import growth_baseline, growth_pct
+from adspy.scoring.opportunity_tasks import enqueue_opportunities
 from adspy.scoring.product import TempInput, merge_weights, temperature
 
 CAMPOS = ("active_creatives", "active_ads", "new_creatives", "paused_creatives")
@@ -222,7 +223,8 @@ def score_products(session: Session, now: datetime | None = None) -> int:
     - crescimento: `product_daily_stats` mais próximo de hoje − 7 (de hoje − 9 a hoje − 5)
       comparado com `products.active_ads`; sem isso, o sinal sai da conta;
     - velocidade: criativos qualificados do produto vistos pela primeira vez nas últimas 72 h.
-    Rode `refresh_product_counters` antes. Devolve quantos produtos foram calculados.
+    Rode `refresh_product_counters` antes. No fim enfileira `score_opportunities` de todos os
+    produtos (dedupe: um pedido pendente só). Devolve quantos produtos foram calculados.
     """
     agora = now or utcnow()
     hoje = local_day(agora)
@@ -294,5 +296,7 @@ def score_products(session: Session, now: datetime | None = None) -> int:
         prod.temp_breakdown = res.breakdown
         prod.confidence = res.confidence
         n += 1
+    # a oportunidade usa os contadores e o crescimento recém-calculados (plano v4)
+    enqueue_opportunities(session)
     session.flush()
     return n

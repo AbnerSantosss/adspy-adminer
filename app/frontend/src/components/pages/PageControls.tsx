@@ -22,6 +22,7 @@ export function CollectNowButton({
   const coletar = useCollectPage()
   return (
     <JobButton
+      kind="collect_page"
       variant={variant}
       size={size}
       onRun={async () => {

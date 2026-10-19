@@ -66,6 +66,51 @@ def test_resume_collect_sem_pausa_tambem_funciona(client):
     assert client.post("/api/ops/resume-collect").json() == {"ok": True}
 
 
+# ------------------------------------------------------------------ collect-now
+
+
+def test_collect_now_poe_tudo_na_fila_como_manual_mesmo_fora_da_janela(
+    client, db_session, monkeypatch
+):
+    from adspy.jobs import scheduler
+    from adspy.models import Keyword, Page
+
+    # janela que nunca inclui "agora": a varredura pedida pelo usuário ignora a janela
+    monkeypatch.setattr(settings, "collect_window", "03:00-03:01")
+    futuro = datetime.now(UTC) + timedelta(days=2)
+    kw = Keyword(term="frete grátis", country="BR", language="pt", next_run_at=futuro)
+    inativa = Keyword(term="parada", country="BR", language="pt", active=False,
+                      next_run_at=futuro)
+    pg = Page(page_id="p1", name="P", tracking="watch", next_collect_at=futuro)
+    fora = Page(page_id="p2", name="N", tracking="none", next_collect_at=futuro)
+    db_session.add_all([kw, inativa, pg, fora])
+    db_session.commit()
+    assert scheduler.tick(db_session, datetime.now(UTC)).total == 0  # nada vencido
+
+    r = client.post("/api/ops/collect-now")
+    assert r.status_code == 200
+    assert r.json() == {"keywords": 1, "pages": 1, "skipped": None}
+    jobs = {j.kind: j for j in db_session.query(Job).all()}
+    assert jobs["collect_keyword"].payload == {"keyword_id": kw.id, "manual": True}
+    assert jobs["collect_page"].payload == {"page_id": pg.id, "manual": True}
+    db_session.expire_all()
+    assert inativa.next_run_at == futuro and fora.next_collect_at == futuro
+    # repetir não duplica (dedupe)
+    assert client.post("/api/ops/collect-now").json()["keywords"] == 0
+    assert db_session.query(Job).count() == 2
+
+
+def test_collect_now_respeita_a_pausa_por_bloqueio(client, db_session):
+    from adspy.models import Keyword
+
+    db_session.add(Keyword(term="frete grátis", country="BR", language="pt"))
+    set_setting(db_session, PAUSED_UNTIL_KEY, (datetime.now(UTC) + timedelta(hours=6)).isoformat())
+    db_session.commit()
+    corpo = client.post("/api/ops/collect-now").json()
+    assert corpo["keywords"] == 0 and "pausada" in corpo["skipped"]
+    assert db_session.query(Job).count() == 0
+
+
 # ------------------------------------------------------------------ digest/test
 
 
@@ -253,5 +298,6 @@ def test_backup_manual_repetido_espera_o_mesmo_job(client, db_session, monkeypat
 def test_rotas_de_operacao_no_openapi(client):
     paths = set(client.get("/openapi.json").json()["paths"])
     assert {
-        "/api/ops/resume-collect", "/api/ops/digest/test", "/api/ops/backup", "/api/ops/backups",
+        "/api/ops/resume-collect", "/api/ops/collect-now", "/api/ops/digest/test",
+        "/api/ops/backup", "/api/ops/backups",
     } <= paths

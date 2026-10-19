@@ -18,6 +18,7 @@ const PageDetail = lazy(() => import('@/pages/PageDetail'))
 const Pipeline = lazy(() => import('@/pages/Pipeline'))
 const ProductDetail = lazy(() => import('@/pages/ProductDetail'))
 const Products = lazy(() => import('@/pages/Products'))
+const Recommended = lazy(() => import('@/pages/Recommended'))
 const Settings = lazy(() => import('@/pages/Settings'))
 const Stores = lazy(() => import('@/pages/Stores'))
 
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="modelar" element={<Modelable />} />
           <Route path="produtos" element={<Products />} />
           <Route path="produtos/:id" element={<ProductDetail />} />
+          <Route path="recomendados" element={<Recommended />} />
           <Route path="lojas" element={<Stores />} />
           <Route path="concorrentes" element={<Competitors />} />
           <Route path="concorrentes/:id" element={<CompetitorDetail />} />

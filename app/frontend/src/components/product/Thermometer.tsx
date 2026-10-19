@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Info, Warning } from '@phosphor-icons/react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatDateTime, formatNumber, SEM_DADO } from '@/lib/format'
+import { GrowBar, staggerDelay } from '@/lib/motion'
 import { BANDAS, infoDaBanda } from '@/lib/products'
 import { CONFIANCA } from '@/lib/selos'
 import type { Confidence, TempBand, TempBreakdownData } from '@/lib/types'
@@ -49,7 +50,7 @@ export function TemperatureBreakdown({
       ) : null}
 
       <ul className="grid gap-2.5">
-        {sinais.map((s) => {
+        {sinais.map((s, i) => {
           const pct = s.weight > 0 ? Math.max(0, Math.min(100, (s.points / s.weight) * 100)) : 0
           return (
             <li key={s.key} className={cn(!s.available && 'text-muted-foreground')}>
@@ -69,9 +70,11 @@ export function TemperatureBreakdown({
                 aria-valuenow={s.available ? s.points : 0}
                 aria-label={s.label}
               >
-                <div
-                  className={cn('h-full rounded-full', s.available ? info.bar : 'bg-transparent')}
-                  style={{ width: `${pct}%` }}
+                {/* Barras dos sinais crescem em sequência (0,06 s entre elas). */}
+                <GrowBar
+                  className={cn('rounded-full', s.available ? info.bar : 'bg-transparent')}
+                  value={pct / 100}
+                  delay={staggerDelay(i, sinais.length)}
                 />
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -168,7 +171,8 @@ export function Thermometer({
         aria-valuenow={Math.round(n)}
         aria-label={`Temperatura: ${Math.round(n)} graus, ${info.label}`}
       >
-        <div className={cn('h-full rounded-full', info.bar)} style={{ width: `${n}%` }} />
+        {/* O termômetro enche da esquerda ao aparecer; as marcas das faixas ficam paradas por cima. */}
+        <GrowBar className={cn('rounded-full', info.bar)} value={n / 100} />
         {/* Marcas das faixas (50, 75 e 90) */}
         {[50, 75, 90].map((m) => (
           <span key={m} className="absolute inset-y-0 w-px bg-background/70" style={{ left: `${m}%` }} />

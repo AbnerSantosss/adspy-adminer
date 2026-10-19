@@ -25,6 +25,7 @@ import {
 } from '@/lib/format'
 import { INTERVAL_OPTIONS, TRACKING_HELP } from '@/lib/tracking'
 import type { CollectRun } from '@/lib/types'
+import { Reveal, Stagger } from '@/lib/motion'
 
 function variantDaSituacao(status: string) {
   switch (status) {
@@ -121,7 +122,7 @@ export default function PageDetail() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <Stagger className="grid gap-4 lg:grid-cols-2" itemClassName="grid min-w-0">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Dados da página</CardTitle>
@@ -205,9 +206,9 @@ export default function PageDetail() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </Stagger>
 
-      <section className="mt-6">
+      <Reveal as="section" className="mt-6">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Dia a dia</CardTitle>
@@ -228,9 +229,9 @@ export default function PageDetail() {
             )}
           </CardContent>
         </Card>
-      </section>
+      </Reveal>
 
-      <section className="mt-6">
+      <Reveal as="section" className="mt-6">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Últimas execuções</CardTitle>
@@ -280,7 +281,7 @@ export default function PageDetail() {
             )}
           </CardContent>
         </Card>
-      </section>
+      </Reveal>
     </div>
   )
 }

@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
 } from '@phosphor-icons/react'
+import { SwapText } from '@/lib/motion'
 
 const DESTAQUES = [
   {
@@ -104,7 +105,8 @@ export function OverviewIntro() {
         </Link>
       </div>
       <div className="overview-carousel-controls" aria-label="Controles dos destaques">
-        <span className="overview-carousel-count" aria-hidden="true">{String(indice + 1).padStart(2, '0')} <i>/</i> 04</span>
+        {/* O número do destaque troca junto com a arte (a arte e o título já entram pelo CSS). */}
+        <span className="overview-carousel-count" aria-hidden="true"><SwapText value={indice}>{String(indice + 1).padStart(2, '0')}</SwapText> <i>/</i> 04</span>
         <div className="overview-carousel-dots" role="group" aria-label="Escolher destaque">
           {DESTAQUES.map((item, itemIndex) => (
             <button

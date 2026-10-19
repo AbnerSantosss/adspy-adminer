@@ -6,6 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    REAL,
     BigInteger,
     Boolean,
     Computed,
@@ -67,6 +68,11 @@ class LandingPage(Base):
 
 class Product(Base):
     __tablename__ = "products"
+    __table_args__ = (
+        Index("ix_products_landing", "landing_page_id"),
+        Index("ix_products_category", "category"),
+        Index("ix_products_niche_tags", "niche_tags", postgresql_using="gin"),
+    )
 
     id: Mapped[int] = pk_col()
     product_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
@@ -94,11 +100,32 @@ class Product(Base):
     hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=FALSE)
     # produto parecido no Brasil escolhido à mão (url, title, price_brl, note, saved_at)
     brazil_match: Mapped[dict | None] = mapped_column(JSONB)
+    # --- inteligência de oportunidades (plano v4, migração 0005) ---
+    category: Mapped[str | None] = mapped_column(Text)  # maioria dos criativos do produto
+    niche_tags: Mapped[list[str]] = mapped_column(
+        TEXT_ARRAY, nullable=False, server_default=EMPTY_TEXT_ARRAY
+    )
+    # Opportunity Score 0-100 (nota nova, separada de `temperature` e de `creatives.score`)
+    opportunity: Mapped[float | None] = mapped_column(REAL)
+    opp_breakdown: Mapped[dict | None] = mapped_column(JSONB)
+    opp_confidence: Mapped[float | None] = mapped_column(REAL)  # 0-1
+    opp_scored_at: Mapped[datetime | None] = mapped_column(TSTZ)
+    evidence_level: Mapped[str | None] = mapped_column(Text)  # comprovada | sinal
+    br_fit: Mapped[float | None] = mapped_column(REAL)  # adequação ao Brasil, 0-1
+    saturation: Mapped[float | None] = mapped_column(REAL)  # saturação no Brasil, 0-1
+    reg_risk: Mapped[str | None] = mapped_column(Text)  # baixo | medio | alto
+    is_noise: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=FALSE)
+    noise_reason: Mapped[str | None] = mapped_column(Text)
+    price_brl: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))  # `price` convertido
+    # custos informados pelo usuário (o que faltar vem de `settings.pricing_defaults`)
+    pricing_input: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=EMPTY_JSONB)
+    pricing: Mapped[dict | None] = mapped_column(JSONB)  # último `adspy.pricing.calc.compute`
     first_seen_at: Mapped[datetime] = mapped_column(TSTZ, nullable=False, server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(TSTZ, nullable=False, server_default=NOW)
 
 
 Index("ix_products_hot", Product.temperature.desc(), postgresql_where=text("NOT hidden"))
+Index("ix_products_opportunity", Product.opportunity.desc().nulls_last())
 
 
 class Creative(Base):
@@ -110,6 +137,8 @@ class Creative(Base):
         Index("ix_creatives_prod", "product_id"),
         Index("ix_creatives_start", "start_date"),
         Index("ix_creatives_cluster", "media_cluster_id"),
+        Index("ix_creatives_landing", "landing_page_id"),
+        Index("ix_creatives_category", "category"),
         Index(
             "ix_creatives_search",
             "search_text",
@@ -169,6 +198,14 @@ class Creative(Base):
     # maior faixa de impressões entre os anúncios do criativo (só quando a Meta publica)
     impressions_index: Mapped[int | None] = mapped_column(Integer)
     impressions_text: Mapped[str | None] = mapped_column(Text)
+    # categoria detectada ao gravar (plano v4, migração 0005);
+    # `category_source`: regra | ia | manual
+    category: Mapped[str | None] = mapped_column(Text)
+    category_score: Mapped[float | None] = mapped_column(REAL)
+    category_source: Mapped[str | None] = mapped_column(Text)
+    # ruído para dropshipping (catálogo `{{product.`, serviço local, imóveis...): some por padrão
+    is_noise: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=FALSE)
+    noise_reason: Mapped[str | None] = mapped_column(Text)
     search_text: Mapped[str] = mapped_column(
         Text,
         Computed(

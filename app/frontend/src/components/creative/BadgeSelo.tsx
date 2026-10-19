@@ -4,7 +4,9 @@ import type { Badge } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Archive, Flask, Rocket, SealCheck, Trophy } from '@phosphor-icons/react'
 
-const ICONES = { campeao: Trophy, ascensao: Rocket, validado: SealCheck, teste: Flask, ex_campeao: Archive }
+/** Ícone de cada selo (use no lugar do emoji de `SELOS[...].emoji`). */
+export const SELO_ICONES = { campeao: Trophy, ascensao: Rocket, validado: SealCheck, teste: Flask, ex_campeao: Archive }
+const ICONES = SELO_ICONES
 
 interface BadgeSeloProps {
   badge: Badge | null | undefined

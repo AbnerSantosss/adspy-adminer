@@ -7,6 +7,9 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
 import { SendToPipelineButton } from '@/components/creative/CreativeActions'
+import { CampaignResults } from '@/components/opportunity/CampaignResults'
+import { OportunidadeDoProduto } from '@/components/opportunity/OportunidadeDoProduto'
+import { PrecificacaoPanel } from '@/components/opportunity/PrecificacaoPanel'
 import { CreativeCard } from '@/components/creative/CreativeCard'
 import { BrazilMatchPanel } from '@/components/product/BrazilMatchPanel'
 import { FunnelPanel } from '@/components/product/FunnelPanel'
@@ -23,6 +26,7 @@ import { ApiError } from '@/lib/api'
 import { formatNumber, formatPrice, SEM_DADO } from '@/lib/format'
 import { nomeDoProduto } from '@/lib/products'
 import { trackingLabel } from '@/lib/tracking'
+import { AnimatedNumber, Reveal, Stagger } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 /** Quantos criativos a tela mostra de início e a cada "Mostrar mais". */
@@ -33,7 +37,11 @@ function Numero({ rotulo, valor }: { rotulo: string; valor: number | null | unde
     <div>
       <dt className="text-xs text-muted-foreground">{rotulo}</dt>
       <dd className="text-lg font-semibold tabular-nums">
-        {valor === null || valor === undefined ? <span className="text-sm font-normal text-muted-foreground">{SEM_DADO}</span> : formatNumber(valor)}
+        {valor === null || valor === undefined ? (
+          <span className="text-sm font-normal text-muted-foreground">{SEM_DADO}</span>
+        ) : (
+          <AnimatedNumber value={valor} format={(v) => formatNumber(Math.round(v))} />
+        )}
       </dd>
     </div>
   )
@@ -95,6 +103,9 @@ export default function ProductDetail() {
   const criativos = [...(data.creatives ?? [])].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
   const melhorId = criativos.length > 1 && (criativos[0].score ?? null) !== null ? criativos[0].id : null
   const criativosNaTela = criativos.slice(0, visiveis)
+  // sem imagem própria, a capa é a miniatura do melhor criativo (de preferência um que já tem)
+  const candidatos = [...(p.top_creatives ?? []), ...criativos]
+  const capa = candidatos.find((c) => c.thumb_url) ?? candidatos[0] ?? null
   const faltam = criativos.length - criativosNaTela.length
   const paises = p.countries ?? []
   const linkDoSite = data.landing_page?.final_url ?? (p.domain ? `https://${p.domain}` : null)
@@ -105,7 +116,13 @@ export default function ProductDetail() {
 
       <Card className="mb-6">
         <CardContent className="grid gap-5 pt-6 lg:grid-cols-[auto_1fr_20rem]">
-          <ProductImage src={p.image_url} alt={nome} className="size-28 lg:size-32" />
+          <ProductImage
+            src={p.image_url}
+            creativeId={capa?.id}
+            thumbUrl={capa?.thumb_url}
+            alt={nome}
+            className="size-28 lg:size-32"
+          />
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -163,10 +180,10 @@ export default function ProductDetail() {
                 {p.hidden ? 'Mostrar de novo' : 'Ocultar'}
               </Button>
               <SendToPipelineButton productId={p.id} />
-              <JobButton variant="outline" size="sm" busy={acoes.trabalhando} onRun={acoes.lerPagina}>
+              <JobButton variant="outline" size="sm" busy={acoes.trabalhando} kind="enrich_landing" onRun={acoes.lerPagina}>
                 Ler página de novo
               </JobButton>
-              <JobButton variant="outline" size="sm" busy={acoes.trabalhando} onRun={acoes.capturarPagina}>
+              <JobButton variant="outline" size="sm" busy={acoes.trabalhando} kind="render_landing" onRun={acoes.capturarPagina}>
                 Capturar página
               </JobButton>
             </div>
@@ -188,7 +205,11 @@ export default function ProductDetail() {
         </CardContent>
       </Card>
 
-      <section className="mb-6">
+      <Reveal as="section" className="mb-6">
+        <OportunidadeDoProduto productId={p.id} />
+      </Reveal>
+
+      <Reveal as="section" className="mb-6">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Dia a dia</CardTitle>
@@ -209,9 +230,9 @@ export default function ProductDetail() {
             )}
           </CardContent>
         </Card>
-      </section>
+      </Reveal>
 
-      <section className="mb-6">
+      <Reveal as="section" className="mb-6">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Funil de venda</CardTitle>
@@ -226,9 +247,9 @@ export default function ProductDetail() {
             />
           </CardContent>
         </Card>
-      </section>
+      </Reveal>
 
-      <section className="mb-6">
+      <Reveal as="section" className="mb-6">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Semelhante no Brasil (para modelar)</CardTitle>
@@ -248,9 +269,38 @@ export default function ProductDetail() {
             />
           </CardContent>
         </Card>
-      </section>
+      </Reveal>
 
-      <section className="mb-6">
+      <Reveal as="section" className="mb-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Precificação</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Informe seus custos para saber o preço de venda, o CPA máximo que ainda dá lucro e se o produto se paga. O que
+              você não informar usa o padrão das Configurações e aparece como estimado.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <PrecificacaoPanel productId={p.id} />
+          </CardContent>
+        </Card>
+      </Reveal>
+
+      <Reveal as="section" className="mb-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Resultados de campanha</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Anote o que aconteceu quando você anunciou este produto. O app compara com o que tinha previsto.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <CampaignResults productId={p.id} />
+          </CardContent>
+        </Card>
+      </Reveal>
+
+      <Reveal as="section" className="mb-6">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Criativos deste produto ({formatNumber(criativos.length)})</h2>
           <Button asChild variant="ghost" size="sm">
@@ -264,7 +314,8 @@ export default function ProductDetail() {
           />
         ) : (
           <>
-          <div className="creative-grid">
+          {/* Cascata só na primeira leva; os de "Mostrar mais" já montam no lugar. */}
+          <Stagger className="creative-grid" itemClassName="grid min-w-0">
             {criativosNaTela.map((c) => (
               <div
                 key={c.id}
@@ -279,7 +330,7 @@ export default function ProductDetail() {
                 <CreativeCard creative={c} />
               </div>
             ))}
-          </div>
+          </Stagger>
           {faltam > 0 ? (
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -293,9 +344,9 @@ export default function ProductDetail() {
           ) : null}
           </>
         )}
-      </section>
+      </Reveal>
 
-      <section>
+      <Reveal as="section">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Páginas que anunciam ({formatNumber(paginas.length)})</CardTitle>
@@ -339,7 +390,7 @@ export default function ProductDetail() {
             )}
           </CardContent>
         </Card>
-      </section>
+      </Reveal>
     </div>
   )
 }

@@ -50,6 +50,7 @@ import {
   SEM_DADO,
 } from '@/lib/format'
 import { useMarket } from '@/lib/market'
+import { AnimatedNumber, Reveal, Stagger } from '@/lib/motion'
 import type { CreativeListItem, TodayData } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -238,29 +239,32 @@ function GradeCompacta({ itens }: { itens: CreativeListItem[] }) {
 function Avisos({ alertas }: { alertas: NonNullable<TodayData['alerts']> }) {
   if (alertas.length === 0) return null
   return (
-    <section aria-label="Avisos" className="grid gap-2">
-      {alertas.map((a, i) => {
-        const erro = a.level === 'erro'
-        const Icone = erro ? Warning : Info
-        return (
-          <div
-            key={`${a.code}-${i}`}
-            role={erro ? 'alert' : 'status'}
-            className={cn(
-              'flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm',
-              erro
-                ? 'border-perigo/40 bg-perigo/10 text-perigo'
-                : 'border-aviso/40 bg-aviso/10 text-aviso',
-            )}
-          >
-            <Icone className="size-4 shrink-0" weight="duotone" />
-            <span className="min-w-0 flex-1">{a.message}</span>
-            <Link to="/coleta?aba=saude" className="shrink-0 text-xs font-medium underline underline-offset-2">
-              Ver a saúde da coleta
-            </Link>
-          </div>
-        )
-      })}
+    <section aria-label="Avisos">
+      {/* Avisos em cascata curta (≤ 0,5 s no total). */}
+      <Stagger className="grid gap-2">
+        {alertas.map((a, i) => {
+          const erro = a.level === 'erro'
+          const Icone = erro ? Warning : Info
+          return (
+            <div
+              key={`${a.code}-${i}`}
+              role={erro ? 'alert' : 'status'}
+              className={cn(
+                'flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm',
+                erro
+                  ? 'border-perigo/40 bg-perigo/10 text-perigo'
+                  : 'border-aviso/40 bg-aviso/10 text-aviso',
+              )}
+            >
+              <Icone className="size-4 shrink-0" weight="duotone" />
+              <span className="min-w-0 flex-1">{a.message}</span>
+              <Link to="/coleta?aba=saude" className="shrink-0 text-xs font-medium underline underline-offset-2">
+                Ver a saúde da coleta
+              </Link>
+            </div>
+          )
+        })}
+      </Stagger>
     </section>
   )
 }
@@ -354,7 +358,8 @@ function FaixaDoDia({
             <div key={n.rotulo} className="flex min-w-0 items-center gap-2" title={n.dica}>
               <n.icon className="size-4 text-primary" weight="duotone" aria-hidden="true" />
               <dt className="order-2 min-w-0 text-xs text-muted-foreground">{n.rotulo}</dt>
-              <dd className="text-base font-semibold tabular-nums">{n.valor == null ? '-' : formatNumber(n.valor)}</dd>
+              {/* Herói da tela: os números do dia contam até o valor (mola sem passar do alvo). */}
+              <dd className="text-base font-semibold tabular-nums">{n.valor == null ? '-' : <AnimatedNumber value={n.valor} />}</dd>
             </div>
           ))}
         </dl>
@@ -601,7 +606,13 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
                       to={`/produtos/${p.id}`}
                       className="flex min-w-0 flex-1 items-center gap-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <ProductImage src={p.image_url} alt={nome} className="size-10" />
+                      <ProductImage
+                        src={p.image_url}
+                        creativeId={p.main_creative?.id}
+                        thumbUrl={p.main_creative?.thumb_url}
+                        alt={nome}
+                        className="size-10"
+                      />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium hover:underline">{nome}</span>
                         <span className="block text-xs text-muted-foreground">
@@ -638,20 +649,37 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
   const principal = cheios.find((b) => b.criativos)
   const secundarios = cheios.filter((b) => b !== principal)
   const impar = secundarios.length % 2 === 1
+  const vazios = blocos.filter((b) => !b.temDados)
 
   // Ordem da página: primeiro o que tem dado; blocos vazios, coleta e avisos de erro ficam no fim.
+  // Cada bloco revela uma vez ao entrar na tela (Reveal); voltar a rolar não reanima.
   return (
     <div className="dashboard-panel gap-7">
-      {principal?.criativos ? <Trilho bloco={principal} itens={principal.criativos} /> : null}
+      {principal?.criativos ? (
+        <Reveal className="min-w-0">
+          <Trilho bloco={principal} itens={principal.criativos} />
+        </Reveal>
+      ) : null}
       {secundarios.length > 0 ? (
         <div className="grid gap-x-6 gap-y-7 lg:grid-cols-2">
           {secundarios.map((b, i) => (
-            <BlocoCompacto key={b.chave} bloco={b} className={impar && i === 0 ? 'lg:col-span-2' : undefined} />
+            <Reveal key={b.chave} className={cn('min-w-0', impar && i === 0 && 'lg:col-span-2')}>
+              <BlocoCompacto bloco={b} />
+            </Reveal>
           ))}
         </div>
       ) : null}
-      <SemNovidades blocos={blocos.filter((b) => !b.temDados)} />
-      {dados.collect ? <ResumoDaColeta coleta={dados.collect} /> : null}
+      {/* Sem o invólucro vazio: ele contaria como uma linha a mais no `gap` do painel. */}
+      {vazios.length > 0 ? (
+        <Reveal className="min-w-0">
+          <SemNovidades blocos={vazios} />
+        </Reveal>
+      ) : null}
+      {dados.collect ? (
+        <Reveal className="min-w-0">
+          <ResumoDaColeta coleta={dados.collect} />
+        </Reveal>
+      ) : null}
       <Avisos alertas={dados.alerts ?? []} />
     </div>
   )

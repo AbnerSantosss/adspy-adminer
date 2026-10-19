@@ -26,14 +26,14 @@ def itens(client) -> dict[str, dict]:
 def test_get_lista_so_chaves_editaveis_com_o_formato_combinado(client, semeado):
     corpo = client.get("/api/settings").json()
     assert {g["key"] for g in corpo["groups"]} == {
-        "selos", "nota", "coleta", "midia", "ia", "operacao",
+        "selos", "nota", "coleta", "midia", "precificacao", "oportunidade", "ia", "operacao",
     }
     todos = {i["key"]: i for i in corpo["items"]}
     assert set(todos) == {m.key for m in SETTINGS_META}
     for i in corpo["items"]:
         assert {"key", "value", "default", "label", "description", "group", "type"} <= set(i)
         assert i["group"] in {k for k, _ in GROUPS}
-        assert i["type"] in {"number", "text", "bool", "json"}
+        assert i["type"] in {"number", "text", "bool", "list", "json"}
         assert i["label"] and i["description"]
         assert i["value"] == i["default"]  # banco recém-semeado
     assert todos["badge_rules.campeao.any.0.min_days"]["value"] == 14
@@ -45,8 +45,12 @@ def test_get_lista_so_chaves_editaveis_com_o_formato_combinado(client, semeado):
     ]
     # nada de chaves internas do sistema
     assert not any(k.startswith(("schedule", "collect_paused", "collect_budget")) for k in todos)
-    # da IA, só o teto mensal é editável (a chave da API nunca aparece)
-    assert [k for k in todos if k.startswith("ai_")] == ["ai_monthly_cap_usd"]
+    # da IA: interruptor, teto mensal e fornecedor por tarefa (a chave da API nunca aparece)
+    assert [k for k in todos if k.startswith("ai_")] == [
+        "ai_on", "ai_monthly_cap_usd", "ai_routing.anatomy", "ai_routing.translate_adapt",
+        "ai_routing.opportunity_verdict", "ai_routing.executive_summary",
+    ]
+    assert not any("key" in k for k in todos if k.startswith("ai_"))
     assert todos["ai_monthly_cap_usd"]["group"] == "ia"
     assert todos["ai_monthly_cap_usd"]["value"] == 5
 
@@ -218,7 +222,57 @@ def test_patch_de_horario_normaliza_e_valida(client, semeado):
     todos = {i["key"]: i for i in r.json()["items"]}
     assert todos["digest_time"]["value"] == "07:05" and todos["backup_keep"]["value"] == 7
     for ruim in ("25:00", "08:75", "oito horas", ""):
-        r = client.patch("/api/settings", json={"backup_time": ruim})
+        r = client.patch("/api/settings", json={"digest_time": ruim})
         assert r.status_code == 422, ruim
         assert "HH:MM" in r.json()["detail"]
+    # só o backup aceita vazio: desliga o backup automático
+    r = client.patch("/api/settings", json={"backup_time": ""})
+    assert r.status_code == 200, r.text
+    assert {i["key"]: i for i in r.json()["items"]}["backup_time"]["value"] == ""
+    assert client.patch("/api/settings", json={"backup_time": "oito"}).status_code == 422
     assert client.patch("/api/settings", json={"backup_keep": 0}).status_code == 422
+
+
+# ------------------------------------------------------------------ plano v4: precificação e score
+
+
+def test_grupos_novos_trazem_os_padroes(client, semeado):
+    todos = itens(client)
+    lucro = todos["pricing_defaults.min_profit_brl"]
+    assert lucro["group"] == "precificacao" and lucro["value"] == 30
+    assert lucro["label"] == "Lucro mínimo por venda (R$)" and lucro["unit"] == "R$"
+    assert todos["fx_rates.USD"]["value"] == 5.40
+    assert "fx_rates.BRL" not in todos and "fx_rates.updated_at" not in todos
+    assert todos["opportunity_weights.br_fit"]["group"] == "oportunidade"
+    assert todos["opportunity_thresholds.min_confidence"]["value"] == 0.45
+    cats = todos["priority_categories"]
+    assert cats["type"] == "list" and cats["value"] == [
+        "desempenho_masculino", "calvicie", "emagrecimento",
+    ]
+
+
+def test_patch_de_precificacao_aceita_centavos_e_carimba_o_cambio(client, semeado, db_session):
+    resp = client.patch(
+        "/api/settings", json={"pricing_defaults.gateway_pct": 3.99, "fx_rates.USD": 5.12}
+    )
+    assert resp.status_code == 200, resp.text
+    todos = {i["key"]: i for i in resp.json()["items"]}
+    assert todos["pricing_defaults.gateway_pct"]["value"] == 3.99
+    cambio = get_setting(db_session, "fx_rates")
+    assert cambio["USD"] == 5.12 and cambio["EUR"] == 5.90 and cambio["updated_at"]
+
+
+def test_lista_de_categorias_normaliza_e_valida(client, semeado):
+    resp = client.patch(
+        "/api/settings", json={"priority_categories": " Calvicie, emagrecimento ,calvicie,"}
+    )
+    assert resp.status_code == 200, resp.text
+    assert itens(client)["priority_categories"]["value"] == ["calvicie", "emagrecimento"]
+    ruim = client.patch("/api/settings", json={"priority_categories": ["calvície"]})
+    assert ruim.status_code == 422 and "sem acento" in ruim.json()["detail"]
+
+
+def test_patch_nao_deixa_zerar_todos_os_pesos_do_opportunity_score(client, semeado):
+    zera = {f"opportunity_weights.{k}": 0 for k in SETTINGS_DEFAULTS_STATIC["opportunity_weights"]}
+    resp = client.patch("/api/settings", json=zera)
+    assert resp.status_code == 422 and "Opportunity Score" in resp.json()["detail"]

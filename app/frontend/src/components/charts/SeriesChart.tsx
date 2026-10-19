@@ -9,6 +9,7 @@ import {
   YAxis,
 } from 'recharts'
 import { formatDate, formatDayMonth, formatNumber } from '@/lib/format'
+import { ANIMACAO_DO_GRAFICO, useChartReveal } from '@/lib/motion'
 import type { DailyStat } from '@/lib/types'
 
 export interface SeriesDef {
@@ -27,73 +28,80 @@ interface SeriesChartProps {
   height?: number
 }
 
-/** Gráfico de linhas por dia. Eixo X em dd/MM, textos em português, cores que valem para tema claro e escuro. */
+/**
+ * Gráfico de linhas por dia. Eixo X em dd/MM, textos em português, cores que valem para tema claro e escuro.
+ * As linhas se desenham (600 ms) só quando o gráfico entra na tela; com movimento reduzido, aparecem prontas.
+ */
 export function SeriesChart({ data, series, extras = [], height = 260 }: SeriesChartProps) {
   const poucos = data.length <= 2
+  const { ref: refDoGrafico, visto, animar } = useChartReveal()
   return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-          <XAxis
-            dataKey="day"
-            tick={EIXO}
-            tickLine={false}
-            axisLine={{ stroke: 'hsl(var(--border))' }}
-            tickFormatter={(v: string) => formatDayMonth(v)}
-            minTickGap={24}
-          />
-          <YAxis
-            tick={EIXO}
-            tickLine={false}
-            axisLine={false}
-            allowDecimals={false}
-            width={36}
-            tickFormatter={(v: number) => formatNumber(v)}
-          />
-          <Tooltip
-            cursor={{ stroke: 'hsl(var(--border))' }}
-            content={(props) => {
-              const { active, payload, label } = props
-              if (!active || !payload?.length) return null
-              const ponto = (payload[0]?.payload ?? {}) as Record<string, unknown>
-              return (
-                <div className="rounded-md border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
-                  <p className="mb-1 font-medium">{formatDate(String(label))}</p>
-                  <ul className="grid gap-0.5">
-                    {series.map((s) => (
-                      <li key={s.key} className="flex items-center gap-2">
-                        <span className="size-2 rounded-full" style={{ background: s.color }} />
-                        {s.label}: <strong>{formatNumber(ponto[s.key] as number | null)}</strong>
-                      </li>
-                    ))}
-                    {extras.map((e) => (
-                      <li key={e.key} className="text-muted-foreground">
-                        {e.label}: {formatNumber(ponto[e.key] as number | null)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            }}
-          />
-          <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-          {series.map((s) => (
-            <Line
-              key={s.key}
-              type="monotone"
-              dataKey={s.key}
-              name={s.label}
-              stroke={s.color}
-              strokeWidth={2}
-              dot={poucos ? { r: 4, fill: s.color } : false}
-              activeDot={{ r: 5 }}
-              connectNulls
-              isAnimationActive={false}
+    <div ref={refDoGrafico} style={{ height }} className="w-full">
+      {visto ? (
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+            <XAxis
+              dataKey="day"
+              tick={EIXO}
+              tickLine={false}
+              axisLine={{ stroke: 'hsl(var(--border))' }}
+              tickFormatter={(v: string) => formatDayMonth(v)}
+              minTickGap={24}
             />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
+            <YAxis
+              tick={EIXO}
+              tickLine={false}
+              axisLine={false}
+              allowDecimals={false}
+              width={36}
+              tickFormatter={(v: number) => formatNumber(v)}
+            />
+            <Tooltip
+              cursor={{ stroke: 'hsl(var(--border))' }}
+              content={(props) => {
+                const { active, payload, label } = props
+                if (!active || !payload?.length) return null
+                const ponto = (payload[0]?.payload ?? {}) as Record<string, unknown>
+                return (
+                  <div className="rounded-md border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+                    <p className="mb-1 font-medium">{formatDate(String(label))}</p>
+                    <ul className="grid gap-0.5">
+                      {series.map((s) => (
+                        <li key={s.key} className="flex items-center gap-2">
+                          <span className="size-2 rounded-full" style={{ background: s.color }} />
+                          {s.label}: <strong>{formatNumber(ponto[s.key] as number | null)}</strong>
+                        </li>
+                      ))}
+                      {extras.map((e) => (
+                        <li key={e.key} className="text-muted-foreground">
+                          {e.label}: {formatNumber(ponto[e.key] as number | null)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              }}
+            />
+            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+            {series.map((s) => (
+              <Line
+                key={s.key}
+                type="monotone"
+                dataKey={s.key}
+                name={s.label}
+                stroke={s.color}
+                strokeWidth={2}
+                dot={poucos ? { r: 4, fill: s.color } : false}
+                activeDot={{ r: 5 }}
+                connectNulls
+                isAnimationActive={animar}
+                {...ANIMACAO_DO_GRAFICO}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      ) : null}
     </div>
   )
 }

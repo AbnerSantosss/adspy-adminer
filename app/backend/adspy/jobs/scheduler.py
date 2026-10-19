@@ -369,10 +369,13 @@ def _global_left(session: Session, now: datetime, fila: list[tuple[str, int]]) -
     return get_daily_budget(session) - ads_seen_today(session, now) - sum(m for _, m in fila)
 
 
-def _enqueue_keywords(session: Session, now: datetime) -> tuple[int, int]:
+def _enqueue_keywords(
+    session: Session, now: datetime, *, manual: bool = False
+) -> tuple[int, int]:
     """Enfileira as palavras-chave vencidas: primeiro o piso por país, depois as fatias dos grupos.
 
-    Devolve (tarefas enfileiradas, anúncios ainda reservados para o piso).
+    Devolve (tarefas enfileiradas, anúncios ainda reservados para o piso). `manual=True` marca
+    as tarefas como manuais (o worker ignora janela e orçamento, só respeita a pausa).
 
     1. Piso de um por país (passo 1, antes de tudo): cada país ativo (grupo com peso > 0) que
        ainda não teve nenhuma vez hoje (coleta ok/parcial ou tarefa na fila) recebe UMA palavra,
@@ -420,8 +423,11 @@ def _enqueue_keywords(session: Session, now: datetime) -> tuple[int, int]:
 
     def _enfileira(kw: Keyword, pais: str, prioridade: int) -> bool:
         nonlocal saldo
+        payload: dict = {"keyword_id": kw.id}
+        if manual:
+            payload["manual"] = True
         job = queue.enqueue(
-            session, QUEUE_COLLECT, "collect_keyword", {"keyword_id": kw.id},
+            session, QUEUE_COLLECT, "collect_keyword", payload,
             dedupe_key=f"collect_keyword:{kw.id}", priority=prioridade,
         )
         if job is None:
@@ -468,7 +474,7 @@ def _enqueue_keywords(session: Session, now: datetime) -> tuple[int, int]:
     return n, reserva
 
 
-def _enqueue_pages(session: Session, now: datetime) -> int:
+def _enqueue_pages(session: Session, now: datetime, *, manual: bool = False) -> int:
     alvos = (
         session.execute(
             select(Page)
@@ -485,8 +491,11 @@ def _enqueue_pages(session: Session, now: datetime) -> int:
     n = 0
     for pg in alvos:
         prioridade = PRIORITY_PAGE_WATCH if pg.tracking == "watch" else PRIORITY_PAGE_AUTO
+        payload: dict = {"page_id": pg.id}
+        if manual:
+            payload["manual"] = True
         job = queue.enqueue(
-            session, QUEUE_COLLECT, "collect_page", {"page_id": pg.id},
+            session, QUEUE_COLLECT, "collect_page", payload,
             dedupe_key=f"collect_page:{pg.id}", priority=prioridade,
         )
         if job is not None:
@@ -548,6 +557,8 @@ def run_timed_tasks(session: Session, now: datetime | None = None) -> int:
     O resumo só entra com SMTP configurado. Cada tarefa roda quando o horário configurado
     (`digest_time`, `backup_time`) já passou no dia de hoje e ainda não foi enfileirada hoje
     (`<tarefa>_last_run`); com o PC desligado na hora, ela roda assim que o agendador voltar.
+    `backup_time` vazio = backup automático desligado (decisão do usuário em 18/10/2026: nada
+    guardado em disco além do que a esteira precisa; o botão de backup manual continua).
     Não faz commit.
     """
     agora = _aware(now or utcnow())
@@ -563,7 +574,10 @@ def run_timed_tasks(session: Session, now: datetime | None = None) -> int:
             continue
         if get_setting(session, f"{tipo}_last_run") == hoje:
             continue
-        if minuto < _minutes_of(get_setting(session, chave, padrao), padrao):
+        horario = get_setting(session, chave, padrao)
+        if tipo == "backup_db" and isinstance(horario, str) and not horario.strip():
+            continue  # backup automático desligado
+        if minuto < _minutes_of(horario, padrao):
             continue
         job = queue.enqueue(
             session, QUEUE_OPS, tipo, {}, dedupe_key=f"{tipo}:{hoje}", priority=PRIORITY_DAILY,
@@ -599,13 +613,21 @@ def run_hourly_rollup(session: Session, now: datetime | None = None) -> int:
 
 
 def tick(
-    session: Session, now: datetime | None = None, *, daily: bool | None = None
+    session: Session,
+    now: datetime | None = None,
+    *,
+    daily: bool | None = None,
+    manual: bool = False,
 ) -> TickResult:
     """Enfileira uma coleta por alvo vencido, respeitando pausa, janela e orçamento.
 
     Também enfileira as tarefas diárias (`run_daily_tasks`). `daily=None` liga isso só na
     execução real (sem `now`); testes que passam `now` ficam sem tarefas diárias, a menos que
     peçam `daily=True`. Não faz commit (o worker confirma).
+
+    `manual=True` (varredura pedida pelo usuário, ex.: ao abrir o app): ignora a janela de
+    coleta e as tarefas saem marcadas como manuais; a pausa por bloqueio e o rodízio de
+    orçamento por país continuam valendo.
     """
     agora = _aware(now or utcnow())
     resultado = TickResult()
@@ -614,16 +636,16 @@ def tick(
         resultado.hourly = run_hourly_rollup(session, agora)
         resultado.timed = run_timed_tasks(session, agora)
 
-    motivo = collect_gate(session, agora)
+    motivo = collect_gate(session, agora, manual=manual)
     if motivo is not None:
         resultado.skipped = motivo
         log.debug("Agendador: nada enfileirado (%s)", motivo)
         return resultado
 
-    resultado.keywords, reserva = _enqueue_keywords(session, agora)
+    resultado.keywords, reserva = _enqueue_keywords(session, agora, manual=manual)
     # páginas só enquanto sobra orçamento além do reservado para o piso dos países
     if ads_seen_today(session, agora) + reserva < get_daily_budget(session):
-        resultado.pages = _enqueue_pages(session, agora)
+        resultado.pages = _enqueue_pages(session, agora, manual=manual)
     session.flush()
     if resultado.total:
         log.info(

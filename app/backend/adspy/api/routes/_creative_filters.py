@@ -13,6 +13,7 @@ from typing import Literal
 
 from fastapi import Query
 from sqlalchemy import and_, exists, func, or_
+from sqlalchemy.orm import aliased
 
 from adspy.api.routes._shared import country_condition, flatten, like_escape, market_codes
 from adspy.models import (
@@ -22,6 +23,7 @@ from adspy.models import (
     CreativeAnalysis,
     LandingPage,
     Page,
+    Product,
 )
 from adspy.seeds.data import (
     ADULT_NICHE_ALL,
@@ -177,6 +179,11 @@ class CreativeFilters:
     min_growth_pct: float | None = None
     growing: bool | None = None
     has_eu_reach: bool | None = None
+    # plano v4: categoria da taxonomia, ruído e preço do produto em reais
+    category: list[str] = field(default_factory=list)
+    exclude_noise: bool = False
+    min_price_brl: float | None = None
+    max_price_brl: float | None = None
 
     def with_(self, **campos) -> CreativeFilters:
         return replace(self, **campos)
@@ -292,6 +299,19 @@ class CreativeFilters:
                 Ad.creative_id == Creative.id, Ad.eu_reach.is_not(None)
             )
             conds.append(com_alcance if self.has_eu_reach else ~com_alcance)
+        if self.category:
+            conds.append(Creative.category.in_(self.category))
+        if self.exclude_noise:
+            conds.append(Creative.is_noise.is_(False))
+        if self.min_price_brl is not None or self.max_price_brl is not None:
+            # alias: a grade já junta `Product` (outer join) e a contagem não junta
+            prod = aliased(Product)
+            preco = [prod.id == Creative.product_id]
+            if self.min_price_brl is not None:
+                preco.append(prod.price_brl >= self.min_price_brl)
+            if self.max_price_brl is not None:
+                preco.append(prod.price_brl <= self.max_price_brl)
+            conds.append(exists().where(*preco))
         return conds
 
 
@@ -334,6 +354,10 @@ def creative_filters(
     min_growth_pct: float | None = None,
     growing: bool | None = None,
     has_eu_reach: bool | None = None,
+    category: list[str] | None = Query(None),
+    exclude_noise: bool = False,
+    min_price_brl: float | None = Query(None, ge=0),
+    max_price_brl: float | None = Query(None, ge=0),
 ) -> CreativeFilters:
     """Dependência do FastAPI: lê a query string e devolve os filtros já normalizados."""
     minimo_ads = max(v for v in (min_active_ads, min_ads, 0) if v is not None)
@@ -377,6 +401,10 @@ def creative_filters(
         min_growth_pct=min_growth_pct,
         growing=growing,
         has_eu_reach=has_eu_reach,
+        category=[c.strip().lower() for c in flatten(category) if c and c.strip()],
+        exclude_noise=exclude_noise,
+        min_price_brl=min_price_brl,
+        max_price_brl=max_price_brl,
     )
 
 

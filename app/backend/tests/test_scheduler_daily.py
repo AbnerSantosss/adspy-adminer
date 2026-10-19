@@ -232,6 +232,13 @@ def test_horario_ilegivel_usa_o_padrao(db_session, sem_smtp):
     assert scheduler.run_timed_tasks(db_session, DIA1) == 1
 
 
+def test_backup_time_vazio_desliga_o_backup_automatico(db_session, sem_smtp):
+    scheduler.set_setting(db_session, "backup_time", "")
+    assert scheduler.run_timed_tasks(db_session, DIA1 + timedelta(days=1)) == 0
+    assert _ops(db_session, "backup_db") == []
+    assert scheduler.get_setting(db_session, "backup_db_last_run") is None
+
+
 def test_tick_real_enfileira_os_horarios(db_session, com_smtp):
     r = scheduler.tick(db_session, DIA1, daily=True)
     db_session.commit()

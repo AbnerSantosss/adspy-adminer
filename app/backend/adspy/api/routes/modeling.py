@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from adspy.api.routes._ai_http import BLOCKING_ERRORS, ai_http_error
 from adspy.db import get_db
 from adspy.jobs import queue
 from adspy.modeling import llm
@@ -127,8 +128,8 @@ def create_brief(creative_id: int, body: BriefRequest, db: Session = Depends(get
         raise HTTPException(status_code=404, detail=CREATIVE_NOT_FOUND)
     try:
         llm.check_available(db)
-    except (llm.LLMDisabledError, llm.LLMBudgetError) as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except BLOCKING_ERRORS as exc:
+        raise ai_http_error(exc) from exc
     analysis = db.get(CreativeAnalysis, creative_id)
     if analysis is None or not analysis.anatomy:
         raise HTTPException(status_code=409, detail=NO_ANATOMY)

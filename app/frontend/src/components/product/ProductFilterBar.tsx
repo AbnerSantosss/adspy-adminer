@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { MagnifyingGlass, X } from '@phosphor-icons/react'
 import { NumberField } from '@/components/filters/FilterBar'
 import { MarketSelect } from '@/components/layout/MarketSelect'
+import { CategorySelect } from '@/components/opportunity/CategorySelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -10,6 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { useMetaOptions } from '@/hooks/useMetaOptions'
 import {
   activeProductFilterCount,
+  OPORTUNIDADE_MINIMA_OPCOES,
   TEMPERATURA_MINIMA_OPCOES,
   type ProductFilters,
 } from '@/lib/products'
@@ -153,9 +155,29 @@ export function ProductFilterBar({ filters, onChange, onClear }: ProductFilterBa
         </Select>
       </div>
 
-      <FilterDisclosure label="Preço, nicho e plataformas" count={total}><div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        <NumberField label="Preço (mínimo)" value={filters.minPrice} onCommit={(v) => onChange({ minPrice: v })} />
-        <NumberField label="Preço (máximo)" value={filters.maxPrice} onCommit={(v) => onChange({ maxPrice: v })} />
+      <FilterDisclosure label="Categoria, nota, preço e plataformas" count={total}><div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+          Categoria
+          <CategorySelect value={filters.category} onChange={(v) => onChange({ category: v })} />
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+          Nota de oportunidade
+          <Select
+            aria-label="Nota de oportunidade mínima"
+            value={String(filters.minOpportunity)}
+            onChange={(e) => onChange({ minOpportunity: Number(e.target.value) })}
+          >
+            {OPORTUNIDADE_MINIMA_OPCOES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <NumberField label="Preço em R$ (mínimo)" value={filters.minPriceBrl} onCommit={(v) => onChange({ minPriceBrl: v })} />
+        <NumberField label="Preço em R$ (máximo)" value={filters.maxPriceBrl} onCommit={(v) => onChange({ maxPriceBrl: v })} />
+        <NumberField label="Preço na moeda da loja (mín.)" value={filters.minPrice} onCommit={(v) => onChange({ minPrice: v })} />
+        <NumberField label="Preço na moeda da loja (máx.)" value={filters.maxPrice} onCommit={(v) => onChange({ maxPrice: v })} />
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">
           Checkout
           <SelecaoSimples
@@ -212,6 +234,17 @@ export function ProductFilterBar({ filters, onChange, onClear }: ProductFilterBa
             aria-label="Só favoritos"
           />
           Só favoritos
+        </label>
+        <label
+          className="flex cursor-pointer items-center gap-2 pb-2 text-sm"
+          title="Esconde infoproduto, serviço local, imóveis, finanças e apostas"
+        >
+          <Switch
+            checked={filters.excludeNoise}
+            onCheckedChange={(v) => onChange({ excludeNoise: v })}
+            aria-label="Esconder ruído (infoproduto, serviço local, imóveis, finanças e apostas)"
+          />
+          Esconder ruído
         </label>
         {total > 0 ? (
           <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>

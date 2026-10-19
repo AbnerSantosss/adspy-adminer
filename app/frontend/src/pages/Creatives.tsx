@@ -6,6 +6,7 @@ import { CreativeCard, CreativeCardSkeletonGrid } from '@/components/creative/Cr
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
+import { FilterPending } from '@/components/feedback/FilterPending'
 import { FilterBar } from '@/components/filters/FilterBar'
 import { RecipesMenu } from '@/components/filters/RecipesMenu'
 import { useNomeDoMercado } from '@/hooks/useMercado'
@@ -33,6 +34,7 @@ import { lerMercado, useMarket } from '@/lib/market'
 import { ABAS_RAPIDAS, type AbaRapida } from '@/lib/selos'
 import type { SortKey } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { AnimatePresence, SkeletonSwap, Stagger } from '@/lib/motion'
 
 export default function Creatives() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -115,6 +117,7 @@ export default function Creatives() {
         className="mb-3 min-w-0"
       >
         <TabsList
+          indicator={false}
           ref={guardarAtalhos}
           className={cn('creative-tabs h-auto w-full gap-1.5 bg-transparent p-0 pb-0.5', esmaecerAtalhos)}
           aria-label="Atalhos de filtro"
@@ -181,71 +184,82 @@ export default function Creatives() {
         </label>
       </div>
 
-      {isError ? (
-        <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
-      ) : isPending ? (
-        <Grade>
-          <CreativeCardSkeletonGrid />
-        </Grade>
-      ) : data.items.length === 0 ? (
-        temFiltro && !mercadoVazio ? (
-          <EmptyState
-            icon={FunnelX}
-            title="Nenhum criativo com esses filtros"
-            description={
-              abaAtual && abaAtual !== 'todos' && activeFilterCount(filters) <= 1
-                ? mercado.length
-                  ? `Ainda não há criativos nesta aba para ${nomeDoMercado}. As abas dependem de dias ativos e de variações: com alguns dias de coleta neste mercado eles aparecem.`
-                  : 'Ainda não há criativos nesta aba. O selo depende de dias ativos e de variações: com o tempo de coleta eles aparecem. Para ajustar as regras, vá em Configurações.'
-                : 'Tente tirar algum filtro ou buscar por outra palavra.'
-            }
-            action={
-              <Button variant="outline" onClick={limpar}>
-                Limpar filtros
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            icon={FilmSlate}
-            title={mercado.length ? `Ainda não há criativos de ${nomeDoMercado}` : 'Ainda não há criativos por aqui'}
-            description={
-              mercado.length
-                ? 'Nada foi coletado neste mercado ainda. Na Coleta, ligue palavras-chave deste país e peça para rodar. Ou troque o mercado no topo da tela.'
-                : 'Eles aparecem depois da primeira coleta. Cadastre palavras-chave e peça para rodar.'
-            }
-            action={
-              <Button asChild>
-                <Link to="/coleta">Ir para a Coleta</Link>
-              </Button>
-            }
-          />
-        )
-      ) : (
-        <>
-          <Grade className={cn(isPlaceholderData && 'opacity-60 transition-opacity')}>
-            {data.items.map((c) => (
-              <CreativeCard
-                key={c.id}
-                creative={c}
-                selected={selecionados.has(c.id)}
-                // Função estável: marcar um cartão redesenha só ele, não os 48 da página.
-                onToggleSelectId={alternar}
-              />
-            ))}
+      <SkeletonSwap
+        loading={isPending}
+        skeleton={
+          <Grade>
+            <CreativeCardSkeletonGrid />
           </Grade>
-          <div className="mt-5">
-            <Pagination
-              page={data.page ?? filters.page}
-              pageSize={data.page_size ?? PAGE_SIZE}
-              total={data.total}
-              onChange={irParaPagina}
-            />
-          </div>
-        </>
-      )}
+        }
+      >
+        {() =>
+          isError ? (
+            <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
+          ) : !data ? null : data.items.length === 0 ? (
+            temFiltro && !mercadoVazio ? (
+              <EmptyState
+                icon={FunnelX}
+                title="Nenhum criativo com esses filtros"
+                description={
+                  abaAtual && abaAtual !== 'todos' && activeFilterCount(filters) <= 1
+                    ? mercado.length
+                      ? `Ainda não há criativos nesta aba para ${nomeDoMercado}. As abas dependem de dias ativos e de variações: com alguns dias de coleta neste mercado eles aparecem.`
+                      : 'Ainda não há criativos nesta aba. O selo depende de dias ativos e de variações: com o tempo de coleta eles aparecem. Para ajustar as regras, vá em Configurações.'
+                    : 'Tente tirar algum filtro ou buscar por outra palavra.'
+                }
+                action={
+                  <Button variant="outline" onClick={limpar}>
+                    Limpar filtros
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={FilmSlate}
+                title={mercado.length ? `Ainda não há criativos de ${nomeDoMercado}` : 'Ainda não há criativos por aqui'}
+                description={
+                  mercado.length
+                    ? 'Nada foi coletado neste mercado ainda. Na Coleta, ligue palavras-chave deste país e peça para rodar. Ou troque o mercado no topo da tela.'
+                    : 'Eles aparecem depois da primeira coleta. Cadastre palavras-chave e peça para rodar.'
+                }
+                action={
+                  <Button asChild>
+                    <Link to="/coleta">Ir para a Coleta</Link>
+                  </Button>
+                }
+              />
+            )
+          ) : (
+            <>
+              <FilterPending pending={isPlaceholderData}>
+                {/* Cascata só na primeira leva e a cada página (key); filtro trocado não reanima. */}
+                <Stagger key={data.page ?? filters.page} className="creative-grid" itemClassName="grid min-w-0">
+                  {data.items.map((c) => (
+                    <CreativeCard
+                      key={c.id}
+                      creative={c}
+                      selected={selecionados.has(c.id)}
+                      // Função estável: marcar um cartão redesenha só ele, não os 48 da página.
+                      onToggleSelectId={alternar}
+                    />
+                  ))}
+                </Stagger>
+              </FilterPending>
+              <div className="mt-5">
+                <Pagination
+                  page={data.page ?? filters.page}
+                  pageSize={data.page_size ?? PAGE_SIZE}
+                  total={data.total}
+                  onChange={irParaPagina}
+                />
+              </div>
+            </>
+          )
+        }
+      </SkeletonSwap>
 
-      {selecionados.size > 0 ? <BatchBar ids={[...selecionados]} onClear={limparSelecao} /> : null}
+      {/* A barra entra ao selecionar o primeiro e sai ao limpar (a key a mantém a mesma entre seleções). */}
+      <AnimatePresence>{selecionados.size > 0 ? <BatchBar key="lote" ids={[...selecionados]} onClear={limparSelecao} /> : null}</AnimatePresence>
     </div>
   )
 }

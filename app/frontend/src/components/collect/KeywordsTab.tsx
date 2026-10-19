@@ -20,7 +20,9 @@ import { useDeleteKeyword, useKeywords, useRunKeyword, useUpdateKeyword } from '
 import { CountryTag } from '@/components/common/CountryTag'
 import { ApiError } from '@/lib/api'
 import { formatDateTime, formatNumber, formatRelative, SEM_DADO } from '@/lib/format'
+import { AnimatePresence, PresenceItem } from '@/lib/motion'
 import type { Keyword } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { NewKeywordsDialog } from './NewKeywordsDialog'
 import { rendimentoPercentual } from '@/lib/yield'
 import { YieldBar } from './YieldBar'
@@ -116,65 +118,73 @@ export function KeywordsTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map((k) => (
-                <TableRow key={k.id} className={k.active ? undefined : 'opacity-60'}>
-                  <TableCell className="font-medium">{k.term}</TableCell>
-                  <TableCell>
-                    <CountryTag code={k.country} />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{k.niche || '—'}</TableCell>
-                  <TableCell>
-                    <Switch
-                      checked={k.active}
-                      onCheckedChange={(v) => alternarAtivo(k, v)}
-                      aria-label={k.active ? `Desligar “${k.term}”` : `Ligar “${k.term}”`}
-                    />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">
-                    {k.interval_h ? `a cada ${k.interval_h} h` : '—'}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {k.last_run_at ? (
-                      <span title={formatDateTime(k.last_run_at)}>{formatRelative(k.last_run_at)}</span>
-                    ) : (
-                      <span className="text-muted-foreground">nunca rodou</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {k.ads_seen_total === null || k.ads_seen_total === undefined ? (
-                      <span className="text-xs text-muted-foreground">{SEM_DADO}</span>
-                    ) : (
-                      formatNumber(k.ads_seen_total)
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {k.ads_qualified_total === null || k.ads_qualified_total === undefined ? (
-                      <span className="text-xs text-muted-foreground">{SEM_DADO}</span>
-                    ) : (
-                      formatNumber(k.ads_qualified_total)
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <YieldBar percent={rendimentoPercentual(k)} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1">
-                      <JobButton variant="outline" size="sm" onRun={() => rodarAgora(k)}>
-                        Rodar agora
-                      </JobButton>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Excluir “${k.term}”`}
-                        title="Excluir"
-                        onClick={() => setParaExcluir(k)}
-                      >
-                        <Trash weight="duotone" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {/* Palavra excluída sai com opacidade + escala 0,98 (160 ms); as linhas de baixo sobem sem FLIP.
+                  A linha usa as mesmas classes do `TableRow`, que não aceita ser um elemento animado. */}
+              <AnimatePresence initial={false}>
+                {data.map((k) => (
+                  <PresenceItem
+                    as="tr"
+                    key={k.id}
+                    className={cn('border-b transition-colors hover:bg-muted/50', !k.active && 'opacity-60')}
+                  >
+                    <TableCell className="font-medium">{k.term}</TableCell>
+                    <TableCell>
+                      <CountryTag code={k.country} />
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{k.niche || '—'}</TableCell>
+                    <TableCell>
+                      <Switch
+                        checked={k.active}
+                        onCheckedChange={(v) => alternarAtivo(k, v)}
+                        aria-label={k.active ? `Desligar “${k.term}”` : `Ligar “${k.term}”`}
+                      />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {k.interval_h ? `a cada ${k.interval_h} h` : '—'}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {k.last_run_at ? (
+                        <span title={formatDateTime(k.last_run_at)}>{formatRelative(k.last_run_at)}</span>
+                      ) : (
+                        <span className="text-muted-foreground">nunca rodou</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {k.ads_seen_total === null || k.ads_seen_total === undefined ? (
+                        <span className="text-xs text-muted-foreground">{SEM_DADO}</span>
+                      ) : (
+                        formatNumber(k.ads_seen_total)
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {k.ads_qualified_total === null || k.ads_qualified_total === undefined ? (
+                        <span className="text-xs text-muted-foreground">{SEM_DADO}</span>
+                      ) : (
+                        formatNumber(k.ads_qualified_total)
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <YieldBar percent={rendimentoPercentual(k)} />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-end gap-1">
+                        <JobButton kind="collect_keyword" variant="outline" size="sm" onRun={() => rodarAgora(k)}>
+                          Rodar agora
+                        </JobButton>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Excluir “${k.term}”`}
+                          title="Excluir"
+                          onClick={() => setParaExcluir(k)}
+                        >
+                          <Trash weight="duotone" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </PresenceItem>
+                ))}
+              </AnimatePresence>
             </TableBody>
           </Table>
         </div>

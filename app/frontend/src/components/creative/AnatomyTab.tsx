@@ -235,7 +235,6 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
   const [confirmando, setConfirmando] = useState(false)
   const anatomia = analysis?.anatomy ?? null
   const iaBloqueada = situacaoIa === 'desligada' || situacaoIa === 'teto'
-  const rotuloFila = analisando ? 'Processando…' : 'Na fila…'
 
   const aviso = (
     <p className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
@@ -271,7 +270,7 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
             action={
               <JobButton
                 busy={analisando}
-                queuedLabel={rotuloFila}
+                kind="analyze_creative"
                 onRun={() => onAnalisar(false)}
               >
                 <Sparkle weight="duotone" />
@@ -305,7 +304,7 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
             variant="outline"
             size="sm"
             busy={analisando}
-            queuedLabel={rotuloFila}
+            kind="analyze_creative"
             onRun={async () => setConfirmando(true)}
             disabled={enfileirando}
           >

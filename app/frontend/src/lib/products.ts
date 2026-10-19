@@ -50,6 +50,15 @@ export const PRODUCT_SORT_OPTIONS: { value: ProductSortKey; label: string }[] = 
   { value: 'active_creatives', label: 'Mais criativos' },
   { value: 'growth', label: 'Maior crescimento' },
   { value: 'newest', label: 'Mais recentes' },
+  { value: 'opportunity', label: 'Nota de oportunidade' },
+]
+
+export const OPORTUNIDADE_MINIMA_OPCOES: { value: number; label: string }[] = [
+  { value: 0, label: 'Qualquer nota' },
+  { value: 40, label: 'A partir de 40' },
+  { value: 50, label: 'A partir de 50 (validar)' },
+  { value: 55, label: 'A partir de 55 (recomendado)' },
+  { value: 70, label: 'A partir de 70 (modelar)' },
 ]
 
 export const TEMPERATURA_MINIMA_OPCOES: { value: number; label: string }[] = [
@@ -74,6 +83,15 @@ export interface ProductFilters {
   vslPlayer: string
   niche: string
   favorite: boolean
+  /** Plano v4: categoria do produto (chave de `lib/categories`). */
+  category: string
+  /** Esconde infoproduto, serviço local, imóveis, finanças e apostas. */
+  excludeNoise: boolean
+  /** Preço convertido para reais. */
+  minPriceBrl: number | null
+  maxPriceBrl: number | null
+  /** Nota de oportunidade mínima (0 = qualquer). */
+  minOpportunity: number
   sort: ProductSortKey
   page: number
 }
@@ -90,6 +108,11 @@ export const DEFAULT_PRODUCT_FILTERS: ProductFilters = {
   vslPlayer: '',
   niche: '',
   favorite: false,
+  category: '',
+  excludeNoise: false,
+  minPriceBrl: null,
+  maxPriceBrl: null,
+  minOpportunity: 0,
   sort: 'temperature',
   page: 1,
 }
@@ -117,6 +140,11 @@ export function parseProductFilters(sp: URLSearchParams): ProductFilters {
     vslPlayer: sp.get('vsl_player') ?? '',
     niche: sp.get('niche') ?? '',
     favorite: sp.get('favorite') === 'true',
+    category: sp.get('category') ?? '',
+    excludeNoise: sp.get('exclude_noise') === 'true',
+    minPriceBrl: numOrNull(sp.get('min_price_brl')),
+    maxPriceBrl: numOrNull(sp.get('max_price_brl')),
+    minOpportunity: Math.min(100, numOrNull(sp.get('min_opportunity')) ?? 0),
     sort: sort && SORTS.includes(sort) ? sort : DEFAULT_PRODUCT_FILTERS.sort,
     page: page && page >= 1 ? Math.floor(page) : 1,
   }
@@ -135,6 +163,11 @@ export function productFiltersToSearchParams(f: ProductFilters): URLSearchParams
   if (f.vslPlayer) sp.set('vsl_player', f.vslPlayer)
   if (f.niche) sp.set('niche', f.niche)
   if (f.favorite) sp.set('favorite', 'true')
+  if (f.category) sp.set('category', f.category)
+  if (f.excludeNoise) sp.set('exclude_noise', 'true')
+  if (f.minPriceBrl !== null) sp.set('min_price_brl', String(f.minPriceBrl))
+  if (f.maxPriceBrl !== null) sp.set('max_price_brl', String(f.maxPriceBrl))
+  if (f.minOpportunity > 0) sp.set('min_opportunity', String(f.minOpportunity))
   if (f.sort !== DEFAULT_PRODUCT_FILTERS.sort) sp.set('sort', f.sort)
   if (f.page > 1) sp.set('page', String(f.page))
   return sp
@@ -162,6 +195,11 @@ export function productFiltersToApiParams(
   if (f.vslPlayer) params.vsl_player = f.vslPlayer
   if (f.niche) params.niche = f.niche
   if (f.favorite) params.favorite = true
+  if (f.category) params.category = [f.category]
+  if (f.excludeNoise) params.exclude_noise = true
+  if (f.minPriceBrl !== null) params.min_price_brl = f.minPriceBrl
+  if (f.maxPriceBrl !== null) params.max_price_brl = f.maxPriceBrl
+  if (f.minOpportunity > 0) params.min_opportunity = f.minOpportunity
   return params
 }
 
@@ -177,6 +215,10 @@ export function activeProductFilterCount(f: ProductFilters): number {
   if (f.vslPlayer) n++
   if (f.niche) n++
   if (f.favorite) n++
+  if (f.category) n++
+  if (f.excludeNoise) n++
+  if (f.minPriceBrl !== null || f.maxPriceBrl !== null) n++
+  if (f.minOpportunity > 0) n++
   return n
 }
 

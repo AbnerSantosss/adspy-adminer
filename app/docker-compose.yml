@@ -62,6 +62,17 @@ services:
     build:
       context: ./backend
       target: worker
+    # Miniaturas, nota, analise com IA e tarefas diarias. O enriquecimento das paginas de venda
+    # saiu daqui (18/10/2026): com ~10 mil anuncios/dia ele monopolizava este worker e nota,
+    # imagem e preco do produto demoravam horas para aparecer.
+    command: ["python", "-m", "adspy.jobs.worker", "--queues", "media,compute,analyze,ops", "--scheduler"]
+
+  worker-enrich:
+    mem_limit: 768m
+    <<: *app
+    image: adspy-worker-geral   # mesma imagem do worker geral (sem build proprio nem copia extra)
+    # So paginas de venda (httpx, sem navegador): titulo, preco, loja e imagem do produto.
+    command: ["python", "-m", "adspy.jobs.worker", "--queues", "enrich"]
 
 volumes:
   pgdata:

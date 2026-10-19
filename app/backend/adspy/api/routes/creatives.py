@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import BigInteger, cast, func, or_, select
 from sqlalchemy.orm import Session
 
+from adspy.api.routes._ai_http import BLOCKING_ERRORS, ai_http_error
 from adspy.api.routes._creative_filters import (
     QUICK_TAB_RESET,
     QUICK_TABS,
@@ -162,6 +163,15 @@ def _card_data(row, hoje: date) -> dict:
         ) or creative.link_url,
         "landing_status": landing.status if landing is not None else None,
         "price_note": landing.price_note if landing is not None else None,
+        "category": creative.category,
+        "is_noise": creative.is_noise,
+        "opportunity": product.opportunity if product is not None else None,
+        "price_brl": (
+            float(product.price_brl)
+            if product is not None and product.price_brl is not None
+            else None
+        ),
+        "evidence_level": product.evidence_level if product is not None else None,
     }
 
 
@@ -522,9 +532,9 @@ def analyze_creative_route(
     if db.get(Creative, creative_id) is None:
         raise HTTPException(status_code=404, detail="Criativo não encontrado.")
     try:
-        llm.check_available(db)
-    except (llm.LLMDisabledError, llm.LLMBudgetError) as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        llm.check_available(db, task="anatomy")
+    except BLOCKING_ERRORS as exc:
+        raise ai_http_error(exc) from exc
     payload: dict = {"creative_id": creative_id}
     if body is not None and body.force:
         payload["force"] = True

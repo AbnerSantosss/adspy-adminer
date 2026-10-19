@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FolderPlus, Plus } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -20,6 +20,10 @@ import {
 } from '@/hooks/useCollections'
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
+import { CheckPop } from '@/lib/motion'
+
+/** Quanto tempo o check de "adicionado" fica ao lado da coleção. */
+const RECIBO_MS = 1600
 
 interface CollectionPickerProps {
   open: boolean
@@ -45,6 +49,13 @@ export function CollectionPicker({ open, onOpenChange, creativeIds, mode, curren
   const adicionar = useAddToCollection()
   const remover = useRemoveFromCollection()
   const [nome, setNome] = useState('')
+  // Coleção que acabou de receber o criativo (modo 'toggle'): mostra um check curto como recibo.
+  const [recibo, setRecibo] = useState<number | null>(null)
+  useEffect(() => {
+    if (recibo === null) return
+    const id = window.setTimeout(() => setRecibo(null), RECIBO_MS)
+    return () => window.clearTimeout(id)
+  }, [recibo])
 
   const lista = colecoes.data?.items ?? []
   const ocupado = criar.isPending || adicionar.isPending || remover.isPending
@@ -54,9 +65,11 @@ export function CollectionPicker({ open, onOpenChange, creativeIds, mode, curren
     try {
       if (marcada) {
         await remover.mutateAsync({ id, creativeId: creativeIds[0] })
+        setRecibo((r) => (r === id ? null : r))
         toast.success(`Tirado de “${nomeDaColecao}”.`)
       } else {
         await adicionar.mutateAsync({ id, creativeIds })
+        setRecibo(id)
         toast.success(`Adicionado a “${nomeDaColecao}”.`)
       }
     } catch (err) {
@@ -87,6 +100,7 @@ export function CollectionPicker({ open, onOpenChange, creativeIds, mode, curren
       await adicionar.mutateAsync({ id: nova.id, creativeIds })
       toast.success(`Coleção “${limpo}” criada com ${plural}.`)
       setNome('')
+      setRecibo(nova.id)
       if (mode === 'add') onOpenChange(false)
     } catch (err) {
       toast.error(mensagem(err))
@@ -130,6 +144,7 @@ export function CollectionPicker({ open, onOpenChange, creativeIds, mode, curren
                           onChange={() => alternar(c.id, c.name, marcada)}
                         />
                         <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+                        <CheckPop show={recibo === c.id} size={14} label="Adicionado" />
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {formatNumber(c.count)} {c.count === 1 ? 'criativo' : 'criativos'}
                         </span>

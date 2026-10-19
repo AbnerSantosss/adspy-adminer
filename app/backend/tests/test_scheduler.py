@@ -327,7 +327,7 @@ def test_pais_que_ja_rodou_hoje_nao_ganha_piso_de_novo(db_session, monkeypatch):
     assert db_session.get(Keyword, ar[1].id).next_run_at == AGORA - timedelta(days=4)
 
 
-# --------------------------------------------------------------------------- piso x orçamento global
+# ------------------------------------------------------------------------- piso x orçamento global
 
 
 def _jobs_kw(s) -> list[Job]:

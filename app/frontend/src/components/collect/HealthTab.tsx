@@ -15,6 +15,7 @@ import { ApiError } from '@/lib/api'
 import { formatDateTime, formatPercent, formatRelative, formatUsd, runStatusLabel } from '@/lib/format'
 import { interpretarSaude, type CorSaude } from '@/lib/health'
 import { formatBytes, formatGb, nomeDaFila, nomeDaTarefa } from '@/lib/ops'
+import { GrowBar, Shimmer, SwapText } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 const COR_PONTO: Record<CorSaude, string> = {
@@ -270,12 +271,14 @@ export function HealthTab() {
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {filas.map((f) => (
-                <div key={f} className="rounded-md border px-3 py-2 text-sm">
+                // Fila com tarefa esperando: varredura no cartão (trabalho real); os números trocam a cada consulta.
+                <div key={f} className="relative overflow-hidden rounded-md border px-3 py-2 text-sm">
+                  <Shimmer active={(pendentes[f] ?? 0) > 0} />
                   <p className="font-medium">{nomeDaFila(f)}</p>
                   <p className="text-xs text-muted-foreground">
-                    {pendentes[f] ?? 0} esperando ·{' '}
+                    <SwapText value={pendentes[f] ?? 0} className="tabular-nums" /> esperando ·{' '}
                     <span className={cn((falhasPorFila[f] ?? 0) > 0 && 'font-semibold text-destructive')}>
-                      {falhasPorFila[f] ?? 0} com falha
+                      <SwapText value={falhasPorFila[f] ?? 0} className="tabular-nums" /> com falha
                     </span>
                   </p>
                 </div>
@@ -420,7 +423,7 @@ function Barra({ pct, rotulo }: { pct: number | null; rotulo: string }) {
       aria-valuemax={100}
       className="h-2 w-full overflow-hidden rounded-full bg-muted"
     >
-      <div className={cn('h-full rounded-full', cor)} style={{ width: `${pct}%` }} />
+      <GrowBar className={cn('rounded-full', cor)} value={pct / 100} />
     </div>
   )
 }

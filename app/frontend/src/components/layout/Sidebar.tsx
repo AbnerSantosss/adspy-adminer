@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { ArrowUpRight, Broadcast, Eye, Fire, FilmSlate, Flask, FolderOpen, GearSix, MagicWand, SquaresFour, Storefront, type Icon } from '@phosphor-icons/react'
+import { ArrowUpRight, Broadcast, Eye, Fire, FilmSlate, Flask, FolderOpen, GearSix, MagicWand, SquaresFour, Storefront, Target, type Icon } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 
 const grupos: { label: string; items: { to: string; label: string; icon: Icon; end?: boolean }[] }[] = [
@@ -8,6 +8,7 @@ const grupos: { label: string; items: { to: string; label: string; icon: Icon; e
     { to: '/', label: 'Visão geral', icon: SquaresFour, end: true },
     { to: '/criativos', label: 'Biblioteca de anúncios', icon: FilmSlate },
     { to: '/produtos', label: 'Produtos quentes', icon: Fire },
+    { to: '/recomendados', label: 'Recomendados', icon: Target },
     { to: '/lojas', label: 'Lojas vencedoras', icon: Storefront },
   ] },
   { label: 'Analisar e criar', items: [

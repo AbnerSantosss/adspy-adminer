@@ -18,6 +18,14 @@ class RetryLandingsOut(BaseModel):
     queued: int  # leituras novas colocadas na fila
 
 
+class CollectNowOut(BaseModel):
+    """Resultado de "varrer agora" (todas as palavras-chave e páginas voltam à fila)."""
+
+    keywords: int  # coletas de palavra-chave enfileiradas
+    pages: int  # coletas de página enfileiradas
+    skipped: str | None = None  # motivo de nada ter entrado (pausa por bloqueio)
+
+
 class DigestTestOut(BaseModel):
     sent: bool
     path: str | None = None

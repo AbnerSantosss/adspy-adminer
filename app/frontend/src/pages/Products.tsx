@@ -4,6 +4,7 @@ import { Fire, FunnelX, Info } from '@phosphor-icons/react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
+import { FilterPending } from '@/components/feedback/FilterPending'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ProductCardSkeletonGrid, ProductCardView } from '@/components/product/ProductCardView'
 import { ProductFilterBar } from '@/components/product/ProductFilterBar'
@@ -24,6 +25,7 @@ import {
 } from '@/lib/products'
 import type { ProductSortKey } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { SkeletonSwap, Stagger } from '@/lib/motion'
 
 function Grade({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -115,62 +117,72 @@ export default function Products() {
         </label>
       </div>
 
-      {isError ? (
-        <ErrorState
-          message={
-            semRota
-              ? 'A lista de produtos ainda não está disponível no servidor. Atualize o servidor e tente de novo.'
-              : error instanceof Error
-                ? error.message
-                : undefined
-          }
-          onRetry={() => refetch()}
-        />
-      ) : isPending ? (
-        <Grade>
-          <ProductCardSkeletonGrid />
-        </Grade>
-      ) : data.items.length === 0 ? (
-        temFiltro ? (
-          <EmptyState
-            icon={FunnelX}
-            title="Nenhum produto com esses filtros"
-            description="Tente tirar algum filtro ou buscar por outro nome."
-            action={
-              <Button variant="outline" onClick={limpar}>
-                Limpar filtros
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            icon={Fire}
-            title="Ainda não há produtos por aqui"
-            description="Os produtos aparecem depois que o sistema coleta anúncios e lê as páginas de venda. Cadastre palavras-chave e peça para rodar a coleta."
-            action={
-              <Button asChild>
-                <Link to="/coleta">Ir para a Coleta</Link>
-              </Button>
-            }
-          />
-        )
-      ) : (
-        <>
-          <Grade className={cn(isPlaceholderData && 'opacity-60 transition-opacity')}>
-            {data.items.map((p) => (
-              <ProductCardView key={p.id} product={p} />
-            ))}
+      <SkeletonSwap
+        loading={isPending}
+        skeleton={
+          <Grade>
+            <ProductCardSkeletonGrid />
           </Grade>
-          <div className="mt-5">
-            <Pagination
-              page={data.page ?? filters.page}
-              pageSize={data.page_size ?? PRODUCT_PAGE_SIZE}
-              total={data.total}
-              onChange={irParaPagina}
+        }
+      >
+        {() =>
+          isError ? (
+            <ErrorState
+              message={
+                semRota
+                  ? 'A lista de produtos ainda não está disponível no servidor. Atualize o servidor e tente de novo.'
+                  : error instanceof Error
+                    ? error.message
+                    : undefined
+              }
+              onRetry={() => refetch()}
             />
-          </div>
-        </>
-      )}
+          ) : !data ? null : data.items.length === 0 ? (
+            temFiltro ? (
+              <EmptyState
+                icon={FunnelX}
+                title="Nenhum produto com esses filtros"
+                description="Tente tirar algum filtro ou buscar por outro nome."
+                action={
+                  <Button variant="outline" onClick={limpar}>
+                    Limpar filtros
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={Fire}
+                title="Ainda não há produtos por aqui"
+                description="Os produtos aparecem depois que o sistema coleta anúncios e lê as páginas de venda. Cadastre palavras-chave e peça para rodar a coleta."
+                action={
+                  <Button asChild>
+                    <Link to="/coleta">Ir para a Coleta</Link>
+                  </Button>
+                }
+              />
+            )
+          ) : (
+            <>
+              <FilterPending pending={isPlaceholderData}>
+                {/* Cascata só na primeira leva e a cada página (key); filtro trocado não reanima. */}
+                <Stagger key={data.page ?? filters.page} className="creative-grid" itemClassName="grid min-w-0">
+                  {data.items.map((p) => (
+                    <ProductCardView key={p.id} product={p} />
+                  ))}
+                </Stagger>
+              </FilterPending>
+              <div className="mt-5">
+                <Pagination
+                  page={data.page ?? filters.page}
+                  pageSize={data.page_size ?? PRODUCT_PAGE_SIZE}
+                  total={data.total}
+                  onChange={irParaPagina}
+                />
+              </div>
+            </>
+          )
+        }
+      </SkeletonSwap>
     </div>
   )
 }

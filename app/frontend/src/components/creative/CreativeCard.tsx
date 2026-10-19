@@ -11,7 +11,8 @@ import {
   TrendUp,
 } from '@phosphor-icons/react'
 import { CountryTags } from '@/components/common/CountryTag'
-import { Skeleton } from '@/components/common/Skeleton'
+import { CategoryTag, OpportunityChip } from '@/components/opportunity/OpportunityChip'
+import { SkeletonBlock } from '@/components/common/Skeleton'
 import { BadgeSelo } from './BadgeSelo'
 import { Checkbox } from '@/components/ui/checkbox'
 import { CreativeMenu, FavoriteButton } from './CreativeActions'
@@ -19,7 +20,9 @@ import { CreativeThumb } from './CreativeThumb'
 import { ScoreBar } from './ScoreBar'
 import { useArchiveVideo } from '@/hooks/useArchiveVideo'
 import { countryName, formatCompact, formatDayMonth, formatMoney, formatNumber, SEM_DADO } from '@/lib/format'
+import { nomeDaCategoria } from '@/lib/categories'
 import { infoDaBanda } from '@/lib/products'
+import { Shimmer, SwapText } from '@/lib/motion'
 import type { CreativeListItem, FunnelTagsData } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -148,7 +151,9 @@ function VideoPlayButton({ creative: c }: { creative: CreativeListItem }) {
         )}
       </button>
       {video.baixando ? (
-        <span className="rounded-full bg-black/75 px-2 py-0.5 text-2xs font-medium text-white" aria-hidden="true">
+        <span className="relative overflow-hidden rounded-full bg-black/75 px-2 py-0.5 text-2xs font-medium text-white" aria-hidden="true">
+          {/* Varredura só enquanto o vídeo baixa de fato (some junto com a pílula). */}
+          <Shimmer active />
           Baixando…
         </span>
       ) : null}
@@ -209,11 +214,13 @@ function CreativeCardBase({
         : null
   const temAlcance = !!crescimento || !!c.impressions_text || typeof curtidas === 'number'
   const temProduto = temperatura !== null || !!preco
+  const categoria = nomeDaCategoria(c.category)
+  const oportunidade = typeof c.opportunity === 'number' ? c.opportunity : null
 
   return (
     <div
       className={cn(
-        'creative-card relative flex h-full flex-col rounded-lg border bg-card shadow-sm transition-colors hover:border-primary/60',
+        'creative-card cartao-elevavel relative flex h-full flex-col rounded-lg border bg-card shadow-sm hover:border-primary/60',
         DESENHO_SOB_DEMANDA,
         selected && 'border-primary ring-1 ring-primary',
       )}
@@ -225,12 +232,15 @@ function CreativeCardBase({
         {/* Nível 1: selo, miniatura e nota */}
         <div className={cn('flex min-h-8 flex-wrap items-center gap-x-2 gap-y-0.5 pr-[4.5rem]', selecionavel && 'pl-7')}>
           {c.badge ? (
-            <BadgeSelo
-              badge={c.badge}
-              days={c.days_active}
-              variations={c.active_ads}
-              rule={c.score_breakdown?.badge_rule}
-            />
+            // O selo troca (ex.: Testando → Escalando num refetch) com saída e entrada curtas; ao montar, não anima.
+            <SwapText value={c.badge}>
+              <BadgeSelo
+                badge={c.badge}
+                days={c.days_active}
+                variations={c.active_ads}
+                rule={c.score_breakdown?.badge_rule}
+              />
+            </SwapText>
           ) : (
             <span className="text-xs text-muted-foreground">Sem selo ainda</span>
           )}
@@ -244,6 +254,7 @@ function CreativeCardBase({
         <div className="relative">
           <CreativeThumb
             src={c.thumb_url}
+            creativeId={c.id}
             format={c.display_format}
             alt={texto ? texto.slice(0, 80) : `Criativo ${c.id}`}
             muted={!c.is_active}
@@ -351,6 +362,13 @@ function CreativeCardBase({
             </p>
           ) : null}
 
+          {categoria || oportunidade !== null ? (
+            <p className="flex min-w-0 flex-wrap items-center gap-1">
+              <OpportunityChip value={oportunidade} />
+              <CategoryTag label={categoria} />
+            </p>
+          ) : null}
+
           {etiquetas.length || c.funnel?.cloaker_suspect ? (
             <p className="flex min-w-0 flex-wrap items-center gap-1">
               {etiquetas.map((e) => (
@@ -437,32 +455,10 @@ function CreativeCardBase({
  */
 export const CreativeCard = memo(CreativeCardBase)
 
-/** Esqueleto com as mesmas faixas e a mesma proporção de miniatura do cartão real. */
+/**
+ * Esqueleto com as mesmas faixas e a mesma proporção de miniatura do cartão real (variante `video`
+ * do `SkeletonBlock`, que usa a mesma `aspect-[4/4.1]` de PROPORCAO_DA_MINIATURA).
+ */
 export function CreativeCardSkeletonGrid({ count = 12 }: { count?: number }) {
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2.5 rounded-lg border bg-card p-3" aria-hidden="true">
-          <div className="flex min-h-8 items-center">
-            <Skeleton className="h-5 w-24 rounded-full" />
-          </div>
-          <Skeleton className={cn('w-full', PROPORCAO_DA_MINIATURA)} />
-          <Skeleton className="h-7 w-full" />
-          <div className="flex flex-col gap-1">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-3 w-1/2" />
-          </div>
-          <div className="grid grid-cols-4 gap-2">
-            {Array.from({ length: 4 }, (_, j) => (
-              <Skeleton key={j} className="h-9" />
-            ))}
-          </div>
-          <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-3/4" />
-          </div>
-        </div>
-      ))}
-    </>
-  )
+  return <SkeletonBlock variant="video" count={count} label="Carregando os criativos…" />
 }

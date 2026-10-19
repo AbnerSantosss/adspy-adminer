@@ -19,8 +19,10 @@ HANDLER_MODULES = [
     "adspy.ingest.tasks",
     "adspy.media.tasks",
     "adspy.scoring.tasks",
+    "adspy.scoring.opportunity_tasks",
     "adspy.enrich.tasks",
     "adspy.modeling.tasks",
+    "adspy.modeling.opportunity_ai",
     "adspy.ops.tasks",
 ]
 

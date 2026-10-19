@@ -43,15 +43,29 @@ class RescoreOut(BaseModel):
 class AiProviderOut(BaseModel):
     """Um fornecedor de IA que a tela pode escolher, com a situação da chave dele."""
 
-    id: str  # "deepseek" | "muapi"
+    id: str  # "deepseek" | "muapi" | "openai_compat" | "ollama"
     label: str
     site: str  # onde pegar a chave
     key_hint: str  # formato esperado da chave
-    models: list[str]
+    description: str = ""  # explicação simples para a tela
+    capabilities: list[str] = []  # "text", "json", "vision"
+    models: list[str]  # modelos sugeridos
     model: str  # modelo em uso neste fornecedor
-    configured: bool
+    free_model: bool = False  # aceita modelo digitado além das sugestões
+    needs_key: bool = True  # False = local, sem chave (Ollama)
+    local: bool = False  # roda no computador (custo 0, fora do teto)
+    base_url: str = ""  # endereço da API em uso
+    base_url_editable: bool = False
+    configured: bool  # pronto para uso: chave (se usa) e endereço
     source: str | None = None  # "app", "env" ou None
-    masked: str | None = None
+    masked: str | None = None  # chave mascarada (nunca a inteira)
+
+
+class AiTaskOut(BaseModel):
+    id: str  # "anatomy" | "translate_adapt" | "opportunity_verdict" | "executive_summary"
+    label: str
+    route: str  # "padrao" ou id de fornecedor
+    provider: str  # fornecedor que de fato atende a tarefa
 
 
 class AiKeyOut(BaseModel):
@@ -63,16 +77,26 @@ class AiKeyOut(BaseModel):
     model: str
     provider: str = "deepseek"
     providers: list[AiProviderOut] = []
+    switch_on: bool = True  # interruptor "Usar a IA"
+    enabled: bool = False  # interruptor ligado e fornecedor pronto
+    cap_usd: float = 0
+    spent_month_usd: float = 0
+    cap_reached: bool = False
+    tasks: list[AiTaskOut] = []
 
 
 class AiKeyIn(BaseModel):
     key: str = Field(default="", max_length=500)
     provider: str | None = Field(default=None, max_length=40)  # None = fornecedor ativo
+    # só no teste de conexão: endereço e modelo ainda não salvos
+    base_url: str | None = Field(default=None, max_length=300)
+    model: str | None = Field(default=None, max_length=80)
 
 
 class AiProviderIn(BaseModel):
     provider: str = Field(max_length=40)
-    model: str | None = Field(default=None, max_length=80)
+    model: str | None = Field(default=None, max_length=80)  # "" volta ao padrão
+    base_url: str | None = Field(default=None, max_length=300)  # "" volta ao padrão
 
 
 class AiKeyTestOut(BaseModel):

@@ -22,7 +22,7 @@ from adspy.api.routes._creative_filters import (
 from adspy.api.routes._shared import country_condition, flatten, market_codes, media_url
 from adspy.api.routes.creatives import _card, _card_select, _mark_analysis
 from adspy.api.routes.health import FAILED_JOBS_WINDOW, failing_streak
-from adspy.api.routes.products import _band
+from adspy.api.routes.products import _band, _top_creatives
 from adspy.competitors.diff import competitor_diff
 from adspy.db import get_db
 from adspy.jobs.scheduler import (
@@ -433,17 +433,20 @@ def _heating_products(
             sem_delta.append(p)
     com_delta.sort(key=lambda t: (-t[0], -float(t[1].temperature), t[1].id))
     ordem: list[tuple[float | None, Product]] = [*com_delta, *((None, p) for p in sem_delta)]
+    ordem = ordem[:HEATING_LIMIT]
+    tops = _top_creatives(db, [p.id for _, p in ordem if not p.image_path])
     return [
         HeatingProduct(
             id=p.id,
             name=p.title or p.domain,
             image_url=media_url(p.image_path),
+            main_creative=(tops.get(p.id) or [None])[0],
             temperature=float(p.temperature),
             band=_band(p),
             delta_24h=delta,
             ads_active=p.active_ads,
         )
-        for delta, p in ordem[:HEATING_LIMIT]
+        for delta, p in ordem
     ]
 
 

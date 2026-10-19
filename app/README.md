@@ -5,7 +5,11 @@ Este é o seu espião de anúncios, que roda só no seu computador. A interface 
 
 ## Instalar (só na primeira vez)
 
-Você precisa do **Docker Desktop** instalado e aberto e do **Node.js** (para montar a interface).
+Você precisa do **Docker** e do **Node.js** (para montar a interface). Desde 18/10/2026 este PC
+não usa mais o Docker Desktop (foi desinstalado para economizar memória): o Docker Engine roda
+dentro do WSL (Ubuntu) e o comando `docker` do Windows é um encapsulador em
+`%USERPROFILE%\.local\bin\docker.cmd` que chama `wsl.exe -d Ubuntu -- docker`. O limite de
+memória da VM do WSL está em `%USERPROFILE%\.wslconfig` (8 GB).
 
 1. Copie o arquivo de exemplo: `Copy-Item .env.example .env`
 2. Abra o `.env` no Bloco de Notas e preencha só a linha `POSTGRES_PASSWORD=` com uma senha
@@ -29,26 +33,39 @@ Você precisa do **Docker Desktop** instalado e aberto e do **Node.js** (para mo
 
 ## Atalho na área de trabalho
 
-O atalho **Adminer Abner** na área de trabalho roda `app\abrir.cmd`: liga o Docker Desktop se
-estiver desligado, sobe os quatro serviços, espera a API responder e abre http://127.0.0.1:8000.
+O atalho **Adminer Abner** na área de trabalho roda `app\abrir.cmd`: liga o Docker dentro do WSL
+se estiver desligado, sobe os cinco serviços (banco, API, coleta, worker geral e worker de
+páginas de venda), cria/atualiza as tabelas, espera a API responder,
+**pede uma varredura nova** (`POST /api/ops/collect-now`: toda palavra-chave ativa e página
+acompanhada volta à fila, mesmo fora da janela 08:00-23:00; a análise segue sozinha depois de cada
+coleta) e abre http://127.0.0.1:8000. A varredura respeita o orçamento diário de anúncios e a pausa
+por bloqueio.
 O ícone está em `app\icone\` (`adminer-abner.svg` é o desenho; o `.ico` é gerado a partir dele,
 porque o Windows só aceita `.ico` em atalhos). Se o atalho sumir, crie outro apontando para
 `abrir.cmd` e escolha o `.ico` como ícone.
 
+## Instalador para outro computador (AdminerAbner.exe)
+
+Para passar o app a outra pessoa, gere o executável com `.\installer\build.ps1` (dentro de `app`;
+use `-PularFrontend` para reaproveitar o `frontend/dist`). Sai em `installer\dist\AdminerAbner.exe`,
+um arquivo só de ~7 MB com o app embutido. Quem recebe dá dois cliques: ele confere o Windows, a
+virtualização, o WSL 2 e o Docker Desktop, instala o que faltar (pede administrador e, se precisar,
+um reinício), copia o app para `C:\Users\<nome>\AdminerAbner\app`, cria o `.env` com senha gerada,
+sobe os contêineres, cria as tabelas e a carga inicial, cria o atalho e abre o navegador. Rodar de
+novo só confere e abre. Registro em `AdminerAbner\instalacao.log`. Detalhes na wiki, página
+`instalador-executavel`.
+
 ## Iniciar junto com o Windows
 
-Os quatro serviços (banco, API, worker geral e worker de coleta) já estão configurados com
-`restart: unless-stopped`: quando o Docker sobe, eles sobem sozinhos, a menos que você os tenha
-desligado de propósito com `.\tasks.ps1 down`. Falta só o Docker abrir junto com o Windows:
+**Desde 18/10/2026 o app não inicia com o Windows**, por decisão do usuário (economia de memória):
+ele só sobe quando o atalho **Adminer Abner** é clicado, e a coleta automática (08:00 às 23:00) só
+acontece enquanto ele estiver aberto. Para fechar e liberar a memória: atalho **Fechar Adminer
+Abner**. Se um dia quiser o contrário, basta colocar um atalho para `abrir.cmd` na pasta
+`shell:startup`.
 
-1. Abra o **Docker Desktop**, clique na engrenagem (Settings), aba **General**.
-2. Marque **Start Docker Desktop when you sign in to your computer** e clique em **Apply**.
-3. Teste: reinicie o computador, entre no Windows, espere uns 2 minutos e abra
-   http://127.0.0.1:8000. Se a aba Saúde abrir, está pronto.
-
-Observações: o computador precisa estar ligado, com você logado e sem dormir (em Configurações do
-Windows, Sistema, Energia, deixe "Suspender" em Nunca se quiser coleta de madrugada). Se o PC
-ficar desligado, nada se perde: ao ligar, o agendador recupera as tarefas do dia.
+**Cuidado com `docker-compactar`** (`%USERPROFILE%\.local\bin`): ele roda `docker system prune -a
+--volumes`, que apaga imagens e volumes parados. Se o app estiver fechado, isso apaga o banco
+(`adspy_pgdata`) e obriga a reconstruir as imagens (uns 10 minutos) na próxima abertura.
 
 ## Backup do banco
 
@@ -56,7 +73,10 @@ O banco guarda tudo (criativos, páginas, produtos, configurações). Todo dia �
 faz uma cópia sozinho e guarda as **14 mais novas**; as mais antigas são apagadas. Os arquivos ficam
 em `app/data/backups/`, com nomes como `adspy-2026-10-04_0330.dump`. O horário e a quantidade
 mudam em **Configurações**, grupo "Operação". Se o PC estiver desligado às 03:30, a cópia é feita
-assim que ele ligar.
+assim que ele ligar. **Desde 18/10/2026 o backup automático está desligado** neste computador
+(decisão do usuário: nada guardado em disco além do que a esteira precisa): o campo "Horário do
+backup" está vazio. Para religar, basta preencher um horário. O backup manual abaixo continua
+funcionando.
 
 Para fazer um backup agora:
 
@@ -79,7 +99,7 @@ produtos do original.
 ```powershell
 cd app
 # 1. Pare quem usa o banco (o banco em si continua ligado)
-docker compose stop api worker-geral worker-coleta
+docker compose stop api worker-geral worker-enrich worker-coleta
 # 2. Leve o arquivo para dentro do contêiner do banco
 docker compose cp data/backups/ARQUIVO.dump db:/tmp/restaurar.dump
 # 3. Apague o banco atual e crie um vazio
@@ -89,7 +109,7 @@ docker compose exec db createdb -U adspy adspy
 docker compose exec db pg_restore -U adspy -d adspy --no-owner /tmp/restaurar.dump
 # 5. Limpe o arquivo temporário e religue tudo
 docker compose exec db rm /tmp/restaurar.dump
-docker compose start api worker-geral worker-coleta
+docker compose start api worker-geral worker-enrich worker-coleta
 ```
 
 Se o seu terminal for o Git Bash, comece cada comando com `MSYS_NO_PATHCONV=1` (veja a observação
@@ -134,6 +154,8 @@ Inteligência artificial**. Lá você escolhe o **fornecedor**:
 - **muapi.ai** (o que está em uso): modelos DeepSeek V4 (`deepseek-v4-flash`, mais barato e
   rápido, ou `deepseek-v4-pro`). A chave fica em muapi.ai → Access keys (64 letras e números).
 - **DeepSeek (direto)**: chave de platform.deepseek.com (começa com `sk-`).
+- **Compatível com OpenAI**: qualquer serviço que siga o formato da OpenAI (endereço + chave).
+- **Ollama (local)**: modelo rodando no próprio PC, sem chave e sem custo.
 
 Cole a chave do fornecedor escolhido, clique em "Testar esta chave" (não gasta créditos; no muapi
 mostra o saldo) e em "Salvar". Vale na hora, sem reiniciar; a chave fica no banco do app, só no seu
@@ -142,6 +164,16 @@ fornecedor não apaga a do outro. As linhas `DEEPSEEK_API_KEY=`, `MUAPI_API_KEY=
 e `MUAPI_MODEL=` do `.env` continuam funcionando como reserva: o que foi gravado na tela tem
 prioridade. O teto de gasto por mês está no mesmo tópico; ao chegar nele, a IA para sozinha e a
 aba Saúde mostra um aviso.
+
+## Recomendados e nota de oportunidade
+
+A aba **Recomendados** lista os produtos com nota de oportunidade (0 a 100), que junta escala dos
+anúncios, prova de venda, preço, saturação e encaixe no Brasil. Cada produto mostra o veredito
+(modelar, validar antes ou não recomendado), a conta de preço com o **CPA máximo** para sobrar o
+lucro mínimo (padrão R$ 30) e se o dado é só sinal de anúncio ou venda comprovada. Os custos padrão
+(gateway, imposto, frete, lucro mínimo) ficam em **Configurações → Precificação**. A nota sobe com o
+tempo: crescimento e recorrência precisam de alguns dias de coleta, então no começo nenhum produto
+passa de 70. Veredito, resumo e "Traduzir e adaptar" por IA só rodam quando você clica.
 
 ## O que fazer se a coleta for bloqueada
 
@@ -173,8 +205,13 @@ Tarefas que deram erro (por exemplo, uma página que não abriu) aparecem na aba
 | Segredos (senha do banco, chaves, e-mail) | `app/.env` |
 
 Tarefas antigas da fila são limpas sozinhas (concluídas depois de 30 dias, com falha depois de 90).
-Vídeos antigos sem favorito são apagados pela limpeza de mídia quando passam do limite de disco
-definido em Configurações.
+**Desde 18/10/2026 nenhum vídeo é baixado sozinho** (decisão do usuário, para não encher o disco):
+o sistema guarda só a capa (miniatura) de cada anúncio, e o vídeo completo só é baixado quando você
+clica em play/baixar na interface. Análise com IA, roteiro (storyboard) e transcrição dependem do
+vídeo, então só acontecem depois desse clique. Para voltar ao modo antigo (baixar sozinho os
+campeões e favoritos), ligue "Baixar vídeos sozinho" em Configurações → Mídia
+(`media_policy.auto_download`). Vídeos antigos sem favorito são apagados pela limpeza de mídia
+quando passam do limite de disco definido em Configurações.
 
 ## Coletor real (Biblioteca de Anúncios da Meta)
 

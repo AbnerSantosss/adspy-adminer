@@ -49,9 +49,21 @@ const GRUPOS: { value: SettingGroup; titulo: string; descricao: string }[] = [
     descricao: 'O que baixar e guardar de imagens e vídeos, e por quanto tempo.',
   },
   {
+    value: 'precificacao',
+    titulo: 'Precificação',
+    descricao:
+      'Custos por venda (frete, taxas, imposto, reembolsos) e câmbio usados para calcular preço mínimo, lucro e CPA máximo de cada produto.',
+  },
+  {
+    value: 'oportunidade',
+    titulo: 'Opportunity Score',
+    descricao:
+      'Quanto cada sinal vale na nota de oportunidade do produto, as notas de corte do veredito (Modelar, Validar, Descartar) e as categorias que você quer achar primeiro.',
+  },
+  {
     value: 'ia',
     titulo: 'Inteligência artificial',
-    descricao: 'A IA lê a transcrição e a página de venda para montar a anatomia do anúncio e escrever roteiros. Cada uso tem custo, por isso há um teto mensal.',
+    descricao: 'A IA monta a anatomia do anúncio, traduz e adapta para o Brasil, dá o veredito e o resumo do produto e escreve roteiros. Escolha o fornecedor e cole a chave; cada uso pago conta no teto mensal.',
   },
   {
     value: 'operacao',
@@ -87,12 +99,18 @@ const FIXOS: Topico[] = [
 /** Nome do parâmetro da URL que guarda o tópico aberto. */
 const PARAMETRO = 'secao'
 
+/** Settings que a seção de IA (`AiStatusCard`) desenha com controles próprios. */
+function ehCampoDaSecaoIa(key: string): boolean {
+  return key === 'ai_on' || key === 'ai_monthly_cap_usd' || key.startsWith('ai_routing.')
+}
+
 type Rascunho =Record<string, string | boolean>
 
 function comoTexto(item: SettingItem): string {
   const v = item.value
   if (item.type === 'json') return JSON.stringify(v ?? null, null, 2)
   if (v === null || v === undefined) return ''
+  if (item.type === 'list' && Array.isArray(v)) return v.join(', ')
   return String(v)
 }
 
@@ -117,6 +135,13 @@ function converter(item: SettingItem, bruto: string | boolean): { ok: true; valo
     } catch {
       return { ok: false, erro: 'O formato não está certo. Confira as chaves, aspas e vírgulas.' }
     }
+  }
+  if (item.type === 'list') {
+    const itens = texto
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean)
+    return { ok: true, valor: itens }
   }
   return { ok: true, valor: texto }
 }
@@ -160,13 +185,11 @@ export default function Settings() {
     }
     const grupo = GRUPOS.find((g) => g.value === topico.id)
     if (!grupo) return null
-    return (
-      <Secao
-        grupo={grupo}
-        itens={data.filter((i) => i.group === grupo.value)}
-        topo={grupo.value === 'ia' ? <AiStatusCard /> : undefined}
-      />
+    // Na IA, interruptor, teto e roteamento são desenhados pelo `AiStatusCard`; o resto (se houver) vira campo.
+    const itens = data.filter(
+      (i) => i.group === grupo.value && !(grupo.value === 'ia' && ehCampoDaSecaoIa(i.key)),
     )
+    return <Secao grupo={grupo} itens={itens} topo={grupo.value === 'ia' ? <AiStatusCard /> : undefined} />
   }
 
   return (
@@ -362,7 +385,9 @@ function Campo({
         ? null
         : item.default === null || item.default === undefined
           ? null
-          : String(item.default)
+          : Array.isArray(item.default)
+            ? item.default.join(', ')
+            : String(item.default)
 
   const descricao = (
     <>

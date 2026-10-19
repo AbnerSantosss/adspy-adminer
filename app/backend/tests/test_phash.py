@@ -16,7 +16,9 @@ from adspy.media.phash import (
     backfill_phash,
     compute_phash,
     hamming,
+    is_degenerate_phash,
     recompute_replicas,
+    release_degenerate_clusters,
 )
 from adspy.media.tasks import fetch_thumb_asset
 from adspy.models import Creative, MediaAsset, Page
@@ -216,3 +218,60 @@ def test_fetch_thumb_calcula_hash_e_agrupa(db_session, tmp_path):
     c1, c2 = ativos[0][0], ativos[1][0]
     assert c1.media_cluster_id == c2.media_cluster_id
     assert (c1.replicas, c2.replicas) == (2, 2)
+
+
+# ------------------------------------------------------------------ hash degenerado (plano v4, T0)
+
+ZERO = "0" * 64
+UM_BIT = "1" + "0" * 63
+
+
+def test_hash_degenerado_e_detectado():
+    assert is_degenerate_phash(ZERO) and is_degenerate_phash("1" * 64)
+    assert is_degenerate_phash("11" + "0" * 62) and is_degenerate_phash("0" * 2 + "1" * 62)
+    assert not is_degenerate_phash("111" + "0" * 61)
+    assert not is_degenerate_phash(None)
+    assert not is_degenerate_phash(compute_phash(_bytes(img_formas())))
+
+
+def test_dois_criativos_com_phash_zero_nao_sao_replicas(db_session):
+    a = _criativo(db_session, "A", "z1")
+    b = _criativo(db_session, "B", "z2")
+    assert assign_cluster(db_session, a, ZERO) is None
+    assert assign_cluster(db_session, b, ZERO) is None
+    db_session.commit()
+    for c in (a, b):
+        db_session.refresh(c)
+        assert c.media_phash == ZERO and c.media_cluster_id is None and c.replicas == 1
+
+
+def test_hash_normal_nao_herda_cluster_de_hash_quase_vazio(db_session):
+    # 3 bits ligados não é degenerado, mas fica a 3 bits do criativo antigo de hash zerado
+    velho = _criativo(db_session, "A", "v1")
+    velho.media_phash, velho.media_cluster_id = ZERO, velho.id  # como estava antes do conserto
+    db_session.flush()
+    novo = _criativo(db_session, "B", "v2")
+    cluster = assign_cluster(db_session, novo, "111" + "0" * 61)
+    assert cluster == novo.id
+
+
+def test_release_degenerate_clusters_desfaz_o_cluster_falso(db_session):
+    bom = _criativo(db_session, "A", "r1")
+    h = compute_phash(_bytes(img_formas()))
+    cluster = _agrupa(db_session, bom, _bytes(img_formas()))
+    vazios = [_criativo(db_session, f"P{i}", f"r{i + 2}") for i in range(3)]
+    for c, hv in zip(vazios, (ZERO, ZERO, UM_BIT), strict=True):
+        c.media_phash, c.media_cluster_id = hv, cluster  # cluster falso antigo
+    db_session.flush()
+    recompute_replicas(db_session, cluster)
+    db_session.refresh(bom)
+    assert bom.replicas == 4
+    tocados = release_degenerate_clusters(db_session)
+    db_session.commit()
+    assert set(tocados) == {bom.id, *(c.id for c in vazios)}
+    db_session.refresh(bom)
+    assert bom.replicas == 1 and bom.media_phash == h and bom.media_cluster_id == cluster
+    for c in vazios:
+        db_session.refresh(c)
+        assert c.media_cluster_id is None and c.replicas == 1
+    assert release_degenerate_clusters(db_session) == []

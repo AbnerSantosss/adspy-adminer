@@ -8,12 +8,14 @@ inteira, JSONB) e NÃO recalcula as notas sozinho: a tela chama `POST /settings/
 from __future__ import annotations
 
 import copy
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from adspy.api.routes._ai_http import AiHTTPException, ai_error_of
 from adspy.db import get_db
 from adspy.jobs.queue import enqueue
 from adspy.jobs.scheduler import get_setting, set_setting
@@ -25,6 +27,7 @@ from adspy.schemas.settings import (
     AiKeyTestOut,
     AiProviderIn,
     AiProviderOut,
+    AiTaskOut,
     RescoreOut,
     SettingGroup,
     SettingItem,
@@ -124,18 +127,26 @@ def patch_settings(body: dict[str, Any] = Body(...), db: Session = Depends(get_d
     if erros:
         raise HTTPException(status_code=422, detail=" ".join(erros))
 
-    # os quatro pesos zerados deixariam a nota sem base de cálculo
-    pesos = {m.key: v for m, v in mudancas.items() if m.root == "score_weights"}
-    if pesos:
-        atual = _root_value(db, "score_weights")
+    # pesos todos zerados deixariam a nota (ou o Opportunity Score) sem base de cálculo
+    for raiz_pesos, nome in (
+        ("score_weights", "da nota"),
+        ("opportunity_weights", "do Opportunity Score"),
+    ):
+        if not any(m.root == raiz_pesos for m in mudancas):
+            continue
+        atual = _root_value(db, raiz_pesos)
         for m, v in mudancas.items():
-            if m.root == "score_weights":
+            if m.root == raiz_pesos:
                 set_path(atual, m.path, v)
         if sum(float(v or 0) for v in atual.values()) <= 0:
             raise HTTPException(
-                status_code=422, detail="Pelo menos um peso da nota precisa ser maior que zero."
+                status_code=422, detail=f"Pelo menos um peso {nome} precisa ser maior que zero."
             )
     _apply(db, mudancas)
+    if any(m.root == "fx_rates" for m in mudancas):  # carimba quando o câmbio foi mexido
+        cambio = _root_value(db, "fx_rates")
+        cambio["updated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+        set_setting(db, "fx_rates", cambio)
     db.commit()
     return _snapshot(db)
 
@@ -195,21 +206,40 @@ def _ai_key_out(db: Session) -> AiKeyOut:
                 label=prov.label,
                 site=prov.site,
                 key_hint=prov.key_hint,
+                description=prov.description,
+                capabilities=list(prov.capabilities),
                 models=llm.available_models(pid),
                 model=llm.model_name(provider=pid),
-                configured=bool(chave),
+                free_model=prov.free_model,
+                needs_key=prov.needs_key,
+                local=prov.local,
+                base_url=llm.base_url_for(pid),
+                base_url_editable=prov.base_url_editable,
+                configured=llm.has_credentials(pid),
                 source=llm.key_source(provider=pid),
                 masked=llm.mask_key(chave),
             )
         )
+    rotas = llm.routing()
+    tarefas = [
+        AiTaskOut(id=t, label=rotulo, route=rotas[t], provider=llm.route_for(t))
+        for t, rotulo in llm.TASKS.items()
+    ]
+    situacao = llm.status(db)
     chave = llm.resolved_key(provider=ativo)
     return AiKeyOut(
-        configured=bool(chave),
+        configured=llm.has_credentials(ativo),
         source=llm.key_source(provider=ativo),
         masked=llm.mask_key(chave),
         model=llm.model_name(provider=ativo),
         provider=ativo,
         providers=fornecedores,
+        switch_on=llm.switch_on(),
+        enabled=situacao["enabled"],
+        cap_usd=situacao["cap_usd"],
+        spent_month_usd=situacao["spent_month_usd"],
+        cap_reached=situacao["cap_reached"],
+        tasks=tarefas,
     )
 
 
@@ -222,6 +252,36 @@ def _chave_invalida(provider: str) -> HTTPException:
     )
 
 
+def _base_url_or_422(valor: str) -> str:
+    try:
+        return llm.normalize_base_url(valor)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _model_or_422(provider: str, modelo: str) -> str:
+    modelo = modelo.strip()
+    if modelo and not llm.model_allowed(provider, modelo):
+        prov = llm.PROVIDERS[provider]
+        if prov.free_model:
+            detalhe = (
+                f"Nome de modelo inválido para {prov.label}: {modelo}. Use letras, números e "
+                ". _ : / @ + - (até 80 caracteres)."
+            )
+        else:
+            detalhe = (
+                f"Modelo desconhecido para {prov.label}: {modelo}. Use um de: "
+                + ", ".join(llm.available_models(provider)) + "."
+            )
+        raise HTTPException(status_code=422, detail=detalhe)
+    return modelo
+
+
+def _dict_setting(db: Session, key: str) -> dict[str, Any]:
+    valor = get_setting(db, key, {}) or {}
+    return dict(valor) if isinstance(valor, dict) else {}
+
+
 @router.get("/settings/ai-key", response_model=AiKeyOut)
 def get_ai_key(db: Session = Depends(get_db)):
     """Situação da IA: fornecedor ativo, modelo e chaves (nunca devolve uma chave inteira)."""
@@ -230,25 +290,35 @@ def get_ai_key(db: Session = Depends(get_db)):
 
 @router.put("/settings/ai-provider", response_model=AiKeyOut)
 def put_ai_provider(body: AiProviderIn, db: Session = Depends(get_db)):
-    """Escolhe o fornecedor da IA (e, opcionalmente, o modelo dele)."""
+    """Escolhe o fornecedor da IA e, opcionalmente, o modelo e o endereço dele.
+
+    `model`/`base_url` vazios voltam ao padrão; ausentes (null) ficam como estão. O endereço só
+    é aceito nos fornecedores em que ele é editável (compatível com a OpenAI e Ollama).
+    """
     provider = _provider_or_422(body.provider)
-    set_setting(db, llm.PROVIDER_SETTING, provider)
     if body.model is not None:
-        modelo = body.model.strip()
-        if modelo and modelo not in llm.available_models(provider):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Modelo desconhecido para {llm.PROVIDERS[provider].label}: {modelo}. "
-                "Use um de: " + ", ".join(llm.available_models(provider)) + ".",
-            )
-        modelos = get_setting(db, llm.MODEL_SETTING, {}) or {}
-        if not isinstance(modelos, dict):
-            modelos = {}
+        modelo = _model_or_422(provider, body.model)
+        modelos = _dict_setting(db, llm.MODEL_SETTING)
         if modelo:
             modelos[provider] = modelo
         else:
             modelos.pop(provider, None)
         set_setting(db, llm.MODEL_SETTING, modelos)
+    if body.base_url is not None:
+        if not llm.PROVIDERS[provider].base_url_editable:
+            raise HTTPException(
+                status_code=422,
+                detail=f"O endereço de {llm.PROVIDERS[provider].label} é fixo e não pode ser "
+                "trocado pela tela.",
+            )
+        url = _base_url_or_422(body.base_url)
+        enderecos = _dict_setting(db, llm.BASE_URL_SETTING)
+        if url:
+            enderecos[provider] = url
+        else:
+            enderecos.pop(provider, None)
+        set_setting(db, llm.BASE_URL_SETTING, enderecos)
+    set_setting(db, llm.PROVIDER_SETTING, provider)
     db.commit()
     llm.refresh_db_key(db)
     return _ai_key_out(db)
@@ -256,14 +326,20 @@ def put_ai_provider(body: AiProviderIn, db: Session = Depends(get_db)):
 
 @router.put("/settings/ai-key", response_model=AiKeyOut)
 def put_ai_key(body: AiKeyIn, db: Session = Depends(get_db)):
-    """Grava a chave do fornecedor no banco. Chave vazia remove a gravada (volta a do `.env`)."""
+    """Grava a chave do fornecedor no banco e liga a IA. Chave vazia remove a gravada."""
     provider = _provider_or_422(body.provider)
+    prov = llm.PROVIDERS[provider]
+    if not prov.needs_key:
+        raise HTTPException(
+            status_code=422, detail=f"{prov.label} roda no seu computador e não usa chave."
+        )
     chave = body.key.strip()
     if not chave:
         return delete_ai_key(provider=provider, db=db)
     if not llm.looks_like_api_key(chave):
         raise _chave_invalida(provider)
-    set_setting(db, llm.PROVIDERS[provider].key_setting, chave)
+    set_setting(db, prov.key_setting, chave)
+    set_setting(db, llm.ENABLED_SETTING, True)  # quem cola a chave quer a IA ligada
     db.commit()
     llm.refresh_db_key(db)
     return _ai_key_out(db)
@@ -273,7 +349,8 @@ def put_ai_key(body: AiKeyIn, db: Session = Depends(get_db)):
 def delete_ai_key(provider: str | None = None, db: Session = Depends(get_db)):
     """Apaga a chave gravada pela tela. Se houver chave no `.env`, ela volta a valer."""
     provider = _provider_or_422(provider)
-    linha = db.get(Setting, llm.PROVIDERS[provider].key_setting)
+    key_setting = llm.PROVIDERS[provider].key_setting
+    linha = db.get(Setting, key_setting) if key_setting else None
     if linha is not None:
         db.delete(linha)
         db.commit()
@@ -283,27 +360,53 @@ def delete_ai_key(provider: str | None = None, db: Session = Depends(get_db)):
 
 @router.post("/settings/ai-key/test", response_model=AiKeyTestOut)
 def test_ai_key(body: AiKeyIn | None = Body(default=None), db: Session = Depends(get_db)):
-    """Confere a chave no fornecedor sem gastar: a informada no corpo ou, se vazia, a em uso."""
+    """Confere a conexão sem gastar: chave, endereço e modelo do corpo ou, se vazios, os em uso.
+
+    Erros: 400 chave recusada (`ai_error` "chave"), 402 sem saldo ("saldo"), 502 fornecedor
+    fora do ar ou outro erro ("rede"/"outro"), 409 sem chave para testar.
+    """
     llm.refresh_db_key(db)
     provider = _provider_or_422(body.provider if body else None)
-    chave = (body.key.strip() if body else "") or llm.resolved_key(provider=provider)
-    if not chave:
-        raise HTTPException(status_code=409, detail="Nenhuma chave para testar.")
-    if not llm.looks_like_api_key(chave):
-        raise _chave_invalida(provider)
+    prov = llm.PROVIDERS[provider]
+    chave = ""
+    if prov.needs_key:
+        chave = (body.key.strip() if body else "") or llm.resolved_key(provider=provider)
+        if not chave:
+            raise AiHTTPException(409, "Nenhuma chave para testar.", {"ai_error": "desligada"})
+        if not llm.looks_like_api_key(chave):
+            raise _chave_invalida(provider)
+    base_url = None
+    if body is not None and body.base_url and prov.base_url_editable:
+        base_url = _base_url_or_422(body.base_url)
+    modelo = _model_or_422(provider, body.model) if body is not None and body.model else None
     try:
-        resultado = llm.check_key(chave, provider)
+        resultado = llm.check_key(chave, provider, base_url=base_url, model=modelo)
     except Exception as exc:  # noqa: BLE001 - qualquer erro do fornecedor vira mensagem
-        nome = type(exc).__name__
-        if "Authentication" in nome or "401" in str(exc):
-            raise HTTPException(
-                status_code=400, detail="O fornecedor recusou a chave. Confira se copiou inteira."
+        erro = llm.classify_error(
+            exc, local=prov.local, base_url=base_url or llm.base_url_for(provider),
+            secrets=[chave, *llm.known_secrets()],
+        )
+        if isinstance(erro, llm.LLMAuthError):
+            raise AiHTTPException(
+                400, "O fornecedor recusou a chave. Confira se copiou inteira.",
+                {"ai_error": "chave"},
             ) from exc
-        raise HTTPException(
-            status_code=502, detail=f"Não consegui falar com o fornecedor: {str(exc)[:200]}"
+        if isinstance(erro, llm.LLMCreditError):
+            raise AiHTTPException(402, str(erro), {"ai_error": "saldo"}) from exc
+        raise AiHTTPException(
+            502, f"Não consegui falar com o fornecedor: {llm.redact(str(erro))[:300]}",
+            {"ai_error": ai_error_of(erro)},
         ) from exc
     modelo = resultado["model"]
-    if resultado["model_available"]:
+    if prov.local:
+        if resultado["model_available"]:
+            mensagem = f"Conectado. Modelo {modelo} instalado."
+        else:
+            mensagem = (
+                f"Conectado, mas o modelo {modelo} não está instalado. Rode “ollama pull "
+                f"{modelo}” no computador ou escolha outro."
+            )
+    elif resultado["model_available"]:
         mensagem = f"Chave aceita. Modelo {modelo} disponível."
     else:
         mensagem = f"Chave aceita, mas o modelo {modelo} não está na lista do fornecedor."
@@ -322,6 +425,9 @@ def test_ai_key(body: AiKeyIn | None = Body(default=None), db: Session = Depends
 
 @router.post("/settings/rescore", response_model=RescoreOut)
 def rescore(db: Session = Depends(get_db)):
+    # categorias e oportunidade também (classify_categories encadeia score_opportunities)
+    from adspy.scoring.opportunity_tasks import enqueue_classify
+
     job = enqueue(
         db,
         "compute",
@@ -330,10 +436,10 @@ def rescore(db: Session = Depends(get_db)):
         dedupe_key=RESCORE_DEDUPE,
         priority=RESCORE_PRIORITY,
     )
+    enqueue_classify(db, all_=True)
+    db.commit()
     if job is not None:
-        db.commit()
         return RescoreOut(queued=True, job_id=job.id)
-    db.rollback()
     existente = db.execute(
         select(Job.id)
         .where(Job.dedupe_key == RESCORE_DEDUPE, Job.status.in_(("pending", "running")))

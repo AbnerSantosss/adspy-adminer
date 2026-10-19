@@ -7,18 +7,19 @@ import shutil
 import time
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from adspy.config import settings
 from adspy.db import get_db
-from adspy.jobs import queue
+from adspy.jobs import queue, scheduler
 from adspy.jobs.scheduler import PAUSED_UNTIL_KEY, get_setting, set_setting
-from adspy.models import Job, LandingPage
+from adspy.models import Job, Keyword, LandingPage, Page
 from adspy.ops import backup, digest
 from adspy.schemas.ops import (
     BackupList,
     BackupOut,
+    CollectNowOut,
     DigestTestOut,
     OkOut,
     RetryLandingsOut,
@@ -89,6 +90,25 @@ def resume_collect(db: Session = Depends(get_db)):
     db.commit()
     log.info("Pausa da coleta removida pelo usuário")
     return OkOut(ok=True)
+
+
+@router.post("/ops/collect-now", response_model=CollectNowOut)
+def collect_now(db: Session = Depends(get_db)):
+    """Varredura nova agora: toda palavra-chave ativa e página acompanhada volta a vencer e
+    entra na fila como coleta manual (ignora a janela; respeita a pausa por bloqueio e o rodízio
+    de orçamento). O atalho `abrir.cmd` chama isto a cada abertura do app; a análise (notas,
+    selos, miniaturas) segue sozinha depois de cada coleta.
+    """
+    agora = scheduler.utcnow()
+    db.execute(update(Keyword).where(Keyword.active.is_(True)).values(next_run_at=agora))
+    db.execute(update(Page).where(Page.tracking != "none").values(next_collect_at=agora))
+    res = scheduler.tick(db, agora, daily=False, manual=True)
+    db.commit()
+    log.info(
+        "Varredura pedida pelo usuário: %s palavra(s)-chave e %s página(s) enfileiradas%s",
+        res.keywords, res.pages, f" ({res.skipped})" if res.skipped else "",
+    )
+    return CollectNowOut(keywords=res.keywords, pages=res.pages, skipped=res.skipped)
 
 
 @router.post("/ops/retry-landings", response_model=RetryLandingsOut)

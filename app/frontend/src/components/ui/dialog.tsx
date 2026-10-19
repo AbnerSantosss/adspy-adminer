@@ -14,7 +14,7 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn('fixed inset-0 z-50 animate-fade-in bg-black/70', className)}
+    className={cn('fixed inset-0 z-50 animate-fade-in bg-black/70 data-[state=closed]:animate-fade-out', className)}
     {...props}
   />
 ))
@@ -60,7 +60,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] grid-cols-[minmax(0,1fr)] w-[calc(100%-1rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg animate-fade-in',
+        'fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] grid-cols-[minmax(0,1fr)] w-[calc(100%-1rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg animate-zoom-in-98 data-[state=closed]:animate-zoom-out-98',
         className,
       )}
       onCloseAutoFocus={(evento) => {

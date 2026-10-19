@@ -51,7 +51,7 @@ def modeling_brief(session: Session, payload: dict) -> None:
     creative_id = int(payload["creative_id"])
     try:
         brief = generate_brief(session, creative_id, dict(payload.get("my_product") or {}))
-    except (llm.LLMDisabledError, llm.LLMBudgetError, ValueError) as exc:
+    except (*llm.NO_RETRY_ERRORS, ValueError) as exc:
         log.warning("Roteiro do criativo %s não gerado: %s", creative_id, exc)
         _stop_retrying(session, creative_id)
         raise

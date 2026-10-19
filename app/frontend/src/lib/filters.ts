@@ -66,6 +66,14 @@ export interface CreativeFilters {
   growing: boolean
   /** Só os que têm alcance na Europa publicado. */
   hasEuReach: boolean
+  /* ---- plano v4 ---- */
+  /** Categoria do produto (chave de `lib/categories`). */
+  category: string
+  /** Esconde infoproduto, serviço local, imóveis, finanças e apostas. */
+  excludeNoise: boolean
+  /** Preço do produto convertido para reais. */
+  minPriceBrl: number | null
+  maxPriceBrl: number | null
 }
 
 export const PAGE_SIZE = 48
@@ -110,6 +118,10 @@ export const DEFAULT_FILTERS: CreativeFilters = {
   minGrowthPct: null,
   growing: false,
   hasEuReach: false,
+  category: '',
+  excludeNoise: false,
+  minPriceBrl: null,
+  maxPriceBrl: null,
 }
 
 /** Só ordens que o sistema mede de verdade (plano v3, E-05). */
@@ -220,6 +232,10 @@ export function parseFilters(sp: URLSearchParams): CreativeFilters {
     minGrowthPct: intOrNull(sp.get('min_growth_pct')),
     growing: sp.get('growing') === 'true',
     hasEuReach: sp.get('has_eu_reach') === 'true',
+    category: sp.get('category') ?? '',
+    excludeNoise: sp.get('exclude_noise') === 'true',
+    minPriceBrl: intOrNull(sp.get('min_price_brl')),
+    maxPriceBrl: intOrNull(sp.get('max_price_brl')),
   }
 }
 
@@ -267,6 +283,10 @@ export function filtersToSearchParams(f: CreativeFilters): URLSearchParams {
   if (f.minGrowthPct !== null) sp.set('min_growth_pct', String(f.minGrowthPct))
   if (f.growing) sp.set('growing', 'true')
   if (f.hasEuReach) sp.set('has_eu_reach', 'true')
+  if (f.category) sp.set('category', f.category)
+  if (f.excludeNoise) sp.set('exclude_noise', 'true')
+  if (f.minPriceBrl !== null) sp.set('min_price_brl', String(f.minPriceBrl))
+  if (f.maxPriceBrl !== null) sp.set('max_price_brl', String(f.maxPriceBrl))
   return sp
 }
 
@@ -314,6 +334,10 @@ function filtrosDaApi(f: CreativeFilters): ApiParams {
   if (f.minGrowthPct !== null) params.min_growth_pct = f.minGrowthPct
   if (f.growing) params.growing = true
   if (f.hasEuReach) params.has_eu_reach = true
+  if (f.category) params.category = [f.category]
+  if (f.excludeNoise) params.exclude_noise = true
+  if (f.minPriceBrl !== null) params.min_price_brl = f.minPriceBrl
+  if (f.maxPriceBrl !== null) params.max_price_brl = f.maxPriceBrl
   return params
 }
 
@@ -375,6 +399,9 @@ export function moreFilterCount(f: CreativeFilters): number {
   if (f.minGrowthPct !== null) n++
   if (f.growing) n++
   if (f.hasEuReach) n++
+  if (f.category) n++
+  if (f.excludeNoise) n++
+  if (f.minPriceBrl !== null || f.maxPriceBrl !== null) n++
   return n
 }
 

@@ -158,7 +158,10 @@ SETTINGS_DEFAULTS_STATIC: dict[str, object] = {
         "growth": 25,
         "velocity": 20,
     },
-    "media_policy": {"max_gb": 50, "archive_min_badge": "validado", "watch_full_media": False},
+    "media_policy": {
+        "max_gb": 50, "archive_min_badge": "validado", "watch_full_media": False,
+        "auto_download": False,
+    },
     # Coleta (editáveis na tela de Configurações). Os padrões espelham o .env, que só vale como
     # padrão: o agendador lê estas chaves da tabela `settings`.
     "collect_window": "08:00-23:00",
@@ -169,8 +172,37 @@ SETTINGS_DEFAULTS_STATIC: dict[str, object] = {
     "auto_pages_limit": 150,
     "collect_paused_until": None,
     "collect_budget_used": {"day": None, "ads": 0},
-    "ai_enabled": False,
+    # IA (plano v4 T2): interruptor "Usar a IA" (só vale com chave), teto do mês e fornecedor por
+    # tarefa ("padrao" = o escolhido na tela). `ai_enabled` é legado e não é mais gravado.
+    "ai_on": True,
     "ai_monthly_cap_usd": 5,
+    "ai_routing": {
+        "anatomy": "padrao", "translate_adapt": "padrao", "opportunity_verdict": "padrao",
+        "executive_summary": "padrao",
+    },
+    # Precificação (plano v4, grupo `precificacao`): custos por venda usados quando o produto não
+    # tem o custo informado. Percentuais sobre o preço de venda; valores em R$.
+    "pricing_defaults": {
+        "min_profit_brl": 30, "gateway_pct": 4.99, "gateway_fixed_brl": 0.49, "tax_pct": 6,
+        "platform_pct": 0, "refund_pct": 3, "chargeback_pct": 0.5, "operation_brl": 3,
+        "shipping_brl": 25, "supplier_cost_ratio": 0.35, "expected_cpa_brl": 45,
+        "target_margin_pct": 25, "max_price_brl": 250,
+    },
+    # câmbio para reais (R$ por 1 unidade da moeda), editável; `updated_at` = última edição
+    "fx_rates": {
+        "USD": 5.40, "EUR": 5.90, "GBP": 6.90, "MXN": 0.29, "ARS": 0.0055, "COP": 0.0013,
+        "CLP": 0.0057, "PEN": 1.45, "BRL": 1, "updated_at": None,
+    },
+    # Opportunity Score (plano v4, grupo `oportunidade`; auditoria-filtros-produtos §8)
+    "opportunity_weights": {
+        "longevity": 14, "variations": 10, "recurrence": 10, "growth": 8, "similar": 8,
+        "advertisers": 12, "markets": 5, "br_fit": 15, "margin": 8, "saturation": 5,
+        "reg_risk": 5,
+    },
+    "opportunity_thresholds": {
+        "model_min": 70, "validate_min": 50, "min_confidence": 0.45, "recommended_min": 55,
+    },
+    "priority_categories": ["desempenho_masculino", "calvicie", "emagrecimento"],
     # Operação (grupo `operacao` da tela de Configurações)
     "digest_time": "08:00",
     "backup_time": "03:30",

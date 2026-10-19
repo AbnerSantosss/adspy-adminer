@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Inter variável, só o subconjunto latino (cobre o português inteiro, aspas, travessão e reticências).
+   Antes vinham também cirílico, grego e vietnamita, que o app nunca mostra. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @layer base {
   :root {
     --background: 0 0% 98%;
@@ -61,6 +73,38 @@
     --selo-teste: 240 4% 40%;
     --selo-excampeao: 258 30% 42%;
     --shadow: 220 25% 20%;
+    /* Pares de estado: cor do texto/ícone + fundo próprio (padrão do Dubra Frame). O texto tem
+       contraste de 5,5:1 ou mais sobre o próprio fundo, sobre o cartão e sobre o fundo da tela. */
+    --success-bg: 152 55% 94%;
+    --warning: 28 92% 31%;
+    --warning-bg: 38 92% 93%;
+    --danger: 0 74% 42%;
+    --danger-bg: 0 86% 96%;
+    --info: 212 80% 38%;
+    --info-bg: 210 90% 95%;
+    /* "Estimado": valor calculado por falta de dado (neutro, nunca alarmante). */
+    --estimado: 240 5% 36%;
+    --estimado-bg: 240 6% 93%;
+    /* Superfície um degrau acima do cartão (campo ou bloco dentro de um cartão) e a sombra de hover. */
+    --elevado: 240 6% 97%;
+    --sombra-elevada: 0 1px 2px hsl(var(--shadow) / .06), 0 8px 24px hsl(var(--shadow) / .10);
+    /* Movimento: estado 150-250 ms, layout 300-500 ms, sempre com a curva de saída (sem bounce). */
+    --dur-rapida: 160ms;
+    --dur-estado: 220ms;
+    --dur-layout: 420ms;
+    --ease-saida: cubic-bezier(0.16, 1, 0.3, 1);
+    /* Deslocamento da entrada (vira 0 com movimento reduzido: só a opacidade anda). */
+    --desloc-entrada: 10px;
+    /* Movimento, lote 1 de movimento-hyperframes: curva de saída (acelera) e de troca (dentro da tela),
+       fechar painel em ~75% da abertura, contagem de número, varredura de "trabalhando", pressionar
+       e pico de brilho (≤ 0,45). */
+    --ease-recolhe: cubic-bezier(0.55, 0, 1, 0.45);
+    --ease-troca: cubic-bezier(0.37, 0, 0.63, 1);
+    --dur-recolhe: 300ms;
+    --dur-numero: 900ms;
+    --dur-varredura: 1600ms;
+    --escala-press: 0.97;
+    --brilho-max: 0.45;
   }
 
   .dark {
@@ -110,6 +154,17 @@
     --selo-teste: 240 4% 46%;
     --selo-excampeao: 258 25% 59%;
     --shadow: 0 0% 0%;
+    --success-bg: 160 40% 13%;
+    --warning: 40 92% 58%;
+    --warning-bg: 38 45% 13%;
+    --danger: 0 88% 69%;
+    --danger-bg: 0 45% 14%;
+    --info: 210 90% 68%;
+    --info-bg: 212 45% 14%;
+    --estimado: 220 6% 70%;
+    --estimado-bg: 220 7% 17%;
+    --elevado: 220 8% 14%;
+    --sombra-elevada: 0 1px 2px hsl(var(--shadow) / .30), 0 10px 28px hsl(var(--shadow) / .45);
   }
 
   * {
@@ -139,6 +194,10 @@
   svg { flex-shrink: 0; }
   ::selection { background: hsl(var(--primary) / .25); }
   * { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+  /* Números que se comparam lado a lado não "dançam" (tabelas, listas de números, contadores). */
+  table, dd, time, output, data, [role=progressbar], [role=meter] { font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
 }
 
 @layer components {
@@ -156,21 +215,21 @@
   .sidebar-market { display: grid; gap: 6px; padding: 0 16px 14px; }
   .sidebar-market > span { color: hsl(var(--muted-foreground)); font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 650; margin-left: 9px; }
   .sidebar-market > div { max-width: none; width: 100%; }
-  .nav-item { display: flex; align-items: center; min-height: 44px; gap: 11px; padding: 10px 11px; border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 12px; font-weight: 550; color: hsl(var(--muted-foreground)); transition: color .15s, background .15s; }
+  .nav-item { display: flex; align-items: center; min-height: 44px; gap: 11px; padding: 10px 11px; border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 13px; font-weight: 550; color: hsl(var(--muted-foreground)); transition: color .15s, background .15s; }
   .nav-item:hover { color: hsl(var(--foreground)); background: hsl(var(--accent)); }
   .nav-item.is-active { background: hsl(var(--primary) / .10); color: hsl(var(--primary)); border-color: hsl(var(--primary) / .2); }
   .nav-item.is-active::after { content: ''; height: 5px; width: 5px; border-radius: 50%; background: currentColor; margin-left: auto; }
   .sidebar-footer { padding: 12px 18px 18px; }
-  .sidebar-tip { display: grid; grid-template-columns: 18px 1fr 16px; gap: 8px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-md); padding: 13px 10px; margin-bottom: 20px; font-size: 11px; }
+  .sidebar-tip { display: grid; grid-template-columns: 18px 1fr 16px; gap: 8px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-md); padding: 13px 10px; margin-bottom: 20px; font-size: 13px; }
   .sidebar-tip > svg:first-child { color: hsl(var(--primary)); }
   .sidebar-tip > span { grid-column: 1 / -1; color: hsl(var(--muted-foreground)); line-height: 1.6; }
   .workspace-profile { display: flex; align-items: center; gap: 10px; }
   .profile-avatar { display: grid; place-items: center; width: 34px; height: 34px; background: hsl(var(--accent)); border: 1px solid hsl(var(--border)); border-radius: 50%; font-size: 11px; font-weight: 650; }
-  .workspace-profile strong { display: block; font-size: 12px; }
+  .workspace-profile strong { display: block; font-size: 13px; }
   .workspace-profile small { display: block; color: hsl(var(--muted-foreground)); font-size: 11px; margin-top: 2px; }
   .local-dot { background: hsl(var(--success)); width: 6px; height: 6px; margin-left: auto; border-radius: 50%; }
   .app-topbar { display: flex; align-items: center; flex-shrink: 0; gap: 12px; min-height: 70px; padding: 10px 28px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card) / .55); }
-  .topbar-breadcrumb { display: flex; align-items: center; gap: 10px; font-size: 11px; white-space: nowrap; }
+  .topbar-breadcrumb { display: flex; align-items: center; gap: 10px; font-size: 13px; white-space: nowrap; }
   .topbar-breadcrumb > span { color: hsl(var(--muted-foreground)); }
   .topbar-breadcrumb > strong { font-weight: 500; }
   .topbar-search { position: relative; margin-left: auto; max-width: 280px; min-width: 100px; flex: 1; }
@@ -190,13 +249,15 @@
   .overview-carousel-art { position: absolute; z-index: 0; inset: -9px 14px 9px auto; width: min(54%, 760px); height: 100%; object-fit: cover; object-position: right center; animation: radar-banner-enter .42s ease-out both; }
   @keyframes radar-banner-enter { from { opacity: .4; transform: translateX(10px) scale(1.015); } to { opacity: 1; transform: translateX(0) scale(1); } }
   .overview-carousel-copy { position: relative; z-index: 2; max-width: min(48%, 640px); padding: 22px 28px 22px 36px; }
-  .overview-carousel-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin: 0 0 10px; color: hsl(var(--primary)); font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+  /* Linha de contexto acima do título: texto normal (sem caixa alta nem espaçamento largo). */
+  .overview-carousel-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 10px; color: hsl(var(--hero-foreground)); font-size: 13px; font-weight: 600; line-height: 1.4; }
   .overview-carousel-kicker > span { width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--primary)); box-shadow: 0 0 0 4px hsl(var(--primary) / .14); }
-  .overview-carousel-category { margin-left: 3px; padding-left: 12px; box-shadow: inset 2px 0 0 hsl(var(--primary) / .7); color: hsl(var(--hero-muted)); font-size: 11px; font-weight: 650; letter-spacing: .9px; }
+  .overview-carousel-category { color: hsl(var(--hero-muted)); font-size: 13px; font-weight: 500; }
+  .overview-carousel-category::before { content: '·'; margin-right: 8px; color: hsl(var(--hero-muted)); }
   .overview-carousel-copy h1 { max-width: 24ch; min-height: 1.14em; margin: 0; color: hsl(var(--hero-foreground)); font-family: Georgia, 'Times New Roman', serif; font-size: clamp(25px, 2.1vw, 30px); font-weight: 500; letter-spacing: -.8px; line-height: 1.14; text-wrap: balance; animation: radar-copy-enter .34s ease-out both; }
   @keyframes radar-copy-enter { from { opacity: .5; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-  .overview-carousel-description { max-width: 500px; margin: 8px 0 14px; color: hsl(var(--hero-muted)); font-size: 12px; line-height: 1.55; }
-  .overview-carousel-cta { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 13px 0 15px; border: 1px solid hsl(var(--primary)); border-radius: var(--radius-sm); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-size: 12px; font-weight: 700; transition: background .15s, transform .15s; }
+  .overview-carousel-description { max-width: 500px; margin: 8px 0 14px; color: hsl(var(--hero-muted)); font-size: 14px; line-height: 1.55; }
+  .overview-carousel-cta { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 13px 0 15px; border: 1px solid hsl(var(--primary)); border-radius: var(--radius-sm); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-size: 13px; font-weight: 700; transition: background var(--dur-rapida) var(--ease-saida), transform var(--dur-rapida) var(--ease-saida); }
   .overview-carousel-cta:hover { transform: translateY(-1px); background: hsl(var(--primary) / .9); }
   .overview-carousel-controls { position: absolute; z-index: 2; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 4px 5px 4px 13px; border: 1px solid hsl(var(--hero-border)); border-radius: 999px; background: hsl(var(--hero) / .86); backdrop-filter: blur(8px); }
   .overview-carousel-count { margin-right: 3px; color: hsl(var(--hero-foreground)); font-family: Georgia, serif; font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -213,7 +274,7 @@
   .section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
   .section-heading h2 { display: flex; align-items: center; gap: 9px; font-size: 17px; letter-spacing: -.35px; font-weight: 600; }
   .section-heading h2 svg { color: hsl(var(--primary)); width: 18px; height: 18px; }
-  .section-heading p { color: hsl(var(--muted-foreground)); font-size: 11px; line-height: 1.6; margin-top: 5px; max-width: 68ch; }
+  .section-heading p { color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.6; margin-top: 5px; max-width: 68ch; }
   .creative-rail { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 12px; }
   .creative-rail > li { width: clamp(248px, 23vw, 290px); flex-shrink: 0; scroll-snap-align: start; }
   .creative-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; }
@@ -221,7 +282,7 @@
   .creative-card .creative-thumb { border-radius: var(--radius-sm); }
   .advertiser-avatar { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; background: hsl(var(--accent)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border)); border-radius: 50%; font-size: 11px; font-weight: 600; }
   .filter-panel { min-width: 0; border-radius: var(--radius-md); }
-  .filter-panel summary { display: flex; align-items: center; gap: 8px; list-style: none; font-size: 12px; font-weight: 600; padding: 13px 16px; min-height: 44px; }
+  .filter-panel summary { display: flex; align-items: center; gap: 8px; list-style: none; font-size: 13px; font-weight: 600; padding: 13px 16px; min-height: 44px; }
   .filter-panel summary::-webkit-details-marker { display: none; }
   .filter-panel summary > svg:last-child { margin-left: auto; transition: transform .15s; }
   .filter-panel[open] summary > svg:last-child { transform: rotate(180deg); }
@@ -281,7 +342,104 @@
   @media (max-width: 639px), (pointer: coarse) {
     button:not([role=switch]):not([role=checkbox]), select { min-height: 44px; }
   }
-  @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+}
+
+/* ---------- Movimento e estados (base do plano v4, T3) ---------- */
+@layer components {
+  /* Cartão que sobe 1 px ao passar o mouse (criativo e produto). Só transform e sombra. */
+  .cartao-elevavel {
+    transition:
+      transform var(--dur-estado) var(--ease-saida),
+      box-shadow var(--dur-estado) var(--ease-saida),
+      border-color var(--dur-rapida) var(--ease-saida);
+  }
+  @media (hover: hover) {
+    .cartao-elevavel:hover { transform: translateY(-1px); box-shadow: var(--sombra-elevada); }
+  }
+
+  /* Esqueleto com brilho que passa devagar por cima (lembra o layout que vai chegar). */
+  .esqueleto { position: relative; overflow: hidden; background: hsl(var(--muted)); }
+  .esqueleto::after {
+    content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, hsl(var(--foreground) / .06), transparent);
+    animation: esqueleto-brilho 1.6s var(--ease-saida) infinite;
+  }
+  .dark .esqueleto::after { background: linear-gradient(90deg, transparent, hsl(var(--foreground) / .07), transparent); }
+  @keyframes esqueleto-brilho { to { transform: translateX(100%); } }
+
+  /* Barra fina indeterminada: um trecho que corre da esquerda para a direita. */
+  .barra-indeterminada { position: relative; height: 2px; overflow: hidden; border-radius: 999px; background: hsl(var(--primary) / .14); }
+  .barra-indeterminada::after {
+    content: ''; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: inherit; background: hsl(var(--primary));
+    animation: barra-indeterminada 1.2s var(--ease-saida) infinite;
+  }
+  @keyframes barra-indeterminada { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+  /* Entrada: opacidade + subida curta. Com movimento reduzido, a subida vira 0 (só a opacidade). */
+  .entrada { animation: entrada var(--dur-layout) var(--ease-saida) both; }
+  @keyframes entrada { from { opacity: 0; transform: translateY(var(--desloc-entrada)); } to { opacity: 1; transform: none; } }
+  @keyframes so-opacidade { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Pulso discreto de "trabalhando" (etapa atual da análise). Para quando a etapa termina. */
+  .pulso-suave { animation: pulso-suave 1.4s ease-in-out infinite; }
+  @keyframes pulso-suave { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+
+  /* Pressionar um cartão que é link (ou cujo link principal é o primeiro filho): escala curta; volta
+     pela transição do próprio cartão. Clicar no checkbox, no menu ou num link de dentro não aperta o cartão. */
+  .cartao-elevavel:is(a):active, .cartao-elevavel:has(> a:first-child:active) { transform: scale(var(--escala-press)); }
+
+  /* Conteúdo de aba que acaba de abrir: entra junto com o indicador (controle e alvo no mesmo beat). */
+  .entrada-aba { animation: entrada-aba var(--dur-estado) var(--ease-saida) both; }
+  @keyframes entrada-aba { from { opacity: 0; transform: translateY(calc(var(--desloc-entrada) * .4)); } to { opacity: 1; transform: none; } }
+
+  /* Varredura de brilho (Shimmer): só existe enquanto há trabalho real; a cor vem do texto do pai. */
+  .varredura { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+  .varredura::after {
+    content: ''; position: absolute; inset: 0 auto 0 0; width: 50%;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, currentColor 16%, transparent), transparent);
+    animation: varredura var(--dur-varredura) linear infinite;
+  }
+  @keyframes varredura { from { transform: translateX(-100%); } to { transform: translateX(200%); } }
+
+  /* Anel do ponto "ao vivo" (LivePing): cresce e some, só com trabalho real. */
+  .ping-vivo { animation: ping-vivo var(--dur-varredura) var(--ease-saida) infinite; }
+  @keyframes ping-vivo { from { transform: scale(1); opacity: var(--brilho-max); } to { transform: scale(1.8); opacity: 0; } }
+
+  /* Saída só por opacidade (painel lateral com movimento reduzido). */
+  @keyframes so-opacidade-sai { from { opacity: 1; } to { opacity: 0; } }
+}
+
+/* Movimento reduzido: reduz, não zera. Os deslocamentos viram só opacidade, as durações encurtam e
+   os indicadores de progresso continuam visíveis (giram e correm mais devagar, sem sumir). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-rapida: 80ms;
+    --dur-estado: 120ms;
+    --dur-layout: 160ms;
+    --desloc-entrada: 0px;
+    --dur-recolhe: 120ms;
+    --escala-press: 1;
+    --brilho-max: 0;
+  }
+  html, * { scroll-behavior: auto !important; }
+  *, *::before, *::after { transition-duration: 120ms !important; }
+  .overview-carousel-art, .overview-carousel-copy h1, .animate-slide-in-right, .animate-slide-in-left {
+    animation-name: so-opacidade !important;
+    animation-duration: 160ms !important;
+  }
+  /* Ao fechar, o painel lateral só esmaece (o nome da animação muda, então o Radix ainda espera o fim). */
+  [data-state=closed].animate-slide-in-right, [data-state=closed].animate-slide-in-left {
+    animation-name: so-opacidade-sai !important;
+    animation-duration: 120ms !important;
+  }
+  /* Dialog, menu e dica: sem escala, só opacidade. */
+  [class*="animate-zoom-"], [class*="animate-menu-"] { --zoom-de: 1 !important; }
+  .cartao-elevavel:hover, .overview-carousel-cta:hover { transform: none !important; }
+  .group:hover .group-hover\:scale-105, .hover\:scale-105:hover { transform: none !important; }
+  .animate-spin { animation-duration: 2.4s !important; }
+  .esqueleto::after { animation: none; }
+  .esqueleto { animation: pulso-suave 2.4s ease-in-out infinite; }
+  .barra-indeterminada::after { width: 100%; transform: none; animation: pulso-suave 1.8s ease-in-out infinite; }
 }
 
 /* Art direction: graphite, machined metal and a copper rim (claro e escuro). */

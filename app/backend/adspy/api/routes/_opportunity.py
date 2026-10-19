@@ -1,0 +1,218 @@
+"""Peças comuns das rotas de oportunidade, precificação e resultados de campanha (plano v4, T1).
+
+- configuração em vigor: limites do veredito, custos padrão e câmbio (banco ou padrão);
+- preço de venda usado na conta: o informado pelo usuário (`pricing_input.sale_price_brl`) ou o
+  preço da loja em reais;
+- leitura da IA (T2): só `ai_results` com `subject_type='product'`, `status='ok'` e a tarefa
+  pedida, sempre o mais recente. Sem resultado, None.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from adspy import taxonomy
+from adspy.jobs.scheduler import get_setting
+from adspy.models import AiResult, Product
+from adspy.pricing import calc
+from adspy.pricing.fx import to_decimal
+from adspy.schemas.opportunity import (
+    AiVerdict,
+    ExecutiveSummary,
+    FactorBrief,
+    PricingSummary,
+    RuleVerdict,
+)
+from adspy.scoring.opportunity_tasks import convert_price
+from adspy.scoring.verdict import DEFAULT_THRESHOLDS, rule_summary, rule_verdict
+from adspy.seeds.data import SETTINGS_DEFAULTS_STATIC
+
+AI_VERDICT_TASK = "opportunity_verdict"
+AI_SUMMARY_TASK = "executive_summary"
+PRICING_KEYS = (
+    "sale_price", "recommended_price", "min_price", "cpa_max", "profit", "margin_pct", "viable",
+    "reason", "estimated_fields",
+)
+
+
+def _setting(db: Session, key: str) -> Any:
+    valor = get_setting(db, key)
+    return valor if valor is not None else SETTINGS_DEFAULTS_STATIC.get(key)
+
+
+def thresholds(db: Session) -> dict:
+    """Limites do veredito em vigor (`settings.opportunity_thresholds` sobre os padrões)."""
+    salvo = _setting(db, "opportunity_thresholds")
+    return {**DEFAULT_THRESHOLDS, **(salvo if isinstance(salvo, dict) else {})}
+
+
+def pricing_defaults(db: Session) -> dict:
+    """Custos padrão em vigor (o que faltar no banco vem de `SETTINGS_DEFAULTS_STATIC`)."""
+    salvo = _setting(db, "pricing_defaults")
+    padrao = dict(SETTINGS_DEFAULTS_STATIC["pricing_defaults"])  # type: ignore[arg-type]
+    if isinstance(salvo, dict):
+        padrao.update({k: v for k, v in salvo.items() if v is not None})
+    return padrao
+
+
+def category_label(chave: str | None) -> str | None:
+    return taxonomy.LABELS.get(chave, chave) if chave else None
+
+
+def market_price_brl(db: Session, p: Product) -> float | None:
+    """Preço da loja em reais: o gravado pela nota ou, sem nota ainda, convertido agora."""
+    if p.price_brl is not None:
+        return float(p.price_brl)
+    if p.price is None:
+        return None
+    rates = _setting(db, "fx_rates") or {}
+    valor, _, _ = convert_price(p.price, p.currency, list(p.countries or []), rates)
+    return valor
+
+
+def sale_price_brl(
+    db: Session, p: Product, inputs: Mapping[str, Any] | None = None
+) -> float | None:
+    """Preço de venda da conta: o informado pelo usuário vence o preço da loja."""
+    informado = to_decimal((inputs if inputs is not None else p.pricing_input or {}).get(
+        "sale_price_brl"
+    ))
+    if informado is not None and informado > 0:
+        return float(informado)
+    return market_price_brl(db, p)
+
+
+def live_pricing(db: Session, p: Product) -> dict:
+    """Conta de precificação do produto com os custos e padrões de agora."""
+    return calc.compute(sale_price_brl(db, p), p.pricing_input or {}, pricing_defaults(db))
+
+
+def pricing_summary(pricing: Mapping[str, Any] | None) -> PricingSummary | None:
+    if not isinstance(pricing, Mapping):
+        return None
+    return PricingSummary(**{k: pricing.get(k) for k in PRICING_KEYS if pricing.get(k) is not None})
+
+
+def factor_briefs(itens: Iterable[Any] | None) -> list[FactorBrief]:
+    saida: list[FactorBrief] = []
+    for item in itens or []:
+        if isinstance(item, Mapping):
+            try:
+                saida.append(FactorBrief(**{k: item.get(k) for k in FactorBrief.model_fields}))
+            except ValidationError:
+                continue
+    return saida
+
+
+def verdict_of(p: Product, lim: Mapping[str, Any]) -> dict | None:
+    """Veredito de regra do produto já calculado (None sem nota)."""
+    if p.opportunity is None:
+        return None
+    return rule_verdict(p.opportunity, p.opp_confidence, p.reg_risk, p.pricing, lim)
+
+
+def rule_summary_of(p: Product, lim: Mapping[str, Any]) -> ExecutiveSummary | None:
+    veredito = verdict_of(p, lim)
+    if veredito is None:
+        return None
+    return ExecutiveSummary(**rule_summary(p, p.opp_breakdown or {}, p.pricing, veredito, lim))
+
+
+def rule_verdict_model(p: Product, lim: Mapping[str, Any]) -> RuleVerdict | None:
+    veredito = verdict_of(p, lim)
+    return RuleVerdict(**veredito) if veredito is not None else None
+
+
+# ------------------------------------------------------------------ IA (T2)
+
+
+def latest_ai(db: Session, product_ids: Iterable[int], task: str) -> dict[int, AiResult]:
+    """Resultado de IA mais recente que deu certo, por produto."""
+    ids = sorted({int(i) for i in product_ids})
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(AiResult)
+        .where(
+            AiResult.subject_type == "product",
+            AiResult.subject_id.in_(ids),
+            AiResult.task == task,
+            AiResult.status == "ok",
+            AiResult.output.is_not(None),
+        )
+        .distinct(AiResult.subject_id)
+        .order_by(AiResult.subject_id, AiResult.created_at.desc(), AiResult.id.desc())
+    ).scalars()
+    return {r.subject_id: r for r in rows}
+
+
+def _texts(valor: Any) -> list[str]:
+    if isinstance(valor, str):
+        return [valor] if valor.strip() else []
+    if isinstance(valor, list):
+        return [str(v) for v in valor if v is not None and str(v).strip()]
+    return []
+
+
+def _num_or_text(valor: Any) -> float | str | None:
+    if isinstance(valor, bool) or valor is None:
+        return None
+    if isinstance(valor, int | float):
+        return float(valor)
+    return str(valor)
+
+
+def _num(valor: Any) -> float | None:
+    d = to_decimal(valor)
+    return round(float(d), 2) if d is not None else None
+
+
+def ai_verdict_of(row: AiResult | None) -> AiVerdict | None:
+    """`opportunity_verdict` da IA no formato do contrato; saída torta vira None."""
+    if row is None or not isinstance(row.output, dict):
+        return None
+    o = row.output
+    try:
+        return AiVerdict(
+            verdict=o.get("verdict"),
+            label=o.get("label"),
+            reasons=_texts(o.get("reasons")),
+            risks=_texts(o.get("risks")),
+            br_potential=o.get("br_potential") if isinstance(o.get("br_potential"), str) else None,
+            br_adaptation=(
+                o.get("br_adaptation") if isinstance(o.get("br_adaptation"), str) else None
+            ),
+            confidence=_num_or_text(o.get("confidence")),
+            result_id=row.id,
+            model=row.model,
+            created_at=row.created_at,
+        )
+    except ValidationError:
+        return None
+
+
+def ai_summary_of(row: AiResult | None) -> ExecutiveSummary | None:
+    """`executive_summary` da IA no formato do contrato; saída torta vira None."""
+    if row is None or not isinstance(row.output, dict):
+        return None
+    o = row.output
+    try:
+        return ExecutiveSummary(
+            potencial=o.get("potencial") if isinstance(o.get("potencial"), str) else None,
+            por_que_funciona=_texts(o.get("por_que_funciona")),
+            riscos=_texts(o.get("riscos")),
+            preco_recomendado_brl=_num(o.get("preco_recomendado_brl")),
+            cpa_maximo_brl=_num(o.get("cpa_maximo_brl")),
+            veredito=o.get("veredito") if isinstance(o.get("veredito"), str) else None,
+            texto=o.get("texto") if isinstance(o.get("texto"), str) else None,
+            fonte="ia",
+            result_id=row.id,
+            created_at=row.created_at,
+        )
+    except ValidationError:
+        return None

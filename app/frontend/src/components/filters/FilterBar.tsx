@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CaretDown, MagnifyingGlass, SlidersHorizontal, X } from '@phosphor-icons/react'
 import { MarketSelect } from '@/components/layout/MarketSelect'
+import { CategorySelect } from '@/components/opportunity/CategorySelect'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -12,6 +13,7 @@ import { useCollections } from '@/hooks/useCollections'
 import { useCompetitors } from '@/hooks/useCompetitors'
 import { usePage } from '@/hooks/usePages'
 import { useProduct } from '@/hooks/useProducts'
+import { nomeDaCategoria } from '@/lib/categories'
 import { nomeDoProduto } from '@/lib/products'
 import {
   activeFilterCount,
@@ -305,6 +307,20 @@ export function FilterBar({ filters, onChange, onClear, extra }: FilterBarProps)
       onChange({ minPageLikes: null }),
     )
   if (filters.hasEuReach) chip('europa', 'Com alcance na Europa', undefined, () => onChange({ hasEuReach: false }))
+  if (filters.category)
+    chip('categoria', 'Categoria', nomeDaCategoria(filters.category) ?? filters.category, () => onChange({ category: '' }))
+  if (filters.excludeNoise) chip('ruido', 'Sem ruído', undefined, () => onChange({ excludeNoise: false }))
+  if (filters.minPriceBrl !== null || filters.maxPriceBrl !== null)
+    chip(
+      'preco_brl',
+      'Preço em R$',
+      filters.minPriceBrl !== null && filters.maxPriceBrl !== null
+        ? `${filters.minPriceBrl} a ${filters.maxPriceBrl}`
+        : filters.minPriceBrl !== null
+          ? `a partir de ${filters.minPriceBrl}`
+          : `até ${filters.maxPriceBrl}`,
+      () => onChange({ minPriceBrl: null, maxPriceBrl: null }),
+    )
   if (filters.hasVideoArchived)
     chip('video', 'Com vídeo arquivado', undefined, () => onChange({ hasVideoArchived: false }))
   if (filters.hasAnalysis) chip('anatomia', 'Com anatomia', undefined, () => onChange({ hasAnalysis: false }))
@@ -455,7 +471,7 @@ export function FilterBar({ filters, onChange, onClear, extra }: FilterBarProps)
                   <option value="">Todos os selos</option>
                   {SELO_ORDEM.map((b) => (
                     <option key={b} value={b}>
-                      {SELOS[b].emoji} {SELOS[b].label}
+                      {SELOS[b].label}
                     </option>
                   ))}
                 </Select>
@@ -491,6 +507,28 @@ export function FilterBar({ filters, onChange, onClear, extra }: FilterBarProps)
                 rotulo="Só os que estão crescendo"
                 ligado={filters.growing}
                 onChange={(v) => onChange({ growing: v })}
+              />
+            </Secao>
+
+            <Secao titulo="Produto" ajuda="Categoria e preço do produto anunciado, com o preço já convertido para reais.">
+              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                Categoria
+                <CategorySelect value={filters.category} onChange={(v) => onChange({ category: v })} />
+              </label>
+              <NumberField
+                label="Preço em R$ (mínimo)"
+                value={filters.minPriceBrl}
+                onCommit={(v) => onChange({ minPriceBrl: v })}
+              />
+              <NumberField
+                label="Preço em R$ (máximo)"
+                value={filters.maxPriceBrl}
+                onCommit={(v) => onChange({ maxPriceBrl: v })}
+              />
+              <Chave
+                rotulo="Esconder ruído (infoproduto, serviço local, imóveis, finanças e apostas)"
+                ligado={filters.excludeNoise}
+                onChange={(v) => onChange({ excludeNoise: v })}
               />
             </Secao>
 

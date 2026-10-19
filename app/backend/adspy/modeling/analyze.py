@@ -8,6 +8,7 @@ o JSON gravado sempre tenha todas as chaves do esquema, mesmo quando a resposta 
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 from typing import Any
 
@@ -29,6 +30,17 @@ FORMATOS = (
 )
 TIPOS_GANCHO = ("pergunta", "choque", "promessa", "curiosidade", "prova", "dor", "oferta")
 NIVEIS_CONSCIENCIA = ("inconsciente", "problema", "solucao", "produto", "muito_consciente")
+POTENCIAIS_BR = ("alto", "medio", "baixo")
+_PAIS_RE = re.compile(r"^[A-Z]{2}$")
+
+# Versão do pedido da anatomia: sobe quando o esquema ou as regras mudam (fica gravada em
+# `anatomy.versao_prompt`; anatomias antigas não têm a chave e continuam válidas).
+ANATOMY_PROMPT_VERSION = "anatomia-v2"
+# Chaves opcionais da v2 (plano v4 T2); a tela as mostra só quando preenchidas.
+CHAVES_V2 = (
+    "elementos_visuais", "audio", "texto_na_tela", "pais_alvo", "avaliacao_cultural_br",
+    "potencial_br",
+)
 
 # Esquema de saída exigido (plano-backend §11.2). Chaves em português.
 SCHEMA_EXAMPLE = """{
@@ -47,7 +59,13 @@ SCHEMA_EXAMPLE = """{
   "chamada": "",
   "estrutura": [{"inicio_s": 0, "fim_s": 3, "bloco": "gancho", "o_que_acontece": ""}],
   "o_que_modelar": [""],
-  "alertas": ["promessas que podem violar política de anúncios"]
+  "alertas": ["promessas que podem violar política de anúncios"],
+  "elementos_visuais": ["só o que o texto ou a transcrição mencionar"],
+  "audio": {"trilha": "", "narracao": ""},
+  "texto_na_tela": [""],
+  "pais_alvo": "código do país para onde o anúncio fala (ex.: US, BR, MX)",
+  "avaliacao_cultural_br": "o que funciona ou não para o público brasileiro",
+  "potencial_br": "alto | medio | baixo"
 }"""  # noqa: E501
 
 SYSTEM_PROMPT = (
@@ -60,7 +78,12 @@ SYSTEM_PROMPT = (
     "imagens que o texto não mencione.\n"
     "- Em \"estrutura\", use os tempos da transcrição; sem transcrição, deixe a lista vazia.\n"
     "- Em \"alertas\", liste só promessas do material que podem violar a política de anúncios "
-    "(ex.: cura, resultado garantido, antes e depois enganoso). Sem nenhuma, deixe vazio."
+    "(ex.: cura, resultado garantido, antes e depois enganoso). Sem nenhuma, deixe vazio.\n"
+    "- Em \"elementos_visuais\", \"audio\" e \"texto_na_tela\", registre só o que o material "
+    "cita (ex.: \"mostra o produto na mão\", \"música animada\"); sem menção, deixe vazio.\n"
+    "- Em \"pais_alvo\", use o país para onde o anúncio fala (idioma, moeda, países informados).\n"
+    "- Em \"avaliacao_cultural_br\" e \"potencial_br\", avalie se a ideia funcionaria no Brasil "
+    "(idioma, costumes, poder de compra, regras de anúncio). Seja honesto: não prometa resultado."
 )
 
 
@@ -118,6 +141,13 @@ def build_messages(
     dados = [f"- Formato: {creative.display_format}"]
     if video_duration_s:
         dados.append(f"- Duração do vídeo: {video_duration_s:.1f} s")
+    paises = [p for p in (creative.countries or []) if p]
+    if not paises and product is not None:
+        paises = [p for p in (product.countries or []) if p]
+    if paises:
+        dados.append("- Países onde o anúncio roda: " + ", ".join(paises[:8]))
+    if (creative.language or "").strip():
+        dados.append(f"- Idioma do anúncio: {creative.language.strip()}")
     partes.append("## Dados\n" + "\n".join(dados))
 
     transcricao = format_transcript(analysis)
@@ -217,12 +247,19 @@ def _dict(value: Any) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+def _pais(value: Any) -> str:
+    """Código de país com 2 letras (US, BR...); qualquer outra coisa vira vazio."""
+    codigo = _s(value).upper()
+    return codigo if _PAIS_RE.match(codigo) else ""
+
+
 def normalize_anatomy(data: Any) -> dict[str, Any]:
     """Esquema completo: chaves faltantes viram vazias, desconhecidas são descartadas e os
     tipos são forçados. Nunca inventa valor."""
     d = _dict(data)
     gancho = _dict(d.get("gancho"))
     oferta = _dict(d.get("oferta"))
+    audio = _dict(d.get("audio"))
     estrutura = []
     for item in d.get("estrutura") if isinstance(d.get("estrutura"), list) else []:
         if not isinstance(item, dict):
@@ -261,7 +298,31 @@ def normalize_anatomy(data: Any) -> dict[str, Any]:
         "estrutura": estrutura,
         "o_que_modelar": _list_s(d.get("o_que_modelar")),
         "alertas": _list_s(d.get("alertas")),
+        # v2 (opcionais; anatomias antigas não têm estas chaves)
+        "elementos_visuais": _list_s(d.get("elementos_visuais")),
+        "audio": {
+            "trilha": _s(audio.get("trilha")),
+            "narracao": _s(audio.get("narracao")),
+        },
+        "texto_na_tela": _list_s(d.get("texto_na_tela")),
+        "pais_alvo": _pais(d.get("pais_alvo")),
+        "avaliacao_cultural_br": _s(d.get("avaliacao_cultural_br")),
+        "potencial_br": _enum(d.get("potencial_br"), POTENCIAIS_BR),
+        "versao_prompt": ANATOMY_PROMPT_VERSION,
+        "desatualizada": False,
     }
+
+
+def is_outdated(anatomy: Any) -> bool:
+    """Anatomia feita antes da transcrição atual (refazer para usar a fala nova)."""
+    return isinstance(anatomy, dict) and bool(anatomy.get("desatualizada"))
+
+
+def mark_outdated(analysis: CreativeAnalysis | None) -> None:
+    """Marca a anatomia como desatualizada (a transcrição mudou depois dela)."""
+    if analysis is None or not isinstance(analysis.anatomy, dict) or not analysis.anatomy:
+        return
+    analysis.anatomy = {**analysis.anatomy, "desatualizada": True}  # novo dict: o JSONB grava
 
 
 # --------------------------------------------------------------------------- análise
@@ -285,7 +346,7 @@ def analyze_creative(
     if creative is None:
         log.warning("analyze: criativo %s não existe mais; ignorado", creative_id)
         return "missing"
-    llm.check_available(session, now)
+    llm.check_available(session, now, task="anatomy")
     analysis = session.get(CreativeAnalysis, creative_id)
     if analysis is not None and analysis.anatomy and not force:
         return "skipped"
@@ -313,20 +374,21 @@ def analyze_creative(
     mensagens = build_messages(
         creative, analysis, landing, product, video_duration_s=video_duration
     )
-    dados, custo = llm.complete_json(mensagens, client=client)
+    dados, custo = llm.complete_json(mensagens, client=client, task="anatomy")
 
     anatomia = normalize_anatomy(dados)
     if not anatomia["idioma_original"] and analysis is not None and analysis.language:
         anatomia["idioma_original"] = analysis.language.lower()  # medido pelo Whisper
     traducao = _s(dados.get("transcricao_pt")) if isinstance(dados, dict) else ""
 
+    llm.lock_budget(session)  # registro do custo sob a trava do teto
     if analysis is None:
         analysis = CreativeAnalysis(creative_id=creative_id, cost_usd=0)
         session.add(analysis)
     analysis.anatomy = anatomia
     if traducao and not _is_pt(analysis.language):
         analysis.transcript_pt = traducao
-    analysis.model = llm.model_name()
+    analysis.model = llm.model_name(provider=llm.route_for("anatomy"))
     analysis.cost_usd = (analysis.cost_usd or 0) + custo
     analysis.analyzed_at = now or utcnow()
     session.flush()

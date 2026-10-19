@@ -1,29 +1,34 @@
-"""Camada de IA (plano-backend §11.4): um único cliente, custo por chamada e teto mensal.
+"""Camada de IA (plano-backend §11.4, plano v4 T2): fornecedores plugáveis, custo e teto mensal.
 
-Contrato usado por `analyze.py`, `brief.py` e pelas rotas:
+Contrato usado por `analyze.py`, `brief.py`, `opportunity_ai.py` e pelas rotas:
 
-- **Fornecedor**: `deepseek` (API da DeepSeek, compatível com a da OpenAI) ou `muapi` (muapi.ai,
-  que revende os modelos DeepSeek V4 no formato próprio "envia e consulta o resultado"). O
-  fornecedor e o modelo escolhidos na tela de Configurações ficam na tabela `settings`
-  (`ai_provider`, `ai_model`); sem escolha, valem `LLM_PROVIDER`, `LLM_MODEL` e `MUAPI_MODEL`
-  do `.env`.
-- **Chave**: uma por fornecedor. A gravada pela tela (`ai_api_key` para a DeepSeek,
-  `ai_api_key_muapi` para o muapi) tem prioridade sobre a do `.env`
-  (`DEEPSEEK_API_KEY`, `MUAPI_API_KEY`). Sem chave do fornecedor ativo a IA está desligada.
-- `is_enabled()`: há chave para o fornecedor ativo. `check_available(session)` e
-  `status(session)` leem o banco e guardam fornecedor, modelo e chaves em memória para as
-  chamadas sem sessão (`complete`, cliente).
-- `check_available(session)`: levanta `LLMDisabledError` (sem chave) ou `LLMBudgetError`
-  (teto mensal atingido). As rotas convertem ambos em HTTP 409 com a mensagem em português.
-- `complete(messages, *, json=False, client=None) -> (texto, custo_usd)`: uma chamada.
-- `complete_json(messages, *, client=None) -> (dict, custo_usd)`: pede JSON; se a resposta não
-  for JSON válido, repete uma vez; os custos das duas chamadas somam.
-- `monthly_spent_usd(session)`: soma de `creative_analyses.cost_usd` (analisadas no mês) e
-  `modeling_briefs.cost_usd` (criados no mês), em UTC.
+- **Fornecedores** (`adspy.modeling.providers`): `deepseek` (API da DeepSeek), `muapi`
+  (muapi.ai, DeepSeek V4 no formato "envia e consulta"), `openai_compat` (qualquer serviço
+  compatível com a OpenAI: endereço + chave + modelo) e `ollama` (local, sem chave, custo 0).
+- **Configurações no banco** (tabela `settings`, gravadas pela tela): `ai_provider` (ativo),
+  `ai_model` (`{fornecedor: modelo}`), `ai_base_url` (`{fornecedor: endereço}`, só compatível e
+  Ollama), uma chave por fornecedor (`ai_api_key` para a DeepSeek, `ai_api_key_muapi`,
+  `ai_api_key_openai_compat`; o Ollama não usa), `ai_on` (interruptor; sem a linha, ligado),
+  `ai_monthly_cap_usd` e `ai_routing` (`{tarefa: "padrao" | fornecedor}`). Sem escolha na tela,
+  valem `LLM_PROVIDER`, `LLM_MODEL`, `MUAPI_MODEL`, `DEEPSEEK_API_KEY` e `MUAPI_API_KEY` do `.env`.
+- `is_enabled()`: interruptor ligado e o fornecedor tem o que precisa (chave e endereço).
+  `check_available(session, task=...)` e `status(session)` leem o banco e guardam tudo em memória
+  para as chamadas sem sessão (`complete`, cliente).
+- `check_available(session, task=...)`: levanta `LLMDisabledError` (desligada ou sem chave) ou
+  `LLMBudgetError` (teto do mês). A conferência do teto roda sob `pg_advisory_xact_lock`, a mesma
+  trava usada ao registrar o custo (`lock_budget`), para duas tarefas não passarem juntas.
+  Fornecedor local (Ollama) não custa nada e não esbarra no teto.
+- `complete(messages, *, json=False, client=None, task=None) -> (texto, custo_usd)`: uma chamada,
+  no fornecedor da tarefa (`ai_routing`) ou no ativo. Erros do fornecedor viram `LLMAuthError`
+  (chave), `LLMCreditError` (saldo), `LLMNetworkError`/`LLMLocalDownError` (rede ou Ollama
+  fechado) ou `LLMError`; cada um tem `ai_error` para a tela.
+- `complete_json(messages, *, client=None, task=None) -> (dict, custo_usd)`: pede JSON; se a
+  resposta não for JSON válido, repete uma vez; os custos das duas chamadas somam.
+- `monthly_spent_usd(session)`: soma de `creative_analyses.cost_usd` (analisadas no mês),
+  `modeling_briefs.cost_usd` e `ai_results.cost_usd` (criados no mês), em UTC.
 
-Os dois fornecedores são usados pelo mesmo contrato de cliente (`.chat.completions.create(...)`
-devolvendo `.choices[0].message.content`): o da DeepSeek é o `openai.OpenAI`; o do muapi é o
-`MuapiClient` deste módulo, que devolve também `.cost_usd` (custo real cobrado, lido da resposta).
+Chaves nunca saem daqui inteiras: a tela recebe só `mask_key(...)` e mensagens de erro passam por
+`redact(...)`.
 
 Testes não acessam a internet: passe `client=` (objeto com `.chat.completions.create`) ou use
 `set_client_factory(...)` para trocar a fábrica do cliente.
@@ -32,97 +37,95 @@ Testes não acessam a internet: passe `client=` (objeto com `.chat.completions.c
 from __future__ import annotations
 
 import json as _json
-import time
+import re
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from types import SimpleNamespace
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from adspy.config import settings
 from adspy.jobs.scheduler import get_setting
-from adspy.models import CreativeAnalysis, ModelingBrief
-
-DISABLED_MESSAGE = "IA desligada. Configure a chave em Configurações."
-BUDGET_MESSAGE = (
-    "Teto mensal de gasto com IA atingido (US$ {cap:.2f}). Ajuste o limite em Configurações."
+from adspy.modeling.providers import SPECS, ChatProvider, ProviderSpec
+from adspy.modeling.providers.base import (  # noqa: F401 - reexportados (nomes antigos)
+    PRICE_INPUT_PER_M,
+    PRICE_OUTPUT_PER_M,
+    estimate_cost,
+    response_cost,
 )
+from adspy.modeling.providers.errors import (  # noqa: F401 - reexportados
+    AI_ERRORS,
+    AUTH_MESSAGE,
+    BUDGET_MESSAGE,
+    DISABLED_MESSAGE,
+    SWITCH_OFF_MESSAGE,
+    LLMAuthError,
+    LLMBudgetError,
+    LLMCreditError,
+    LLMDisabledError,
+    LLMError,
+    LLMLocalDownError,
+    LLMNetworkError,
+    LLMResponseError,
+    MuapiError,
+    classify_error,
+)
+from adspy.modeling.providers.errors import redact as _redact
+from adspy.modeling.providers.muapi import (  # noqa: F401 - reexportados
+    MUAPI_DEFAULT_MAX_TOKENS,
+    MUAPI_JSON_HINT,
+    MUAPI_MODELS,
+    MUAPI_POLL_INTERVAL_S,
+    MUAPI_TIMEOUT_S,
+    MuapiClient,
+    MuapiResponse,
+    messages_to_prompt,
+)
+from adspy.models import AiResult, CreativeAnalysis, ModelingBrief, Setting
+
 INVALID_KEY_MESSAGE = (
     "Chave de IA recusada pelo fornecedor. Confira a chave em Configurações → Inteligência "
     "artificial."
 )
 DEFAULT_MONTHLY_CAP_USD = 5.0
 
-PROVIDER_SETTING = "ai_provider"  # fornecedor escolhido na tela: "deepseek" | "muapi"
+PROVIDER_SETTING = "ai_provider"  # fornecedor ativo escolhido na tela
 MODEL_SETTING = "ai_model"  # modelo escolhido na tela, por fornecedor: {"muapi": "deepseek-v4-pro"}
-API_KEY_SETTING = "ai_api_key"  # chave da DeepSeek gravada pela tela (nome mantido)
-MUAPI_API_KEY_SETTING = "ai_api_key_muapi"
+BASE_URL_SETTING = "ai_base_url"  # endereço por fornecedor: {"ollama": "http://..."}
+# interruptor "Usar a IA" (sem a linha: ligado). `ai_enabled`, do seed antigo, nunca foi lido e
+# continua sem uso: bancos antigos têm `false` gravado ali e não podem desligar a IA por isso.
+ENABLED_SETTING = "ai_on"
+CAP_SETTING = "ai_monthly_cap_usd"
+ROUTING_SETTING = "ai_routing"  # {tarefa: "padrao" | fornecedor}
+API_KEY_SETTING = SPECS["deepseek"].key_setting or "ai_api_key"  # chave da DeepSeek (nome mantido)
+MUAPI_API_KEY_SETTING = SPECS["muapi"].key_setting or "ai_api_key_muapi"
+COMPAT_API_KEY_SETTING = SPECS["openai_compat"].key_setting or "ai_api_key_openai_compat"
 
-MUAPI_MODELS = ("deepseek-v4-flash", "deepseek-v4-pro")
-MUAPI_DEFAULT_MAX_TOKENS = 6000
-MUAPI_POLL_INTERVAL_S = 1.5
-MUAPI_TIMEOUT_S = 240.0
-MUAPI_JSON_HINT = (
-    "Responda somente com um objeto JSON válido, sem texto antes ou depois e sem cerca de código."
-)
+# tarefas que podem ir para um fornecedor diferente do ativo (`ai_routing`)
+TASKS: dict[str, str] = {
+    "anatomy": "Anatomia do anúncio",
+    "translate_adapt": "Tradução e adaptação para o Brasil",
+    "opportunity_verdict": "Veredito da oportunidade",
+    "executive_summary": "Resumo executivo do produto",
+}
+ROUTE_DEFAULT = "padrao"
 
-# Preço de tabela do DeepSeek (deepseek-chat), US$ por milhão de tokens, sem desconto de cache.
-# Serve só para estimar o gasto quando o fornecedor não informa o custo (a DeepSeek direta);
-# ajuste aqui se o fornecedor mudar os valores. O muapi informa o custo real em cada resposta.
-PRICE_INPUT_PER_M = Decimal("0.27")
-PRICE_OUTPUT_PER_M = Decimal("1.10")
+# número fixo da trava de transação (`pg_advisory_xact_lock`) do teto de gasto com IA
+BUDGET_LOCK_KEY = 7_340_001
 
 Messages = list[dict[str, str]]
-
-
-@dataclass(frozen=True)
-class Provider:
-    id: str
-    label: str
-    site: str  # onde pegar a chave (texto para a tela)
-    key_setting: str  # chave na tabela `settings`
-    key_hint: str  # formato esperado da chave (texto para a tela)
-
-
-PROVIDERS: dict[str, Provider] = {
-    "deepseek": Provider(
-        "deepseek", "DeepSeek (direto)", "platform.deepseek.com → API keys", API_KEY_SETTING,
-        "começa com sk-",
-    ),
-    "muapi": Provider(
-        "muapi", "muapi.ai", "muapi.ai → Access keys", MUAPI_API_KEY_SETTING,
-        "64 letras e números",
-    ),
-}
+Provider = ProviderSpec  # nome antigo
+PROVIDERS: dict[str, ProviderSpec] = SPECS
 DEFAULT_PROVIDER = "deepseek"
 
+# erros em que repetir a tarefa não adianta (a fila marca como falha definitiva)
+NO_RETRY_ERRORS: tuple[type[LLMError], ...] = (
+    LLMDisabledError, LLMBudgetError, LLMAuthError, LLMCreditError,
+)
 
-class LLMError(RuntimeError):
-    """Erro base da camada de IA."""
-
-
-class LLMDisabledError(LLMError):
-    def __init__(self) -> None:
-        super().__init__(DISABLED_MESSAGE)
-
-
-class LLMBudgetError(LLMError):
-    def __init__(self, cap: float, spent: float) -> None:
-        self.cap = cap
-        self.spent = spent
-        super().__init__(BUDGET_MESSAGE.format(cap=cap))
-
-
-class LLMResponseError(LLMError):
-    """A resposta não veio no formato pedido (JSON quebrado mesmo após repetir)."""
-
-
-class MuapiError(LLMError):
-    """O muapi devolveu a tarefa como falha, cancelada ou sem resposta no tempo."""
+_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,79}$")
 
 
 def looks_like_api_key(value: str) -> bool:
@@ -140,12 +143,32 @@ def looks_like_api_key(value: str) -> bool:
     return len(key) >= 32 and any(ch.isdigit() for ch in key)
 
 
+def valid_model_name(value: str) -> bool:
+    """Nome de modelo digitado: letras, números e `. _ : / @ + -`, até 80 caracteres."""
+    return bool(_MODEL_RE.match(value.strip()))
+
+
+def normalize_base_url(value: str) -> str:
+    """Endereço da API: `http(s)://...` sem barra no fim. Levanta ValueError em pt-BR."""
+    url = value.strip().rstrip("/")
+    if not url:
+        return ""
+    if not re.match(r"^https?://[^\s/]+", url) or len(url) > 300 or not url.isascii():
+        raise ValueError(
+            "Endereço inválido. Use o formato http://servidor:porta/v1 ou https://api.servico.com/v1."
+        )
+    return url
+
+
 # ------------------------------------------------------------------ fornecedor, modelo e chave
 
 # Última leitura do banco neste processo ("" / {} = nada gravado pela tela).
 _db_provider: str = ""
 _db_models: dict[str, str] = {}
 _db_keys: dict[str, str] = {}
+_db_base_urls: dict[str, str] = {}
+_db_enabled: bool = True
+_db_routing: dict[str, str] = {}
 
 
 def provider_ids() -> list[str]:
@@ -156,32 +179,67 @@ def _valid_provider(value: Any) -> str:
     return value if isinstance(value, str) and value in PROVIDERS else ""
 
 
-def refresh_db_key(session: Session) -> str:
-    """Lê fornecedor, modelo e chaves gravados em Configurações e guarda em memória.
+def _str_dict(value: Any) -> dict[str, str]:
+    if not isinstance(value, dict):
+        return {}
+    return {p: v for p, v in value.items() if p in PROVIDERS and isinstance(v, str)}
 
-    Devolve a chave do fornecedor ativo gravada pela tela ("" se não houver).
+
+def _settings_keys() -> list[str]:
+    chaves = [p.key_setting for p in PROVIDERS.values() if p.key_setting]
+    return [
+        PROVIDER_SETTING, MODEL_SETTING, BASE_URL_SETTING, ENABLED_SETTING, ROUTING_SETTING,
+        *chaves,
+    ]
+
+
+def refresh_db_key(session: Session) -> str:
+    """Lê fornecedor, modelos, endereços, chaves, interruptor e roteamento gravados na tela.
+
+    Guarda tudo em memória e devolve a chave do fornecedor ativo gravada pela tela ("" se não
+    houver).
     """
-    global _db_provider, _db_models, _db_keys
-    _db_provider = _valid_provider(get_setting(session, PROVIDER_SETTING, ""))
-    modelos = get_setting(session, MODEL_SETTING, {})
-    _db_models = {
-        p: m for p, m in (modelos or {}).items() if p in PROVIDERS and isinstance(m, str)
-    } if isinstance(modelos, dict) else {}
+    global _db_provider, _db_models, _db_keys, _db_base_urls, _db_enabled, _db_routing
+    linhas = dict(
+        session.execute(
+            select(Setting.key, Setting.value).where(Setting.key.in_(_settings_keys()))
+        ).all()
+    )
+    _db_provider = _valid_provider(linhas.get(PROVIDER_SETTING))
+    _db_models = _str_dict(linhas.get(MODEL_SETTING))
+    urls: dict[str, str] = {}
+    for pid, url in _str_dict(linhas.get(BASE_URL_SETTING)).items():
+        try:
+            if PROVIDERS[pid].base_url_editable and normalize_base_url(url):
+                urls[pid] = normalize_base_url(url)
+        except ValueError:
+            continue
+    _db_base_urls = urls
     chaves: dict[str, str] = {}
     for pid, prov in PROVIDERS.items():
-        valor = get_setting(session, prov.key_setting, "")
+        valor = linhas.get(prov.key_setting) if prov.key_setting else None
         if isinstance(valor, str) and looks_like_api_key(valor):
             chaves[pid] = valor.strip()
     _db_keys = chaves
+    ligado = linhas.get(ENABLED_SETTING)
+    _db_enabled = ligado if isinstance(ligado, bool) else True
+    rotas = linhas.get(ROUTING_SETTING)
+    _db_routing = (
+        {t: r for t, r in rotas.items() if t in TASKS and isinstance(r, str)}
+        if isinstance(rotas, dict) else {}
+    )
     return _db_keys.get(active_provider(), "")
 
 
 def forget_db_key() -> None:
     """Esquece o que foi lido do banco (testes e remoção pela tela)."""
-    global _db_provider, _db_models, _db_keys
+    global _db_provider, _db_models, _db_keys, _db_base_urls, _db_enabled, _db_routing
     _db_provider = ""
     _db_models = {}
     _db_keys = {}
+    _db_base_urls = {}
+    _db_enabled = True
+    _db_routing = {}
 
 
 def active_provider(session: Session | None = None) -> str:
@@ -191,8 +249,17 @@ def active_provider(session: Session | None = None) -> str:
     return _db_provider or _valid_provider(settings.llm_provider) or DEFAULT_PROVIDER
 
 
+def needs_key(provider: str) -> bool:
+    return PROVIDERS[provider].needs_key
+
+
 def _env_key(provider: str) -> str:
-    env = settings.muapi_api_key if provider == "muapi" else settings.deepseek_api_key
+    if provider == "muapi":
+        env = settings.muapi_api_key
+    elif provider == "deepseek":
+        env = settings.deepseek_api_key
+    else:
+        return ""  # compatível e Ollama: só pela tela
     return env.strip() if looks_like_api_key(env) else ""
 
 
@@ -201,6 +268,8 @@ def resolved_key(session: Session | None = None, provider: str | None = None) ->
     if session is not None:
         refresh_db_key(session)
     provider = provider or active_provider()
+    if not needs_key(provider):
+        return ""
     return _db_keys.get(provider) or _env_key(provider)
 
 
@@ -214,6 +283,17 @@ def key_source(session: Session | None = None, provider: str | None = None) -> s
     return "env" if _env_key(provider) else None
 
 
+def known_secrets() -> list[str]:
+    """Todas as chaves conhecidas (para tirar de mensagens e logs)."""
+    env = [_env_key(p) for p in PROVIDERS]
+    return [k for k in {*_db_keys.values(), *env} if k]
+
+
+def redact(text_: str) -> str:
+    """Mensagem sem nenhuma chave (as conhecidas e qualquer coisa com cara de chave)."""
+    return _redact(text_, known_secrets())
+
+
 def mask_key(key: str) -> str | None:
     """`sk-1…cd45`: o começo e os 4 últimos caracteres, para a tela. None sem chave."""
     key = key.strip()
@@ -223,12 +303,33 @@ def mask_key(key: str) -> str | None:
     return f"{inicio}…{key[-4:]}"
 
 
+def base_url_for(provider: str | None = None) -> str:
+    """Endereço da API do fornecedor: o da tela (compatível, Ollama) ou o padrão/`.env`."""
+    provider = provider or active_provider()
+    if provider == "deepseek":
+        return settings.llm_base_url
+    if provider == "muapi":
+        return settings.muapi_base_url
+    spec = PROVIDERS[provider]
+    return _db_base_urls.get(provider) or spec.default_base_url
+
+
 def available_models(provider: str | None = None) -> list[str]:
-    """Modelos que a tela pode oferecer para o fornecedor."""
+    """Modelos sugeridos que a tela oferece para o fornecedor (alguns aceitam outro digitado)."""
     provider = provider or active_provider()
     if provider == "muapi":
         return list(MUAPI_MODELS)
-    return [settings.llm_model]
+    if provider == "deepseek":
+        return list(dict.fromkeys([settings.llm_model, *PROVIDERS["deepseek"].suggested_models]))
+    return list(PROVIDERS[provider].suggested_models)
+
+
+def model_allowed(provider: str, model: str) -> bool:
+    """Modelo aceito para o fornecedor: da lista, ou digitado quando o fornecedor permite."""
+    model = model.strip()
+    if model in available_models(provider):
+        return True
+    return PROVIDERS[provider].free_model and valid_model_name(model)
 
 
 def model_name(session: Session | None = None, provider: str | None = None) -> str:
@@ -236,30 +337,67 @@ def model_name(session: Session | None = None, provider: str | None = None) -> s
     if session is not None:
         refresh_db_key(session)
     provider = provider or active_provider()
-    opcoes = available_models(provider)
     escolhido = _db_models.get(provider, "")
-    if escolhido in opcoes:
-        return escolhido
+    if escolhido and model_allowed(provider, escolhido):
+        return escolhido.strip()
     if provider == "muapi":
+        opcoes = available_models(provider)
         return settings.muapi_model if settings.muapi_model in opcoes else opcoes[0]
-    return settings.llm_model
+    if provider == "deepseek":
+        return settings.llm_model
+    return PROVIDERS[provider].default_model
 
 
-def is_enabled(session: Session | None = None) -> bool:
-    return bool(resolved_key(session))
+def switch_on(session: Session | None = None) -> bool:
+    """Interruptor "Usar a IA" da tela (sem a linha no banco: ligado)."""
+    if session is not None:
+        refresh_db_key(session)
+    return _db_enabled
+
+
+def has_credentials(provider: str | None = None) -> bool:
+    """O fornecedor tem o que precisa para ser chamado: chave (se usa) e endereço."""
+    provider = provider or active_provider()
+    if needs_key(provider) and not resolved_key(provider=provider):
+        return False
+    return bool(base_url_for(provider))
+
+
+def is_enabled(session: Session | None = None, provider: str | None = None) -> bool:
+    if session is not None:
+        refresh_db_key(session)
+    return _db_enabled and has_credentials(provider)
+
+
+def routing() -> dict[str, str]:
+    """Fornecedor escolhido para cada tarefa (`padrao` = o ativo)."""
+    return {t: _db_routing.get(t, ROUTE_DEFAULT) for t in TASKS}
+
+
+def route_for(task: str | None = None) -> str:
+    """Fornecedor que atende a tarefa: o do roteamento, se válido; senão o ativo."""
+    if task:
+        escolhido = _db_routing.get(task, ROUTE_DEFAULT)
+        if escolhido in PROVIDERS:
+            return escolhido
+    return active_provider()
 
 
 def monthly_cap_usd(session: Session) -> float:
-    value = get_setting(session, "ai_monthly_cap_usd", DEFAULT_MONTHLY_CAP_USD)
+    value = get_setting(session, CAP_SETTING, DEFAULT_MONTHLY_CAP_USD)
     try:
         return float(value)
     except (TypeError, ValueError):
         return DEFAULT_MONTHLY_CAP_USD
 
 
-def monthly_spent_usd(session: Session, now: datetime | None = None) -> float:
+def month_start(now: datetime | None = None) -> datetime:
     now = now or datetime.now(UTC)
-    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def monthly_spent_usd(session: Session, now: datetime | None = None) -> float:
+    start = month_start(now)
     analyses = session.scalar(
         select(func.coalesce(func.sum(CreativeAnalysis.cost_usd), 0)).where(
             CreativeAnalysis.analyzed_at >= start
@@ -270,7 +408,18 @@ def monthly_spent_usd(session: Session, now: datetime | None = None) -> float:
             ModelingBrief.created_at >= start
         )
     )
-    return float(Decimal(analyses or 0) + Decimal(briefs or 0))
+    results = session.scalar(
+        select(func.coalesce(func.sum(AiResult.cost_usd), 0)).where(AiResult.created_at >= start)
+    )
+    return float(Decimal(analyses or 0) + Decimal(briefs or 0) + Decimal(results or 0))
+
+
+def lock_budget(session: Session) -> None:
+    """Trava de transação do teto: conferência e registro do custo nunca rodam ao mesmo tempo.
+
+    Liberada sozinha no `commit`/`rollback` da sessão.
+    """
+    session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": BUDGET_LOCK_KEY})
 
 
 def status(session: Session, now: datetime | None = None) -> dict[str, Any]:
@@ -288,156 +437,63 @@ def status(session: Session, now: datetime | None = None) -> dict[str, Any]:
     }
 
 
-def check_available(session: Session, now: datetime | None = None) -> None:
-    """Levanta `LLMDisabledError` ou `LLMBudgetError` quando a IA não pode ser usada agora."""
-    if not is_enabled(session):
-        raise LLMDisabledError()
-    cap = monthly_cap_usd(session)
-    spent = monthly_spent_usd(session, now)
+def disabled_message(provider: str, task: str | None = None) -> str | None:
+    """Por que o fornecedor não pode ser usado agora (None = pode). Usa o que está em memória."""
+    if not _db_enabled:
+        return SWITCH_OFF_MESSAGE
+    if has_credentials(provider):
+        return None
+    spec = PROVIDERS[provider]
+    if task and provider != active_provider():
+        return (
+            f"A tarefa “{TASKS.get(task, task)}” está configurada para usar {spec.label}, que "
+            "ainda não tem chave ou endereço. Complete em Configurações → Inteligência "
+            "artificial ou volte a tarefa para o fornecedor padrão."
+        )
+    if spec.needs_key:
+        return DISABLED_MESSAGE
+    return f"Informe o endereço de {spec.label} em Configurações → Inteligência artificial."
+
+
+def check_available(
+    session: Session, now: datetime | None = None, *, task: str | None = None
+) -> None:
+    """Levanta `LLMDisabledError` ou `LLMBudgetError` quando a IA não pode ser usada agora.
+
+    O teto é conferido sob a mesma trava do registro de custo, mas só pelo tempo da conferência
+    (trava de sessão solta logo em seguida): segurar a trava durante a chamada à IA, que leva
+    minutos, travaria as rotas. Quem grava o custo chama `lock_budget` antes de gravar.
+    """
+    refresh_db_key(session)
+    provider = route_for(task)
+    motivo = disabled_message(provider, task)
+    if motivo:
+        raise LLMDisabledError(motivo)
+    if PROVIDERS[provider].local:
+        return  # IA local não custa nada
+    session.execute(text("SELECT pg_advisory_lock(:k)"), {"k": BUDGET_LOCK_KEY})
+    try:
+        cap = monthly_cap_usd(session)
+        spent = monthly_spent_usd(session, now)
+    finally:
+        session.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": BUDGET_LOCK_KEY})
     if spent >= cap:
         raise LLMBudgetError(cap, spent)
-
-
-# ------------------------------------------------------------------ cliente do muapi
-
-
-def messages_to_prompt(messages: Messages, *, json: bool = False) -> tuple[str, str]:
-    """Converte a conversa (papéis system/user/assistant) em `(prompt, system_prompt)` do muapi.
-
-    O muapi recebe um texto só: as mensagens `system` viram o `system_prompt`; uma única mensagem
-    de usuário vira o `prompt`; uma conversa com mais voltas (a repetição do JSON ou do roteiro)
-    vira uma transcrição com "Usuário:"/"Assistente:". Em modo JSON a instrução de responder só
-    com JSON entra no `system_prompt`, já que o muapi não tem `response_format`.
-    """
-    sistema = [m["content"] for m in messages if m.get("role") == "system"]
-    resto = [m for m in messages if m.get("role") != "system"]
-    if json:
-        sistema.append(MUAPI_JSON_HINT)
-    if len(resto) == 1:
-        prompt = resto[0]["content"]
-    else:
-        partes = []
-        for m in resto:
-            quem = "Assistente" if m.get("role") == "assistant" else "Usuário"
-            partes.append(f"### {quem}:\n{m['content']}")
-        prompt = "\n\n".join(partes)
-    return prompt, "\n\n".join(sistema)
-
-
-class MuapiResponse:
-    """Resposta no formato que `complete()` espera (`.choices[0].message.content`) + custo real."""
-
-    def __init__(self, text: str, cost_usd: Decimal, request_id: str = "") -> None:
-        self.choices = [SimpleNamespace(message=SimpleNamespace(content=text))]
-        self.usage = None  # o muapi não informa tokens; o custo vem pronto
-        self.cost_usd = cost_usd
-        self.request_id = request_id
-
-
-class MuapiClient:
-    """Cliente do muapi.ai no formato "envia a tarefa e consulta o resultado".
-
-    `POST {base}/{modelo}` com `prompt`/`system_prompt` devolve `request_id`; o resultado sai em
-    `GET {base}/predictions/{request_id}/result` com `status` (`queued`, `processing`,
-    `completed`, `failed`, `cancelled`), `outputs` (lista de textos) e `cost.amount_usd`.
-    A chave vai no cabeçalho `x-api-key`. Expõe `.chat.completions.create(...)` e
-    `.models.list()` para ser usado no lugar do `openai.OpenAI`.
-    """
-
-    def __init__(
-        self,
-        api_key: str,
-        base_url: str | None = None,
-        *,
-        timeout_s: float = MUAPI_TIMEOUT_S,
-        poll_interval_s: float = MUAPI_POLL_INTERVAL_S,
-        transport: Any = None,
-        sleep: Callable[[float], None] = time.sleep,
-    ) -> None:
-        import httpx  # import tardio: só quando a IA é usada de verdade
-
-        self._http = httpx.Client(
-            base_url=(base_url or settings.muapi_base_url).rstrip("/"),
-            headers={"x-api-key": api_key, "Content-Type": "application/json"},
-            timeout=60.0,
-            transport=transport,
-        )
-        self._timeout_s = timeout_s
-        self._poll_interval_s = poll_interval_s
-        self._sleep = sleep
-        self.balance_usd: float | None = None
-        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
-        self.models = SimpleNamespace(list=self.list_models)
-
-    def list_models(self) -> Any:
-        """Confere a chave sem gastar (`/account/balance`) e devolve os modelos conhecidos."""
-        resposta = self._http.get("/account/balance")
-        resposta.raise_for_status()  # 401 vira HTTPStatusError com "401" na mensagem
-        dados = resposta.json() if resposta.content else {}
-        try:
-            self.balance_usd = float(dados.get("balance"))
-        except (TypeError, ValueError, AttributeError):
-            self.balance_usd = None
-        return SimpleNamespace(data=[SimpleNamespace(id=m) for m in MUAPI_MODELS])
-
-    def create(
-        self,
-        *,
-        model: str,
-        messages: Messages,
-        temperature: float = 0.3,
-        response_format: dict[str, Any] | None = None,
-        max_tokens: int | None = None,
-        **_ignorado: Any,
-    ) -> MuapiResponse:
-        prompt, sistema = messages_to_prompt(messages, json=bool(response_format))
-        corpo: dict[str, Any] = {
-            "prompt": prompt,
-            "temperature": temperature,
-            "max_tokens": max_tokens or MUAPI_DEFAULT_MAX_TOKENS,
-        }
-        if sistema:
-            corpo["system_prompt"] = sistema
-        envio = self._http.post(f"/{model}", json=corpo)
-        envio.raise_for_status()
-        request_id = str(envio.json().get("request_id") or "")
-        if not request_id:
-            raise MuapiError("O muapi não devolveu o número da tarefa.")
-
-        limite = time.monotonic() + self._timeout_s
-        while True:
-            self._sleep(self._poll_interval_s)
-            consulta = self._http.get(f"/predictions/{request_id}/result")
-            consulta.raise_for_status()
-            resultado = consulta.json()
-            estado = str(resultado.get("status") or "")
-            if estado == "completed":
-                break
-            if estado in ("failed", "cancelled"):
-                erro = str(resultado.get("error") or "").strip() or estado
-                raise MuapiError(f"O muapi devolveu a tarefa como {estado}: {erro[:300]}")
-            if time.monotonic() > limite:
-                raise MuapiError(
-                    f"O muapi não respondeu em {int(self._timeout_s)} s (tarefa {request_id})."
-                )
-
-        saidas = resultado.get("outputs") or []
-        texto = "".join(s for s in saidas if isinstance(s, str))
-        custo = (resultado.get("cost") or {}).get("amount_usd") or 0
-        return MuapiResponse(texto, Decimal(str(custo)), request_id)
 
 
 # ------------------------------------------------------------------ cliente
 
 
+def make_client(provider: str, api_key: str, base_url: str | None = None) -> Any:
+    """Cliente do fornecedor com chave e endereço explícitos (o teste de conexão da tela)."""
+    spec = PROVIDERS[provider]
+    return spec.build(api_key, base_url if base_url is not None else base_url_for(provider))
+
+
 def build_client(api_key: str, provider: str | None = None) -> Any:
     """Cliente do fornecedor para uma chave específica (testes trocam esta função)."""
     provider = provider or active_provider()
-    if provider == "muapi":
-        return MuapiClient(api_key)
-    from openai import OpenAI  # import tardio: só quando a IA é usada de verdade
-
-    return OpenAI(api_key=api_key, base_url=settings.llm_base_url)
+    return make_client(provider, api_key)
 
 
 def _default_client_factory() -> Any:
@@ -447,13 +503,26 @@ def _default_client_factory() -> Any:
 _client_factory: Callable[[], Any] = _default_client_factory
 
 
-def check_key(api_key: str, provider: str | None = None) -> dict[str, Any]:
+def _client_for(provider: str) -> Any:
+    """Cliente do fornecedor da tarefa: o ativo vem da fábrica (trocável nos testes)."""
+    if provider == active_provider():
+        return _client_factory()
+    return build_client(resolved_key(provider=provider), provider)
+
+
+def check_key(
+    api_key: str, provider: str | None = None, *, base_url: str | None = None,
+    model: str | None = None,
+) -> dict[str, Any]:
     """Confere a chave no fornecedor listando os modelos (sem custo). Erros sobem ao chamador."""
     provider = provider or active_provider()
-    client = build_client(api_key, provider)
+    if base_url is not None:
+        client = make_client(provider, api_key, base_url)
+    else:
+        client = build_client(api_key, provider)
     modelos = client.models.list()
     nomes = [getattr(m, "id", "") for m in getattr(modelos, "data", []) or []]
-    modelo = model_name(provider=provider)
+    modelo = (model or "").strip() or model_name(provider=provider)
     disponivel = modelo in nomes if nomes else True
     return {
         "ok": True,
@@ -471,47 +540,29 @@ def set_client_factory(factory: Callable[[], Any] | None) -> None:
     _client_factory = factory or _default_client_factory
 
 
-def estimate_cost(usage: Any) -> Decimal:
-    """Custo em US$ a partir do `usage` devolvido pela API (tokens de entrada e saída)."""
-    if usage is None:
-        return Decimal("0")
-    prompt = int(getattr(usage, "prompt_tokens", 0) or 0)
-    completion = int(getattr(usage, "completion_tokens", 0) or 0)
-    cost = (Decimal(prompt) * PRICE_INPUT_PER_M + Decimal(completion) * PRICE_OUTPUT_PER_M) / (
-        Decimal(1_000_000)
+def provider_for(task: str | None = None, client: Any = None) -> ChatProvider:
+    """`LLMProvider` pronto da tarefa (fornecedor do roteamento ou o ativo)."""
+    provider = route_for(task)
+    if client is None:
+        if not is_enabled(provider=provider):
+            raise LLMDisabledError(disabled_message(provider, task))
+        client = _client_for(provider)
+    return ChatProvider(
+        PROVIDERS[provider], client, model_name(provider=provider),
+        base_url=base_url_for(provider), secrets=known_secrets(),
     )
-    return cost.quantize(Decimal("0.00001"))
-
-
-def response_cost(response: Any) -> Decimal:
-    """Custo da chamada: o informado pelo fornecedor (`.cost_usd`) ou a estimativa por tokens."""
-    informado = getattr(response, "cost_usd", None)
-    if informado is not None:
-        return Decimal(str(informado)).quantize(Decimal("0.00001"))
-    return estimate_cost(getattr(response, "usage", None))
 
 
 def complete(
-    messages: Messages, *, json: bool = False, client: Any = None, temperature: float = 0.3
+    messages: Messages, *, json: bool = False, client: Any = None, temperature: float = 0.3,
+    task: str | None = None,
 ) -> tuple[str, Decimal]:
-    """Uma chamada ao modelo. Devolve `(texto, custo_usd)`. Não verifica chave nem teto."""
-    if not is_enabled() and client is None:
-        raise LLMDisabledError()
-    client = client or _client_factory()
-    kwargs: dict[str, Any] = {
-        "model": model_name(),
-        "messages": messages,
-        "temperature": temperature,
-    }
-    if json:
-        kwargs["response_format"] = {"type": "json_object"}
-    response = client.chat.completions.create(**kwargs)
-    text = (response.choices[0].message.content or "").strip()
-    return text, response_cost(response)
+    """Uma chamada ao modelo. Devolve `(texto, custo_usd)`. Não verifica o teto."""
+    return provider_for(task, client).complete(messages, json=json, temperature=temperature)
 
 
-def _parse_json(text: str) -> dict[str, Any]:
-    body = text.strip()
+def _parse_json(text_: str) -> dict[str, Any]:
+    body = text_.strip()
     if body.startswith("```"):
         body = body.strip("`")
         if body.lower().startswith("json"):
@@ -522,28 +573,30 @@ def _parse_json(text: str) -> dict[str, Any]:
     return data
 
 
-def complete_json(messages: Messages, *, client: Any = None) -> tuple[dict[str, Any], Decimal]:
+def complete_json(
+    messages: Messages, *, client: Any = None, task: str | None = None
+) -> tuple[dict[str, Any], Decimal]:
     """Pede JSON; se vier quebrado, repete uma vez. Custos somados."""
     total = Decimal("0")
-    text, cost = complete(messages, json=True, client=client)
+    text_, cost = complete(messages, json=True, client=client, task=task)
     total += cost
     try:
-        return _parse_json(text), total
+        return _parse_json(text_), total
     except (ValueError, _json.JSONDecodeError):
         pass
     retry = [
         *messages,
-        {"role": "assistant", "content": text},
+        {"role": "assistant", "content": text_},
         {
             "role": "user",
             "content": "A resposta anterior não era JSON válido. Responda de novo, somente com "
             "o objeto JSON pedido, sem texto antes ou depois.",
         },
     ]
-    text, cost = complete(retry, json=True, client=client)
+    text_, cost = complete(retry, json=True, client=client, task=task)
     total += cost
     try:
-        return _parse_json(text), total
+        return _parse_json(text_), total
     except (ValueError, _json.JSONDecodeError) as exc:
         raise LLMResponseError(
             "A IA não devolveu um JSON válido nem na segunda tentativa."

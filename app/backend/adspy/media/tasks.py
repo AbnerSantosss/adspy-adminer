@@ -63,10 +63,18 @@ FETCH_MEDIA_PRIORITY = 30
 RECOLLECT_DELAY = timedelta(minutes=5)
 MANUAL_RETRY_DELAY = timedelta(minutes=15)
 IMAGE_WIDTH = 1080
+# `auto_download`: baixar vídeo/imagens completos sozinho (selo mínimo, favorito, `watch`).
+# Desligado (padrão desde 18/10/2026, decisão do usuário), só a miniatura (capa) é baixada; o
+# vídeo completo vem apenas pelo play/"baixar" na interface (`POST /creatives/{id}/archive`).
 # `watch_full_media`: baixar o vídeo de TODO criativo de página acompanhada (`tracking='watch'`).
-# Desligado, a página acompanhada segue a regra geral (selo mínimo ou favorito) e o resto é
-# baixado sob demanda pelo play (`POST /creatives/{id}/archive`).
-DEFAULT_MEDIA_POLICY = {"max_gb": 50, "archive_min_badge": "validado", "watch_full_media": False}
+# Desligado, a página acompanhada segue a regra geral (selo mínimo ou favorito). Só vale com
+# `auto_download` ligado.
+DEFAULT_MEDIA_POLICY = {
+    "max_gb": 50,
+    "archive_min_badge": "validado",
+    "watch_full_media": False,
+    "auto_download": False,
+}
 
 Downloader = Callable[[str], bytes]
 FileDownloader = Callable[..., int]
@@ -576,11 +584,14 @@ def _waiting_fresh_link(session: Session, creative_id: int) -> bool:
 def promote_media_for(session: Session, creative_ids: Iterable[int]) -> int:
     """Enfileira `fetch_media` para quem merece mídia completa. Devolve quantas tarefas novas.
 
-    Merece: criativo qualificado, com `media_status` none/thumb, e (selo >= `archive_min_badge`
-    OU favorito OU página `watch` quando `media_policy.watch_full_media` está ligado; chave
-    ausente vale desligado). Não repete vídeo apagado pela cota (salvo se o criativo chegou ao
-    selo mínimo ou é favorito) nem link expirado que continua igual. Também reabre a miniatura
-    expirada quando o anúncio trouxe link novo.
+    Com `media_policy.auto_download` desligado (padrão; chave ausente vale desligado) NADA é
+    enfileirado: só a miniatura é mantida (reabre a expirada quando o anúncio trouxe link novo) e
+    o vídeo completo vem apenas pelo play/"baixar" na interface.
+
+    Ligado, merece: criativo qualificado, com `media_status` none/thumb, e (selo >=
+    `archive_min_badge` OU favorito OU página `watch` quando `media_policy.watch_full_media`
+    está ligado; chave ausente vale desligado). Não repete vídeo apagado pela cota (salvo se o
+    criativo chegou ao selo mínimo ou é favorito) nem link expirado que continua igual.
     """
     ids = sorted({int(i) for i in creative_ids})
     if not ids:
@@ -590,6 +601,7 @@ def promote_media_for(session: Session, creative_ids: Iterable[int]) -> int:
     if minimo < 0:
         minimo = badge_rank("validado")
     watch_tudo = politica.get("watch_full_media") is True
+    sozinho = politica.get("auto_download") is True
     linhas = session.execute(
         select(Creative.id, Creative.badge, Creative.favorite, Creative.media_status, Page.tracking)
         .join(Page, Page.id == Creative.page_id)
@@ -599,7 +611,7 @@ def promote_media_for(session: Session, creative_ids: Iterable[int]) -> int:
     novas = 0
     for cid, badge, favorito, media_status, tracking in linhas:
         _refresh_expired_thumb(session, cid)
-        if media_status not in ("none", "thumb"):
+        if not sozinho or media_status not in ("none", "thumb"):
             continue
         campeao = badge_rank(badge) >= minimo or favorito
         if not (campeao or (watch_tudo and tracking == "watch")):

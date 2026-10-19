@@ -1,20 +1,15 @@
 import { useState } from 'react'
-import { Eye, EyeSlash, FloppyDisk, Key, PlugsConnected, Trash } from '@phosphor-icons/react'
+import { ArrowsClockwise, Eye, EyeSlash, FloppyDisk, Key, PlugsConnected, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
-import { Skeleton } from '@/components/common/Skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import {
-  useAiKey,
-  useDeleteAiKey,
-  useSaveAiKey,
-  useSetAiProvider,
-  useTestAiKey,
-} from '@/hooks/useSettings'
+import { useSaveAiProviderConfig } from '@/hooks/useAiConfig'
+import { useDeleteAiKey, useSaveAiKey, useTestAiKey } from '@/hooks/useSettings'
 import { ApiError } from '@/lib/api'
-import type { AiProvider, AiProviderId } from '@/lib/types'
+import { AnimatePresence, CheckPop, m, useDuracoes, useRecibo } from '@/lib/motion'
+import type { AiKeyStatus, AiProvider, AiProviderId } from '@/lib/types'
 
 function mensagem(err: unknown, padrao: string) {
   return err instanceof ApiError ? err.detail : padrao
@@ -26,46 +21,94 @@ const NOME_DO_MODELO: Record<string, string> = {
   'deepseek-chat': 'DeepSeek Chat',
 }
 
+/** Texto curto ao lado de cada fornecedor na lista. */
+function rotuloNaLista(p: AiProvider): string {
+  if (p.needs_key === false) return `${p.label} · grátis, no seu computador`
+  return p.configured ? `${p.label} · com chave` : p.label
+}
+
 /**
- * IA de texto: fornecedor (DeepSeek direto ou muapi.ai), modelo e a chave de cada fornecedor.
- * Tudo vale na hora e fica guardado no banco do app, só neste computador.
+ * IA de texto: fornecedor, modelo, endereço (quando o fornecedor deixa trocar) e a chave de cada
+ * fornecedor. Tudo vale na hora e fica guardado no banco do app, só neste computador. A chave
+ * inteira nunca volta para a tela: só a versão mascarada.
  */
-export function AiKeyForm() {
-  const { data, isPending } = useAiKey()
+export function AiKeyForm({ data }: { data: AiKeyStatus }) {
   const salvar = useSaveAiKey()
   const remover = useDeleteAiKey()
   const testar = useTestAiKey()
-  const trocar = useSetAiProvider()
+  const configurar = useSaveAiProviderConfig()
+  const duracoes = useDuracoes()
+  // Recibo (check curto) ao lado dos botões que continuam na tela depois de salvar.
+  const modeloSalvo = useRecibo()
+  const enderecoSalvo = useRecibo()
+
+  const ativo: AiProviderId = data.provider
+  const fornecedor: AiProvider | undefined = data.providers.find((p) => p.id === ativo)
+  const usaChave = fornecedor?.needs_key !== false
+  const temChave = usaChave && !!fornecedor?.masked
+
   const [chave, setChave] = useState('')
   const [mostrar, setMostrar] = useState(false)
+  const [trocandoChave, setTrocandoChave] = useState(false)
+  // Rascunho do que está sendo digitado; `null` = mostra o que está gravado.
+  const [modeloDigitado, setModelo] = useState<string | null>(null)
+  const [enderecoDigitado, setEndereco] = useState<string | null>(null)
+  const modelo = modeloDigitado ?? fornecedor?.model ?? ''
+  const endereco = enderecoDigitado ?? fornecedor?.base_url ?? ''
 
-  const ocupado = salvar.isPending || remover.isPending || testar.isPending || trocar.isPending
+  const ocupado = salvar.isPending || remover.isPending || testar.isPending || configurar.isPending
   const digitada = chave.trim()
-  const ativo: AiProviderId = data?.provider ?? 'deepseek'
-  const fornecedor: AiProvider | undefined = data?.providers.find((p) => p.id === ativo)
+  const campoChaveAberto = usaChave && (!temChave || trocandoChave)
+  const modelos = fornecedor?.models ?? []
+  const modeloMudou = modelo.trim() !== '' && modelo.trim() !== fornecedor?.model
+  const enderecoMudou = !!fornecedor?.base_url_editable && endereco.trim() !== (fornecedor?.base_url ?? '')
+
+  function limparChave() {
+    setChave('')
+    setMostrar(false)
+    setTrocandoChave(false)
+  }
 
   async function aoTrocarFornecedor(provider: AiProviderId) {
     if (provider === ativo) return
-    setChave('')
+    limparChave()
+    setModelo(null)
+    setEndereco(null)
     try {
-      const r = await trocar.mutateAsync({ provider })
+      const r = await configurar.mutateAsync({ provider })
       const novo = r.providers.find((p) => p.id === provider)
+      const nome = novo?.label ?? provider
       toast.success(
-        r.configured
-          ? `Agora a IA usa ${novo?.label ?? provider} (${r.model}).`
-          : `Fornecedor trocado para ${novo?.label ?? provider}. Cole a chave dele abaixo para ligar a IA.`,
+        novo?.configured
+          ? `Agora a IA usa ${nome} (${r.model}).`
+          : novo?.needs_key === false
+            ? `Fornecedor trocado para ${nome}. Confira o endereço e clique em Testar conexão.`
+            : `Fornecedor trocado para ${nome}. Cole a chave dele abaixo para ligar a IA.`,
       )
     } catch (err) {
       toast.error(mensagem(err, 'Não consegui trocar o fornecedor.'))
     }
   }
 
-  async function aoTrocarModelo(model: string) {
+  async function aoSalvarModelo(valor = modelo) {
     try {
-      const r = await trocar.mutateAsync({ provider: ativo, model })
+      const r = await configurar.mutateAsync({ provider: ativo, model: valor.trim() })
+      setModelo(null)
+      modeloSalvo.disparar()
       toast.success(`Modelo trocado para ${r.model}.`)
     } catch (err) {
       toast.error(mensagem(err, 'Não consegui trocar o modelo.'))
+    }
+  }
+
+  async function aoSalvarEndereco() {
+    try {
+      await configurar.mutateAsync({ provider: ativo, base_url: endereco.trim() })
+      setEndereco(null)
+      enderecoSalvo.disparar()
+      toast.success(endereco.trim() ? 'Endereço salvo.' : 'Endereço voltou ao padrão.')
+    } catch (err) {
+      toast.error(mensagem(err, 'Não consegui salvar o endereço.'))
     }
   }
 
@@ -75,17 +118,17 @@ export function AiKeyForm() {
       if (r.model_available) toast.success(r.message)
       else toast.warning(r.message)
     } catch (err) {
-      toast.error(mensagem(err, 'Não consegui testar a chave.'))
+      toast.error(mensagem(err, 'Não consegui testar a conexão.'))
     }
   }
 
-  async function aoSalvar() {
+  async function aoSalvarChave() {
     if (!digitada) return
     try {
       const r = await salvar.mutateAsync({ key: digitada, provider: ativo })
-      setChave('')
-      setMostrar(false)
-      toast.success(`Chave salva (${r.masked}). A IA já pode ser usada.`)
+      limparChave()
+      const gravada = r.providers.find((p) => p.id === ativo)?.masked ?? r.masked
+      toast.success(`Chave salva (${gravada}). A IA já pode ser usada.`)
     } catch (err) {
       toast.error(mensagem(err, 'Não consegui salvar a chave.'))
     }
@@ -94,138 +137,259 @@ export function AiKeyForm() {
   async function aoRemover() {
     try {
       const r = await remover.mutateAsync(ativo)
+      limparChave()
+      const ainda = r.providers.find((p) => p.id === ativo)
       toast.success(
-        r.configured
+        ainda?.configured
           ? 'Chave gravada no app removida. Agora vale a chave do arquivo .env.'
-          : 'Chave removida. A IA fica desligada até você gravar outra.',
+          : 'Chave removida. A IA deste fornecedor fica desligada até você gravar outra.',
       )
     } catch (err) {
       toast.error(mensagem(err, 'Não consegui remover a chave.'))
     }
   }
 
-  const origem =
-    fornecedor?.source === 'app'
-      ? 'Gravada no app'
-      : fornecedor?.source === 'env'
-        ? 'Do arquivo .env'
-        : null
-  const modelos = fornecedor?.models ?? []
+  const origem = fornecedor?.source === 'app' ? 'Gravada no app' : fornecedor?.source === 'env' ? 'Do arquivo .env' : null
+  const listaId = `ai-modelos-${ativo}`
 
   return (
-    <div className="grid gap-3 rounded-md border p-3 text-sm">
+    <div className="grid gap-4 rounded-md border p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 font-medium">
           <Key weight="duotone" className="size-4" />
           Fornecedor e chave da IA
         </p>
-        {isPending ? (
-          <Skeleton className="h-5 w-28" />
-        ) : fornecedor?.configured ? (
+        {!usaChave ? (
+          <Badge variant="success">Não usa chave</Badge>
+        ) : temChave ? (
           <span className="flex items-center gap-2">
-            <code className="rounded bg-muted px-1">{fornecedor.masked}</code>
-            <Badge variant="secondary">{origem}</Badge>
+            <code className="rounded bg-muted px-1" aria-label="Chave mascarada">
+              {fornecedor?.masked}
+            </code>
+            {origem ? <Badge variant="secondary">{origem}</Badge> : null}
           </span>
         ) : (
           <Badge variant="secondary">Nenhuma chave</Badge>
         )}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">Fornecedor</span>
+      {/* Fornecedor */}
+      <div className="grid gap-1.5">
+        <label htmlFor="ai-fornecedor" className="text-xs text-muted-foreground">
+          Fornecedor
+        </label>
+        <Select
+          id="ai-fornecedor"
+          value={ativo}
+          disabled={ocupado}
+          onChange={(e) => void aoTrocarFornecedor(e.target.value as AiProviderId)}
+          className="max-w-md"
+        >
+          {data.providers.map((p) => (
+            <option key={p.id} value={p.id}>
+              {rotuloNaLista(p)}
+            </option>
+          ))}
+        </Select>
+        {fornecedor?.description ? <p className="text-muted-foreground">{fornecedor.description}</p> : null}
+      </div>
+
+      {/* Modelo */}
+      <div className="grid gap-1.5">
+        <label htmlFor="ai-modelo" className="text-xs text-muted-foreground">
+          Modelo
+        </label>
+        {fornecedor?.free_model ? (
+          <div className="flex flex-wrap gap-2">
+            <Input
+              id="ai-modelo"
+              value={modelo}
+              list={modelos.length > 0 ? listaId : undefined}
+              onChange={(e) => {
+                setModelo(e.target.value)
+                modeloSalvo.limpar()
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && modeloMudou) void aoSalvarModelo()
+              }}
+              placeholder={modelos[0] ?? 'nome do modelo'}
+              autoComplete="off"
+              spellCheck={false}
+              className="max-w-md flex-1"
+            />
+            {modelos.length > 0 ? (
+              <datalist id={listaId}>
+                {modelos.map((nome) => (
+                  <option key={nome} value={nome}>
+                    {NOME_DO_MODELO[nome] ?? nome}
+                  </option>
+                ))}
+              </datalist>
+            ) : null}
+            <Button variant="outline" onClick={() => void aoSalvarModelo()} disabled={!modeloMudou || ocupado}>
+              <FloppyDisk weight="duotone" />
+              Usar este modelo
+            </Button>
+            <CheckPop show={modeloSalvo.ativo} label="Modelo salvo" className="self-center" />
+          </div>
+        ) : modelos.length > 1 ? (
           <Select
-            aria-label="Fornecedor da IA"
-            value={ativo}
-            disabled={isPending || ocupado}
-            onChange={(e) => void aoTrocarFornecedor(e.target.value as AiProviderId)}
-            className="min-w-[14rem]"
+            id="ai-modelo"
+            value={fornecedor?.model ?? modelos[0]}
+            disabled={ocupado}
+            onChange={(e) => void aoSalvarModelo(e.target.value)}
+            className="max-w-md"
           >
-            {(data?.providers ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-                {p.configured ? ' · com chave' : ''}
+            {modelos.map((nome) => (
+              <option key={nome} value={nome}>
+                {NOME_DO_MODELO[nome] ?? nome}
               </option>
             ))}
           </Select>
-        </label>
-        {modelos.length > 1 ? (
-          <label className="grid gap-1">
-            <span className="text-xs text-muted-foreground">Modelo</span>
-            <Select
-              aria-label="Modelo da IA"
-              value={fornecedor?.model ?? modelos[0]}
-              disabled={isPending || ocupado}
-              onChange={(e) => void aoTrocarModelo(e.target.value)}
-              className="min-w-[18rem]"
-            >
-              {modelos.map((m) => (
-                <option key={m} value={m}>
-                  {NOME_DO_MODELO[m] ?? m}
-                </option>
-              ))}
-            </Select>
-          </label>
-        ) : fornecedor ? (
-          <p className="pb-2 text-muted-foreground">
-            Modelo: <span className="font-medium text-foreground">{fornecedor.model}</span>
+        ) : (
+          <p id="ai-modelo" className="font-medium">
+            {fornecedor?.model ?? '—'}
+          </p>
+        )}
+        {fornecedor?.free_model ? (
+          <p className="text-xs text-muted-foreground">
+            Escolha uma sugestão ou digite o nome exato do modelo, como aparece no site do fornecedor.
           </p>
         ) : null}
       </div>
 
-      <p className="text-muted-foreground">
-        Pegue a chave em{' '}
-        <span className="font-medium text-foreground">{fornecedor?.site ?? 'no site do fornecedor'}</span> e cole
-        abaixo. Ela fica guardada no banco do app, só no seu computador, e vale na hora: não precisa reiniciar nada.
-        Cada fornecedor tem a sua chave; trocar de fornecedor não apaga a chave do outro.
-        {fornecedor?.source === 'env' ? ' Uma chave gravada aqui tem prioridade sobre a do arquivo .env.' : ''}
-      </p>
+      {/* Endereço (compatível com OpenAI e Ollama) */}
+      {fornecedor?.base_url_editable ? (
+        <div className="grid gap-1.5">
+          <label htmlFor="ai-endereco" className="text-xs text-muted-foreground">
+            Endereço da API
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              id="ai-endereco"
+              value={endereco}
+              onChange={(e) => {
+                setEndereco(e.target.value)
+                enderecoSalvo.limpar()
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && enderecoMudou) void aoSalvarEndereco()
+              }}
+              placeholder={ativo === 'ollama' ? 'http://localhost:11434/v1' : 'https://openrouter.ai/api/v1'}
+              autoComplete="off"
+              spellCheck={false}
+              inputMode="url"
+              className="max-w-md flex-1"
+            />
+            <Button variant="outline" onClick={() => void aoSalvarEndereco()} disabled={!enderecoMudou || ocupado}>
+              <FloppyDisk weight="duotone" />
+              Salvar endereço
+            </Button>
+            <CheckPop show={enderecoSalvo.ativo} label="Endereço salvo" className="self-center" />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {ativo === 'ollama'
+              ? 'Endereço do Ollama no seu computador. Deixe vazio para usar o padrão.'
+              : 'Endereço base da API, terminando em /v1 (está no site do fornecedor).'}
+          </p>
+        </div>
+      ) : null}
+
+      {/* Chave */}
+      {usaChave ? (
+        <div className="grid gap-2">
+          {!temChave ? (
+            <p className="text-muted-foreground">
+              Cole sua chave para ligar a análise por IA. Sem chave, o app funciona com o veredito por regras.
+            </p>
+          ) : null}
+          <p className="text-muted-foreground">
+            Pegue a chave em{' '}
+            <span className="font-medium text-foreground">{fornecedor?.site || 'no site do fornecedor'}</span>. Ela
+            fica guardada no banco do app, só no seu computador, e vale na hora. Cada fornecedor tem a sua chave;
+            trocar de fornecedor não apaga a do outro.
+            {fornecedor?.source === 'env' ? ' Uma chave gravada aqui tem prioridade sobre a do arquivo .env.' : ''}
+          </p>
+
+          <AnimatePresence initial={false} mode="popLayout">
+            {campoChaveAberto ? (
+              <m.div
+                key="campo"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: duracoes.estado } }}
+                exit={{ opacity: 0, transition: { duration: duracoes.rapida } }}
+                className="flex flex-wrap gap-2"
+              >
+                <div className="relative min-w-[16rem] flex-1">
+                  <Input
+                    type={mostrar ? 'text' : 'password'}
+                    value={chave}
+                    onChange={(e) => setChave(e.target.value)}
+                    placeholder={
+                      temChave
+                        ? 'Cole a chave nova'
+                        : `Chave do ${fornecedor?.label ?? 'fornecedor'}${fornecedor?.key_hint ? ` (${fornecedor.key_hint})` : ''}`
+                    }
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label="Chave da API da IA"
+                    className="pr-10"
+                    autoFocus={trocandoChave}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void aoSalvarChave()
+                      if (e.key === 'Escape' && trocandoChave) limparChave()
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMostrar((v) => !v)}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+                    aria-label={mostrar ? 'Esconder a chave' : 'Mostrar a chave'}
+                  >
+                    {mostrar ? <EyeSlash weight="duotone" className="size-4" /> : <Eye weight="duotone" className="size-4" />}
+                  </button>
+                </div>
+                <Button onClick={aoSalvarChave} disabled={!digitada || ocupado}>
+                  <FloppyDisk weight="duotone" />
+                  {salvar.isPending ? 'Salvando…' : 'Salvar chave'}
+                </Button>
+                {trocandoChave ? (
+                  <Button variant="ghost" onClick={limparChave} disabled={ocupado}>
+                    Cancelar
+                  </Button>
+                ) : null}
+              </m.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+      ) : (
+        <p className="text-muted-foreground">
+          O Ollama roda no seu computador: não usa chave e não tem custo. Abra o Ollama, baixe o modelo
+          (<code className="rounded bg-muted px-1">ollama pull {fornecedor?.model || 'nome-do-modelo'}</code>) e clique
+          em Testar conexão.
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2">
-        <div className="relative min-w-[16rem] flex-1">
-          <Input
-            type={mostrar ? 'text' : 'password'}
-            value={chave}
-            onChange={(e) => setChave(e.target.value)}
-            placeholder={
-              fornecedor?.configured
-                ? 'Cole uma chave nova para trocar'
-                : `Chave do ${fornecedor?.label ?? 'fornecedor'} (${fornecedor?.key_hint ?? '…'})`
-            }
-            autoComplete="off"
-            spellCheck={false}
-            aria-label="Chave da API da IA"
-            className="pr-10"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void aoSalvar()
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => setMostrar((v) => !v)}
-            className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
-            aria-label={mostrar ? 'Esconder a chave' : 'Mostrar a chave'}
-          >
-            {mostrar ? <EyeSlash weight="duotone" className="size-4" /> : <Eye weight="duotone" className="size-4" />}
-          </button>
-        </div>
-        <Button onClick={aoSalvar} disabled={!digitada || ocupado}>
-          <FloppyDisk weight="duotone" />
-          {salvar.isPending ? 'Salvando…' : 'Salvar'}
-        </Button>
         <Button
           variant="outline"
           onClick={aoTestar}
-          disabled={ocupado || (!digitada && !fornecedor?.configured)}
-          title={digitada ? 'Testa a chave digitada' : 'Testa a chave em uso'}
+          disabled={ocupado || (usaChave && !digitada && !temChave)}
+          title={digitada ? 'Testa a chave digitada, sem gravar' : 'Testa a conexão com o que está gravado'}
         >
           <PlugsConnected weight="duotone" />
           {testar.isPending ? 'Testando…' : digitada ? 'Testar esta chave' : 'Testar conexão'}
         </Button>
+        {temChave && !trocandoChave ? (
+          <Button variant="outline" onClick={() => setTrocandoChave(true)} disabled={ocupado}>
+            <ArrowsClockwise weight="duotone" />
+            Trocar chave
+          </Button>
+        ) : null}
         {fornecedor?.source === 'app' ? (
           <Button variant="ghost" onClick={aoRemover} disabled={ocupado}>
             <Trash weight="duotone" />
-            {remover.isPending ? 'Removendo…' : 'Remover'}
+            {remover.isPending ? 'Removendo…' : 'Remover chave'}
           </Button>
         ) : null}
       </div>

@@ -1,5 +1,6 @@
 import { ScoreHover } from './ScoreBreakdown'
 import { SEM_DADO } from '@/lib/format'
+import { GrowBar } from '@/lib/motion'
 import { corDaNota } from '@/lib/selos'
 import type { Confidence, ScoreBreakdownData } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -45,7 +46,8 @@ export function ScoreBar({ score, creativeId, breakdown, confidence, size = 'sm'
         aria-valuenow={n}
         aria-label="Nota do criativo"
       >
-        <div className={cn('h-full rounded-full', corDaNota(n))} style={{ width: `${n}%` }} />
+        {/* Enche da esquerda ao aparecer na tela (uma vez por cartão). */}
+        <GrowBar className={cn('rounded-full', corDaNota(n))} value={n / 100} />
       </div>
     </div>
   )

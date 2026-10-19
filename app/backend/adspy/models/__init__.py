@@ -19,12 +19,15 @@ from adspy.models.modeling import (
     MyProduct,
     PipelineCard,
 )
+from adspy.models.opportunity import AiResult, CampaignResult
 from adspy.models.pages import CollectRun, Competitor, Keyword, Page
 from adspy.models.system import DomainRule, Job, SavedFilter, Setting, TechSignature
 
 __all__ = [
     "Ad",
+    "AiResult",
     "Base",
+    "CampaignResult",
     "Collection",
     "CollectionItem",
     "CollectRun",

@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/input'
 import { useDeletePipelineCard, useUpdatePipelineCard } from '@/hooks/usePipeline'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
+import { CheckPop, useRecibo } from '@/lib/motion'
 import { ETAPAS, PRIORIDADES, tituloDoCartao } from '@/lib/pipeline'
 import type { PipelineCard, PipelinePatch, PipelinePriority, PipelineStageKey } from '@/lib/types'
 
@@ -37,12 +38,14 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
   const [nota, setNota] = useState(card.notes ?? '')
   const [confirmando, setConfirmando] = useState(false)
   const titulo = tituloDoCartao(card)
-  const imagem = card.product?.image_url ?? card.creative?.thumb_url ?? null
   const notaMudou = nota.trim() !== (card.notes ?? '').trim()
+  // Check curto ao lado do botão quando a anotação é salva (recibo do movimento-hyperframes).
+  const notaSalva = useRecibo()
 
   async function gravar(patch: PipelinePatch, sucesso?: string) {
     try {
       await atualizar.mutateAsync({ id: card.id, patch })
+      if (patch.notes !== undefined) notaSalva.disparar()
       if (sucesso) toast.success(sucesso)
     } catch (err) {
       toast.error(err instanceof ApiError ? err.detail : 'Não consegui salvar a mudança. Tente de novo.')
@@ -70,7 +73,13 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
       </SheetHeader>
 
       <div className="flex gap-3">
-        <ProductImage src={imagem} alt={titulo} className="size-20" />
+        <ProductImage
+          src={card.product?.image_url}
+          creativeId={card.creative?.id}
+          thumbUrl={card.creative?.thumb_url}
+          alt={titulo}
+          className="size-20"
+        />
         <div className="grid min-w-0 flex-1 content-start gap-2 text-sm">
           {card.product ? <Thermometer temperature={card.product.temperature} band={card.product.band} /> : null}
           <div className="flex flex-wrap gap-2">
@@ -142,7 +151,10 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
         <Textarea
           id="esteira-notas"
           value={nota}
-          onChange={(e) => setNota(e.target.value)}
+          onChange={(e) => {
+            setNota(e.target.value)
+            notaSalva.limpar()
+          }}
           rows={6}
           placeholder="Escreva o que você pensou sobre este item: ideias de ângulo, preço, fornecedor…"
         />
@@ -154,6 +166,7 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
           >
             Salvar anotação
           </Button>
+          <CheckPop show={notaSalva.ativo && !notaMudou} label="Anotação salva" />
           {notaMudou ? <span className="text-xs text-muted-foreground">Você tem alterações não salvas.</span> : null}
         </div>
       </div>

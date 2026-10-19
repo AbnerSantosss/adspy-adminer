@@ -53,7 +53,7 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
           </a>
         ) : null}
         {onRead ? (
-          <JobButton onRun={onRead} busy={reading} size="sm">
+          <JobButton kind="enrich_landing" onRun={onRead} busy={reading} size="sm">
             <FileMagnifyingGlass weight="duotone" />
             Ler página de venda
           </JobButton>
@@ -88,6 +88,7 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
               src={landing.screenshot_url}
               alt="Captura da página de venda"
               loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover object-top"
             />
           </a>
@@ -159,7 +160,7 @@ export function LandingSummary({ landing, linkDoAnuncio, onRead, reading, onVerT
           </a>
         ) : null}
         {onRead ? (
-          <JobButton onRun={onRead} busy={reading} size="xs" variant="ghost">
+          <JobButton kind="enrich_landing" onRun={onRead} busy={reading} size="xs" variant="ghost">
             <FileMagnifyingGlass weight="duotone" />
             {landing.status === 'ok' ? 'Ler de novo' : falhou ? 'Tentar de novo' : 'Ler página'}
           </JobButton>

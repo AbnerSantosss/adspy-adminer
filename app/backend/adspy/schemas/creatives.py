@@ -82,6 +82,12 @@ class CreativeCard(BaseModel):
     landing_url: str | None = None  # página de venda (endereço final, quando já foi lida)
     landing_status: str | None = None  # ok | failed | pending | None (sem página)
     price_note: str | None = None  # "catálogo" = página com vários preços
+    # plano v4: categoria e ruído do criativo; nota de oportunidade e preço em R$ do produto
+    category: str | None = None
+    is_noise: bool = False
+    opportunity: float | None = None
+    price_brl: float | None = None
+    evidence_level: str | None = None  # comprovada | sinal
 
 
 class CreativeList(BaseModel):

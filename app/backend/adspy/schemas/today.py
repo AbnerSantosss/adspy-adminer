@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from adspy.schemas.creatives import CreativeCard
+from adspy.schemas.products import TopCreative
 
 
 class TodayCollect(BaseModel):
@@ -31,6 +32,8 @@ class HeatingProduct(BaseModel):
     id: int
     name: str
     image_url: str | None = None
+    # melhor criativo: a interface usa a miniatura dele quando o produto não tem imagem própria
+    main_creative: TopCreative | None = None
     temperature: float
     band: str
     delta_24h: float | None = None

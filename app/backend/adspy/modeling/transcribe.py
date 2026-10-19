@@ -285,6 +285,10 @@ def transcribe_creative(
         session.add(analysis)
     if (analysis.transcript or "") != res.text:
         analysis.transcript_pt = None  # a tradução antiga não vale para o texto novo
+        if isinstance(analysis.anatomy, dict) and analysis.anatomy:
+            # a anatomia foi feita com a fala antiga: a tela oferece refazer
+            # (mesma marca de `analyze.mark_outdated`; importar daqui criaria ciclo)
+            analysis.anatomy = {**analysis.anatomy, "desatualizada": True}
     analysis.transcript = res.text
     analysis.segments = res.segments
     analysis.language = res.language if res.text else None

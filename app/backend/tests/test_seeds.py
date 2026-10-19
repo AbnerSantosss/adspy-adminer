@@ -45,7 +45,9 @@ def test_seeds_conteudo_principal(db_session):
         "br": 40, "us": 25, "latam": 25, "europe": 7, "others": 3,
     }
     assert db_session.get(Setting, "collect_paused_until").value is None
-    assert db_session.get(Setting, "ai_enabled").value is False
+    assert db_session.get(Setting, "ai_on").value is True
+    assert db_session.get(Setting, "ai_enabled") is None  # legado, não é mais gravado
+    assert set(db_session.get(Setting, "ai_routing").value.values()) == {"padrao"}
 
     ativas = db_session.scalars(select(Keyword).where(Keyword.active.is_(True))).all()
     # plano v3: Brasil, Estados Unidos e América Latina nascem ligados; o resto, desligado

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from adspy.jobs.handlers import register
 from adspy.jobs.scheduler import get_setting, local_day, utcnow
+from adspy.media.phash import is_degenerate_phash
 from adspy.media.tasks import enqueue_promote_media
 from adspy.modeling.transcribe import enqueue_transcribe
 from adspy.models import Creative, CreativeAnalysis, CreativeSnapshot, MediaAsset
@@ -134,7 +135,9 @@ def score_ids(
                 active_ads=c.active_ads,
                 peak_active_ads=c.peak_active_ads,
                 replicas=c.replicas,
-                replication_available=c.media_phash is not None,
+                replication_available=(
+                    c.media_phash is not None and not is_degenerate_phash(c.media_phash)
+                ),
                 impressions_index=c.impressions_index,
                 snapshots=fotos.get(c.id, ()),
                 badge=c.badge,

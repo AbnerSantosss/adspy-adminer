@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils'
 interface CreativePlayerProps {
   media: MediaItem[]
   thumbUrl: string | null
+  /** Id do criativo: sem miniatura, ela é pedida sob demanda. */
+  creativeId?: number
   format: string | null
   alt: string
   muted?: boolean
@@ -75,6 +77,7 @@ function ImagensEmCarrossel({ imagens, alt, muted }: { imagens: MediaItem[]; alt
  */
 function BaixarEAssistir({
   thumb,
+  creativeId,
   format,
   alt,
   muted,
@@ -83,6 +86,7 @@ function BaixarEAssistir({
   onClick,
 }: {
   thumb: string | null
+  creativeId?: number
   format: string | null
   alt: string
   muted?: boolean
@@ -100,7 +104,7 @@ function BaixarEAssistir({
         aria-describedby="baixar-e-assistir-ajuda"
         className="group relative block w-full overflow-hidden rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-progress"
       >
-        <CreativeThumb src={thumb} format={format} alt={alt} muted={muted} hidePlay />
+        <CreativeThumb src={thumb} creativeId={creativeId} format={format} alt={alt} muted={muted} hidePlay />
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/35 transition-colors group-hover:bg-black/45 group-disabled:bg-black/50">
           <span className="flex size-16 items-center justify-center rounded-full bg-white/95 text-neutral-900 shadow-lg transition-transform group-hover:scale-105 group-disabled:scale-100">
             {baixando ? (
@@ -134,6 +138,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
   {
     media,
     thumbUrl,
+    creativeId,
     format,
     alt,
     muted,
@@ -214,6 +219,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
       ) : ehVideo ? (
         <BaixarEAssistir
           thumb={miniatura}
+          creativeId={creativeId}
           format={format}
           alt={alt}
           muted={muted}
@@ -226,6 +232,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
       ) : (
         <CreativeThumb
           src={imagens[0]?.url ?? miniatura}
+          creativeId={creativeId}
           format={format}
           alt={alt}
           muted={muted}
@@ -259,6 +266,7 @@ export const CreativePlayer = forwardRef<CreativePlayerHandle, CreativePlayerPro
                     src={q.url ?? undefined}
                     alt={`Quadro ${i + 1} do vídeo`}
                     loading="lazy"
+                    decoding="async"
                     className="size-full object-cover transition-transform group-hover:scale-105"
                   />
                   <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100">

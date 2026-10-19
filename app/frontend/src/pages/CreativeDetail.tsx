@@ -35,6 +35,7 @@ import { ReachCard } from '@/components/creative/ReachCard'
 import { ScoreBar } from '@/components/creative/ScoreBar'
 import { ScoreBreakdown } from '@/components/creative/ScoreBreakdown'
 import { TranscriptTab } from '@/components/creative/TranscriptTab'
+import { TraduzirAdaptar } from '@/components/opportunity/TraduzirAdaptar'
 import { FunnelPanel } from '@/components/product/FunnelPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,6 +51,7 @@ import { nomeDoProduto } from '@/lib/products'
 import { formatDate, formatName, formatNumber, SEM_DADO } from '@/lib/format'
 import { SELOS } from '@/lib/selos'
 import type { AdItem, CreativeListItem } from '@/lib/types'
+import { Reveal } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 /** Contagem curta para a aba: até 99 o número, acima disso "99+" (cabe na largura de dois dígitos e um sinal). */
@@ -368,6 +370,7 @@ export default function CreativeDetail() {
             key={`${c.id}-${midias.find((m) => m.kind === 'video')?.id ?? 'sem-video'}`}
             media={midias}
             thumbUrl={c.thumb_url}
+            creativeId={c.id}
             format={c.display_format}
             alt={texto?.slice(0, 80) ?? titulo}
             muted={!c.is_active}
@@ -560,38 +563,45 @@ export default function CreativeDetail() {
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Anúncios ativos por dia</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {pontos.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Ainda não há nenhum dia coletado para este criativo.</p>
-                  ) : (
-                    <>
-                      {pontos.length === 1 ? (
-                        <p className="mb-2 text-sm text-muted-foreground">Ainda só há um dia coletado.</p>
-                      ) : null}
-                      <SeriesChart
-                        data={pontos}
-                        series={[{ key: 'active_ads', label: 'Anúncios ativos', color: COR_ANUNCIOS }]}
-                        height={200}
-                      />
-                    </>
-                  )}
-                </CardContent>
-              </Card>
+              {/* Os blocos de baixo da aba revelam ao rolar até eles; os de cima já entram com a aba. */}
+              <Reveal className="min-w-0">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Anúncios ativos por dia</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {pontos.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">Ainda não há nenhum dia coletado para este criativo.</p>
+                    ) : (
+                      <>
+                        {pontos.length === 1 ? (
+                          <p className="mb-2 text-sm text-muted-foreground">Ainda só há um dia coletado.</p>
+                        ) : null}
+                        <SeriesChart
+                          data={pontos}
+                          series={[{ key: 'active_ads', label: 'Anúncios ativos', color: COR_ANUNCIOS }]}
+                          height={200}
+                        />
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              </Reveal>
 
-              <ReachCard reach={data.reach} />
+              <Reveal className="min-w-0">
+                <ReachCard reach={data.reach} />
+              </Reveal>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Anúncios deste criativo ({formatNumber(anuncios.length)})</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ListaDeAnuncios anuncios={anuncios} />
-                </CardContent>
-              </Card>
+              <Reveal className="min-w-0">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Anúncios deste criativo ({formatNumber(anuncios.length)})</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ListaDeAnuncios anuncios={anuncios} />
+                  </CardContent>
+                </Card>
+              </Reveal>
             </TabsContent>
 
             <TabsContent value="funil">
@@ -659,7 +669,7 @@ export default function CreativeDetail() {
         <aside className="flex flex-col gap-3 rounded-lg border p-3 min-[1180px]:contents xl:flex xl:min-h-0 xl:overflow-hidden">
           <section className="grid shrink-0 gap-2 rounded-lg border bg-background/60 p-3 min-[1180px]:col-start-2 min-[1180px]:row-start-1">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ações do anúncio</h2>
+              <h2 className="text-sm font-semibold">Ações do anúncio</h2>
               <span className="text-2xs text-muted-foreground">{c.is_active ? 'Em veiculação' : 'Pausado'}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 min-[1180px]:grid-cols-3 xl:grid-cols-2">
@@ -721,6 +731,10 @@ export default function CreativeDetail() {
                 <ChartLineUp weight="duotone" className="size-4 text-primary" />
                 <span className="min-w-0">Analisar tráfego</span>
               </Button>
+              <TraduzirAdaptar
+                creativeId={c.id}
+                className="col-span-2 h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50 min-[1180px]:col-span-3 xl:col-span-2"
+              />
             </div>
           </section>
           <section className="flex min-h-0 flex-1 flex-col rounded-lg border bg-background/60 p-3 min-[1180px]:col-start-2 min-[1180px]:row-start-3">

@@ -64,13 +64,13 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
           captura de tela.
         </p>
         {onRead ? (
-          <JobButton onRun={onRead} busy={reading}>
+          <JobButton kind="enrich_landing" onRun={onRead} busy={reading}>
             <FileMagnifyingGlass weight="duotone" />
             {readLabel}
           </JobButton>
         ) : null}
         {onCapture ? (
-          <JobButton onRun={onCapture} busy={capturing} variant="outline">
+          <JobButton kind="render_landing" onRun={onCapture} busy={capturing} variant="outline">
             <Camera weight="duotone" />
             Capturar página
           </JobButton>
@@ -125,7 +125,7 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
             {landing.last_error ? <span className="block text-xs text-muted-foreground">Motivo: {landing.last_error}</span> : null}
           </p>
           {onRead ? (
-            <JobButton onRun={onRead} busy={reading} size="sm" variant="outline">
+            <JobButton kind="enrich_landing" onRun={onRead} busy={reading} size="sm" variant="outline">
               Tentar de novo
             </JobButton>
           ) : null}
@@ -140,6 +140,7 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
                 src={landing.screenshot_url}
                 alt="Captura de tela da página de venda"
                 loading="lazy"
+                decoding="async"
                 className="w-full"
               />
             </div>
@@ -148,7 +149,7 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
               <Camera weight="duotone" className="size-8" />
               <p>Ainda não há captura de tela desta página.</p>
               {onCapture ? (
-                <JobButton onRun={onCapture} busy={capturing} size="sm" variant="outline">
+                <JobButton kind="render_landing" onRun={onCapture} busy={capturing} size="sm" variant="outline">
                   <Camera weight="duotone" />
                   Capturar página
                 </JobButton>
@@ -222,13 +223,13 @@ export function FunnelPanel({ landing, onRead, readLabel = 'Ler página de venda
           {onRead || onCapture ? (
             <div className="flex flex-wrap gap-2 pt-1">
               {onRead && !falhou ? (
-                <JobButton onRun={onRead} busy={reading} size="sm" variant="outline">
+                <JobButton kind="enrich_landing" onRun={onRead} busy={reading} size="sm" variant="outline">
                   <FileMagnifyingGlass weight="duotone" />
                   {landing.status === 'ok' ? 'Ler página de novo' : readLabel}
                 </JobButton>
               ) : null}
               {onCapture && landing.screenshot_url ? (
-                <JobButton onRun={onCapture} busy={capturing} size="sm" variant="outline">
+                <JobButton kind="render_landing" onRun={onCapture} busy={capturing} size="sm" variant="outline">
                   <Camera weight="duotone" />
                   Capturar página
                 </JobButton>

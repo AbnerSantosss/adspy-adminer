@@ -52,6 +52,7 @@ from adspy.jobs.scheduler import (
     utcnow,
 )
 from adspy.models import CollectRun, Keyword, Page
+from adspy.scoring.opportunity_tasks import enqueue_classify
 
 log = logging.getLogger(__name__)
 
@@ -62,7 +63,10 @@ RETENTAR_APOS_ERRO = timedelta(hours=1)
 PAUSA_ENTRE_COLETAS_S = (20.0, 60.0)  # §6.3; só vale para o coletor real
 SCORE_QUEUE = "compute"
 SCORE_KIND = "score_creatives"
-SCORE_PRIORITY = 60
+# Nota antes de miniatura (20) e de enriquecimento (50): e barata e e o que a interface precisa
+# para mostrar o anuncio (Hoje, Produtos quentes e a ordem de Criativos). Em 18/10/2026 ela
+# ficou horas atras de milhares de capas e paginas de venda e nada novo aparecia.
+SCORE_PRIORITY = 15
 
 
 def _now() -> datetime:
@@ -179,10 +183,12 @@ def _run_collection(
 def _enqueue_score(
     session: Session, run: CollectRun, page_id: int | None, chaves: set[str]
 ) -> None:
-    """Pede o recálculo de nota dos criativos tocados (página: todos os criativos dela)."""
+    """Pede o recálculo de nota dos criativos tocados (página: todos os criativos dela) e a
+    classificação de categoria e ruído deles (`classify_categories`, plano v4)."""
     if run.kind == "page" and page_id is not None:
         payload = {"page_id": page_id, "run_id": run.id}
         dedupe = f"score:page:{page_id}"
+        ids = None
     else:
         ids = creative_ids_for_keys(session, chaves)
         if not ids:
@@ -193,6 +199,7 @@ def _enqueue_score(
     queue.enqueue(
         session, SCORE_QUEUE, SCORE_KIND, payload, dedupe_key=dedupe, priority=SCORE_PRIORITY
     )
+    enqueue_classify(session, creative_ids=ids, page_id=page_id if ids is None else None)
 
 
 def _next_after(out: _Outcome, agora: datetime, intervalo: timedelta) -> datetime:

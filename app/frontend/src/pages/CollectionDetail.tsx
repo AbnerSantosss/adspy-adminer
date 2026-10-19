@@ -18,6 +18,7 @@ import {
 } from '@/hooks/useCollections'
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
+import { Stagger } from '@/lib/motion'
 import type { CollectionItem } from '@/lib/types'
 
 function mensagem(err: unknown) {
@@ -162,7 +163,8 @@ export default function CollectionDetail() {
           }
         />
       ) : (
-        <div className="creative-grid">
+        // Cascata na abertura; o item tirado da coleção some com escala 0,98 (os vizinhos pulam).
+        <Stagger className="creative-grid" itemClassName="grid min-w-0" removivel>
           {itens.map((item) => (
             <div key={item.creative.id} className="grid content-start gap-2">
               <CreativeCard creative={item.creative} />
@@ -179,7 +181,7 @@ export default function CollectionDetail() {
               </Button>
             </div>
           ))}
-        </div>
+        </Stagger>
       )}
 
       <PathsDialog

@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { FilmSlate, Fire, MagicWand, SquaresFour } from '@phosphor-icons/react'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
+import { RouteTransition } from '@/lib/motion'
 
 function emCampoDeTexto(alvo: EventTarget | null): boolean {
   if (!(alvo instanceof HTMLElement)) return false
@@ -39,7 +40,8 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
         <main ref={mainRef} id="main-content" tabIndex={-1} className="app-main min-w-0 flex-1 overflow-y-auto">
-          <Outlet />
+          {/* Chave = rota (nunca a busca): trocar filtro ou página não reanima a tela inteira. */}
+          <RouteTransition key={pathname}><Outlet /></RouteTransition>
         </main>
         <nav className="mobile-navigation lg:hidden" aria-label="Atalhos principais">
           {[{ to: '/', label: 'Início', icon: SquaresFour }, { to: '/criativos', label: 'Anúncios', icon: FilmSlate }, { to: '/produtos', label: 'Quentes', icon: Fire }, { to: '/modelar', label: 'Modelar', icon: MagicWand }].map((item) => <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => isActive ? 'is-active' : ''}><item.icon size={21} weight="duotone" aria-hidden="true" /><span>{item.label}</span></NavLink>)}

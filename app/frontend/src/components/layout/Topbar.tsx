@@ -9,7 +9,7 @@ import { HealthIndicator } from './HealthIndicator'
 import { MarketSelect } from './MarketSelect'
 import { useTheme } from '@/hooks/useTheme'
 
-const titles: Record<string, string> = { criativos: 'Biblioteca de anúncios', produtos: 'Produtos quentes', lojas: 'Lojas vencedoras', concorrentes: 'Concorrentes', modelar: 'Para modelar', colecoes: 'Coleções', esteira: 'Esteira de testes', coleta: 'Central de coleta', config: 'Configurações' }
+const titles: Record<string, string> = { criativos: 'Biblioteca de anúncios', produtos: 'Produtos quentes', recomendados: 'Recomendados', lojas: 'Lojas vencedoras', concorrentes: 'Concorrentes', paginas: 'Página do anunciante', modelar: 'Para modelar', colecoes: 'Coleções', esteira: 'Esteira de testes', coleta: 'Central de coleta', config: 'Configurações' }
 
 export function Topbar() {
   const navigate = useNavigate()

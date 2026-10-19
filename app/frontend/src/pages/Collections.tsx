@@ -27,6 +27,7 @@ import {
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import type { Collection } from '@/lib/types'
+import { SkeletonSwap, Stagger } from '@/lib/motion'
 
 function Capa({ capas }: { capas: string[] }) {
   const fotos = capas.slice(0, 4)
@@ -40,7 +41,7 @@ function Capa({ capas }: { capas: string[] }) {
   return (
     <div className="grid aspect-[2/1] grid-cols-4 gap-0.5 overflow-hidden rounded-md bg-muted">
       {fotos.map((src, i) => (
-        <img key={i} src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <img key={i} src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
       ))}
     </div>
   )
@@ -113,68 +114,75 @@ export default function Collections() {
         }
       />
 
-      {isError ? (
-        <ErrorState message={error.message} onRetry={() => refetch()} />
-      ) : isPending ? (
-        <div className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} className="h-44 w-full" />
-          ))}
-        </div>
-      ) : lista.length === 0 ? (
-        <EmptyState
-          icon={FolderOpen}
-          title="Você ainda não tem coleções"
-          description="Crie uma coleção e depois, na grade de criativos, use o menu “Mais ações” (os três pontinhos) de um cartão, ou marque vários, para adicionar anúncios a ela."
-          action={
-            <>
-              <Button onClick={() => setNovaAberta(true)}>
-                <Plus weight="duotone" />
-                Criar a primeira coleção
-              </Button>
-              <Button asChild variant="outline">
-                <Link to="/criativos">Ir para os criativos</Link>
-              </Button>
-            </>
-          }
-        />
-      ) : (
-        <div className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
-          {lista.map((c) => (
-            <Card key={c.id} className="grid gap-3 p-3">
-              <Link
-                to={`/colecoes/${c.id}`}
-                className="grid gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Capa capas={c.covers ?? []} />
-                <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold">{c.name}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {formatNumber(c.count)} {c.count === 1 ? 'criativo' : 'criativos'}
-                  </p>
-                </div>
-              </Link>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setEditando(c)
-                    setNomeEditado(c.name)
-                  }}
-                >
-                  <PencilSimple weight="duotone" />
-                  Renomear
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setApagando(c)}>
-                  <Trash weight="duotone" />
-                  Excluir
-                </Button>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
+      <SkeletonSwap
+        loading={isPending}
+        skeleton={
+          <div className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }, (_, i) => (
+              <Skeleton key={i} className="h-44 w-full" />
+            ))}
+          </div>
+        }
+      >
+        {() =>
+          isError ? (
+            <ErrorState message={error.message} onRetry={() => refetch()} />
+          ) : !data ? null : lista.length === 0 ? (
+            <EmptyState
+              icon={FolderOpen}
+              title="Você ainda não tem coleções"
+              description="Crie uma coleção e depois, na grade de criativos, use o menu “Mais ações” (os três pontinhos) de um cartão, ou marque vários, para adicionar anúncios a ela."
+              action={
+                <>
+                  <Button onClick={() => setNovaAberta(true)}>
+                    <Plus weight="duotone" />
+                    Criar a primeira coleção
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to="/criativos">Ir para os criativos</Link>
+                  </Button>
+                </>
+              }
+            />
+          ) : (
+            <Stagger className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3" itemClassName="grid min-w-0">
+              {lista.map((c) => (
+                <Card key={c.id} className="grid gap-3 p-3">
+                  <Link
+                    to={`/colecoes/${c.id}`}
+                    className="grid gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Capa capas={c.covers ?? []} />
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-semibold">{c.name}</h2>
+                      <p className="text-sm text-muted-foreground">
+                        {formatNumber(c.count)} {c.count === 1 ? 'criativo' : 'criativos'}
+                      </p>
+                    </div>
+                  </Link>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setEditando(c)
+                        setNomeEditado(c.name)
+                      }}
+                    >
+                      <PencilSimple weight="duotone" />
+                      Renomear
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setApagando(c)}>
+                      <Trash weight="duotone" />
+                      Excluir
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </Stagger>
+          )
+        }
+      </SkeletonSwap>
 
       <Dialog open={novaAberta} onOpenChange={setNovaAberta}>
         <DialogContent className="max-w-md">

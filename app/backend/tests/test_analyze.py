@@ -34,6 +34,9 @@ CHAVES = {
     "idioma_original", "resumo", "formato", "gancho", "angulo", "publico", "nivel_consciencia",
     "dor_principal", "promessa", "prova", "oferta", "objecoes_tratadas", "chamada", "estrutura",
     "o_que_modelar", "alertas",
+    # v2 (plano v4 T2)
+    "elementos_visuais", "audio", "texto_na_tela", "pais_alvo", "avaliacao_cultural_br",
+    "potencial_br", "versao_prompt", "desatualizada",
 }
 
 RESPOSTA_COMPLETA = {
@@ -230,7 +233,57 @@ def test_analyze_grava_anatomia_completa_e_custo(db_session):
 def test_analyze_resposta_completa_e_preservada(db_session):
     c = _criativo(db_session)
     an.analyze_creative(db_session, c.id, client=FakeClient([RESPOSTA_COMPLETA]))
-    assert db_session.get(CreativeAnalysis, c.id).anatomy == RESPOSTA_COMPLETA
+    anatomia = db_session.get(CreativeAnalysis, c.id).anatomy
+    assert {k: anatomia[k] for k in RESPOSTA_COMPLETA} == RESPOSTA_COMPLETA
+    # resposta no formato antigo: as chaves da v2 entram vazias, com a versão do pedido
+    assert anatomia["elementos_visuais"] == [] and anatomia["potencial_br"] == ""
+    assert anatomia["versao_prompt"] == an.ANATOMY_PROMPT_VERSION
+    assert anatomia["desatualizada"] is False
+
+
+RESPOSTA_V2 = {
+    **RESPOSTA_COMPLETA,
+    "elementos_visuais": ["mulher segurando o produto"],
+    "audio": {"trilha": "animada", "narracao": "feminina"},
+    "texto_na_tela": ["50% OFF"],
+    "pais_alvo": "us",
+    "avaliacao_cultural_br": "funciona no Brasil com preço em reais",
+    "potencial_br": "Alto",
+}
+
+
+def test_analyze_v2_grava_campos_novos_normalizados(db_session):
+    c = _criativo(db_session, countries=["US"])
+    an.analyze_creative(db_session, c.id, client=FakeClient([RESPOSTA_V2]))
+    a = db_session.get(CreativeAnalysis, c.id).anatomy
+    assert a["elementos_visuais"] == ["mulher segurando o produto"]
+    assert a["audio"] == {"trilha": "animada", "narracao": "feminina"}
+    assert a["texto_na_tela"] == ["50% OFF"]
+    assert a["pais_alvo"] == "US" and a["potencial_br"] == "alto"
+    assert set(a) == CHAVES
+
+
+def test_analyze_v2_valor_fora_da_lista_fica_vazio():
+    r = an.normalize_anatomy({"potencial_br": "enorme", "pais_alvo": "Estados Unidos"})
+    assert r["potencial_br"] == "" and r["pais_alvo"] == ""
+
+
+def test_build_messages_leva_pais_e_idioma(db_session):
+    c = _criativo(db_session, countries=["MX", "US"], language="es")
+    texto = an.build_messages(c, None, None, None)[1]["content"]
+    assert "MX" in texto and "US" in texto and "es" in texto
+
+
+def test_retranscricao_marca_anatomia_desatualizada(db_session):
+    c = _criativo(db_session)
+    a = _transcrita(db_session, c, anatomy={"resumo": "x"})
+    assert an.is_outdated(a.anatomy) is False
+    an.mark_outdated(a)
+    assert an.is_outdated(a.anatomy) is True and a.anatomy["resumo"] == "x"
+    an.mark_outdated(None)  # sem análise: nada a fazer
+    # analisar de novo limpa a marca
+    an.analyze_creative(db_session, c.id, client=FakeClient([RESPOSTA_COMPLETA]), force=True)
+    assert an.is_outdated(db_session.get(CreativeAnalysis, c.id).anatomy) is False
 
 
 def test_analyze_pula_quando_ja_analisada_e_force_refaz(db_session):

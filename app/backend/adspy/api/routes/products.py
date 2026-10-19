@@ -50,7 +50,7 @@ MSG_SEM_LANDING = "Este produto ainda não tem página de venda."
 TOP_CREATIVES = 3
 DAILY_DAYS = 90
 DETAIL_CREATIVES = 100
-SORTS = ("temperature", "active_ads", "active_creatives", "growth", "newest")
+SORTS = ("temperature", "active_ads", "active_creatives", "growth", "newest", "opportunity")
 
 
 def _band(p: Product) -> str:
@@ -124,6 +124,11 @@ def _card_of(
         landing_status=landing.status if landing is not None else None,
         top_creatives=tops.get(p.id, []),
         first_seen_at=p.first_seen_at,
+        category=p.category,
+        is_noise=p.is_noise,
+        opportunity=p.opportunity,
+        price_brl=float(p.price_brl) if p.price_brl is not None else None,
+        evidence_level=p.evidence_level,
     )
 
 
@@ -190,6 +195,12 @@ def _order_by(sort: str, hoje):
             return (Product.active_creatives.desc(), Product.temperature.desc(), Product.id.desc())
         case "newest":
             return (Product.first_seen_at.desc(), Product.id.desc())
+        case "opportunity":
+            return (
+                Product.opportunity.desc().nulls_last(),
+                Product.temperature.desc(),
+                Product.id.desc(),
+            )
         case "growth":
             return (
                 _growth_delta(hoje).desc().nulls_last(),
@@ -215,9 +226,14 @@ def list_products(
     max_price: float | None = Query(None, ge=0),
     favorite: bool | None = None,
     hidden: bool = False,
-    sort: Literal["temperature", "active_ads", "active_creatives", "growth", "newest"] = (
-        "temperature"
-    ),
+    category: list[str] | None = Query(None),
+    exclude_noise: bool = False,
+    min_price_brl: float | None = Query(None, ge=0),
+    max_price_brl: float | None = Query(None, ge=0),
+    min_opportunity: float | None = Query(None, ge=0, le=100),
+    sort: Literal[
+        "temperature", "active_ads", "active_creatives", "growth", "newest", "opportunity"
+    ] = "temperature",
     page: int = Query(1, ge=1),
     page_size: int = Query(40, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -267,6 +283,18 @@ def list_products(
         conds.append(Product.price <= max_price)
     if favorite is not None:
         conds.append(Product.favorite.is_(favorite))
+    # plano v4: categoria da taxonomia, ruído, preço em reais e nota de oportunidade
+    categorias = [c.strip().lower() for c in _flatten(category) if c and c.strip()]
+    if categorias:
+        conds.append(Product.category.in_(categorias))
+    if exclude_noise:
+        conds.append(Product.is_noise.is_(False))
+    if min_price_brl is not None:
+        conds.append(Product.price_brl >= min_price_brl)
+    if max_price_brl is not None:
+        conds.append(Product.price_brl <= max_price_brl)
+    if min_opportunity is not None:
+        conds.append(Product.opportunity >= min_opportunity)
 
     juncao = LandingPage.id == Product.landing_page_id
     total = db.execute(

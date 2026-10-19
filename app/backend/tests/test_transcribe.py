@@ -198,7 +198,8 @@ def test_transcribe_creative_mantem_anatomia_e_atualiza_linha(db_session, midia,
     tr.transcribe_creative(db_session, c.id, model=modelo_com_fala())
     db_session.commit()
     a = db_session.get(CreativeAnalysis, c.id)
-    assert a.anatomy == {"resumo": "x"} and float(a.cost_usd) == 0.5
+    # texto novo: a anatomia continua, marcada como desatualizada
+    assert a.anatomy == {"resumo": "x", "desatualizada": True} and float(a.cost_usd) == 0.5
     assert a.transcript.startswith("Você já") and a.transcript_pt is None
 
 

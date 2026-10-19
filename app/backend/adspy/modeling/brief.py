@@ -347,6 +347,7 @@ def generate_brief(
     for aviso in validate_brief_md(md, anatomy, originals=originais):
         log.warning("Roteiro do criativo %s: %s", creative_id, aviso)
 
+    llm.lock_budget(session)  # registro do custo sob a trava do teto
     brief = ModelingBrief(
         creative_id=creative_id,
         my_product=produto,

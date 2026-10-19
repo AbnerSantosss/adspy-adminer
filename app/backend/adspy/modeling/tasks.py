@@ -53,7 +53,7 @@ def analyze_creative(session: Session, payload: dict) -> None:
     creative_id = int(payload["creative_id"])
     try:
         resultado = run_analyze(session, creative_id, force=bool(payload.get("force")))
-    except (llm.LLMDisabledError, llm.LLMBudgetError) as exc:
+    except llm.NO_RETRY_ERRORS as exc:
         log.warning("analyze_creative: criativo %s não analisado: %s", creative_id, exc)
         _no_retry(session, "analyze_creative", f"analyze:{creative_id}")
         raise

@@ -20,12 +20,15 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
   const anterior = React.useRef<HTMLElement | null>(null)
   return (
   <SheetPrimitive.Portal>
-    <SheetPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-black/60" />
+    <SheetPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-black/60 data-[state=closed]:animate-fade-out" />
     <SheetPrimitive.Content
       ref={ref}
       className={cn(
         'fixed inset-y-0 z-50 flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-background p-6 shadow-lg',
-        side === 'right' ? 'right-0 animate-slide-in-right border-l' : 'left-0 animate-slide-in-left border-r',
+        // Entra em 300 ms (ease-saida) e sai em 220 ms (ease-recolhe); o Radix espera o fim para desmontar.
+        side === 'right'
+          ? 'right-0 animate-slide-in-right border-l data-[state=closed]:animate-slide-out-right'
+          : 'left-0 animate-slide-in-left border-r data-[state=closed]:animate-slide-out-left',
         className,
       )}
       onCloseAutoFocus={(evento) => {

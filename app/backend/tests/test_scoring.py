@@ -351,13 +351,16 @@ def test_crescimento_entra_quando_ha_snapshot_de_7_dias(db_session):
 def test_replicacao_so_com_phash(db_session):
     pg = _pagina(db_session)
     sem = _criativo(db_session, pg, "k1", replicas=3)
-    com = _criativo(db_session, pg, "k2", replicas=3, media_phash="0" * 64)
+    com = _criativo(db_session, pg, "k2", replicas=3, media_phash="01" * 32)
+    # hash zerado (imagem vazia) não serve para comparar: replicação fica indisponível
+    vazio = _criativo(db_session, pg, "k3", replicas=3, media_phash="0" * 64)
     db_session.commit()
     score_tasks.score_all(db_session, now=AGORA)
     db_session.expire_all()
     rep = lambda c: next(s for s in c.score_breakdown["signals"] if s["key"] == "replication")  # noqa: E731
     assert rep(sem)["available"] is False and rep(com)["available"] is True
     assert rep(com)["raw"] == 3
+    assert rep(vazio)["available"] is False
 
 
 def test_pausado_nao_e_recalculado_pela_tarefa(db_session):

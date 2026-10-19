@@ -3,6 +3,10 @@
 O hash é calculado sobre a miniatura. Dois criativos com distância de Hamming <= 6 caem no
 mesmo cluster (`media_cluster_id`); `replicas` é o número de páginas distintas do cluster
 (sinal de que alguém copiou o criativo, plano de campeões §3).
+
+Hash degenerado (quase todo 0 ou todo 1: imagem lisa, preta, branca ou que não carregou) não
+entra em cluster nenhum: todas as imagens vazias davam o mesmo hash e viravam "réplicas" umas das
+outras, o que gerava selo Campeão falso (plano v4, T0). `is_degenerate_phash` decide.
 """
 
 from __future__ import annotations
@@ -13,7 +17,7 @@ from pathlib import Path
 
 import imagehash
 from PIL import Image, ImageOps
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from adspy.config import settings
@@ -23,6 +27,18 @@ log = logging.getLogger(__name__)
 
 PHASH_BITS = 64
 PHASH_MAX_DISTANCE = 6
+# hash com até 2 bits ligados (ou até 2 desligados) é imagem sem conteúdo para comparar
+PHASH_DEGENERATE_BITS = 2
+_BIT_MIN = PHASH_DEGENERATE_BITS + 1
+_BIT_MAX = PHASH_BITS - PHASH_DEGENERATE_BITS - 1
+
+
+def is_degenerate_phash(phash: str | None) -> bool:
+    """True se o hash tem <= 2 bits '1' ou >= 62 (imagem lisa/vazia). None não é degenerado."""
+    if not phash:
+        return False
+    uns = phash.count("1")
+    return uns <= PHASH_DEGENERATE_BITS or uns >= len(phash) - PHASH_DEGENERATE_BITS
 
 
 def compute_phash(image_bytes: bytes) -> str:
@@ -47,25 +63,32 @@ def hamming(a: str, b: str) -> int:
     return sum(x != y for x, y in zip(a, b, strict=True))
 
 
-def assign_cluster(session: Session, creative: Creative, phash: str) -> int:
+def assign_cluster(session: Session, creative: Creative, phash: str) -> int | None:
     """Grava `media_phash` e define `media_cluster_id`; devolve o cluster. Não faz commit.
 
     Procura outro criativo com distância <= 6: achou, herda o cluster dele (o menor, se houver
     mais de um); não achou, o cluster passa a ser o próprio `id`. Não recalcula `replicas`
-    (use `recompute_replicas`).
+    (use `recompute_replicas`). Hash degenerado: grava o hash, fica sem cluster
+    (`media_cluster_id = None`, `replicas = 1`) e devolve None.
     """
     if len(phash) != PHASH_BITS or set(phash) - {"0", "1"}:
         raise ValueError("pHash deve ter 64 caracteres '0'/'1'.")
     creative.media_phash = phash
+    if is_degenerate_phash(phash):
+        creative.media_cluster_id = None
+        creative.replicas = 1
+        session.flush()
+        return None
     session.flush()
     achado = session.execute(
         text(
             "SELECT b.media_cluster_id FROM creatives b "
             "WHERE b.id <> :id AND b.media_phash IS NOT NULL AND b.media_cluster_id IS NOT NULL "
+            "AND bit_count(b.media_phash) BETWEEN :lo AND :hi "
             "AND bit_count(b.media_phash # CAST(:h AS bit(64))) <= :d "
             "ORDER BY bit_count(b.media_phash # CAST(:h AS bit(64))), b.media_cluster_id LIMIT 1"
         ),
-        {"id": creative.id, "h": phash, "d": PHASH_MAX_DISTANCE},
+        {"id": creative.id, "h": phash, "d": PHASH_MAX_DISTANCE, "lo": _BIT_MIN, "hi": _BIT_MAX},
     ).scalar_one_or_none()
     cluster = int(achado) if achado is not None else creative.id
     creative.media_cluster_id = cluster
@@ -100,7 +123,8 @@ def phash_and_cluster(session: Session, creative: Creative, image_bytes: bytes) 
         log.warning("pHash do criativo %s ignorado: %s", creative.id, exc)
         return None
     cluster = assign_cluster(session, creative, h)
-    recompute_replicas(session, cluster)
+    if cluster is not None:
+        recompute_replicas(session, cluster)
     session.refresh(creative)
     return cluster
 
@@ -140,7 +164,9 @@ def backfill_phash(session: Session, *, media_dir: Path | str | None = None) -> 
         except ValueError as exc:
             log.warning("backfill_phash: criativo %s: %s", creative_id, exc)
             continue
-        clusters.add(assign_cluster(session, creative, h))
+        cluster = assign_cluster(session, creative, h)
+        if cluster is not None:
+            clusters.add(cluster)
         feitos += 1
     for c in clusters:
         recompute_replicas(session, c)
@@ -149,3 +175,45 @@ def backfill_phash(session: Session, *, media_dir: Path | str | None = None) -> 
         "backfill_phash: %s criativo(s) com hash, %s cluster(s) tocados", feitos, len(clusters)
     )
     return feitos
+
+
+def release_degenerate_clusters(session: Session) -> list[int]:
+    """Tira de cluster os criativos com hash degenerado e corrige as réplicas. Não faz commit.
+
+    Conserto do selo Campeão falso: imagens vazias tinham caído todas no mesmo cluster. Cada
+    criativo degenerado fica sem cluster e com `replicas = 1`; os clusters tocados (onde ainda
+    sobrar alguém) têm as réplicas recalculadas. Devolve os ids cujas réplicas mudaram ou que
+    estavam nesses clusters (para recalcular nota e selo depois).
+    """
+    linhas = session.execute(
+        text(
+            "SELECT id, media_cluster_id FROM creatives WHERE media_phash IS NOT NULL "
+            "AND (bit_count(media_phash) < :lo OR bit_count(media_phash) > :hi) "
+            "AND (media_cluster_id IS NOT NULL OR replicas <> 1)"
+        ),
+        {"lo": _BIT_MIN, "hi": _BIT_MAX},
+    ).all()
+    if not linhas:
+        return []
+    ids = [int(i) for i, _ in linhas]
+    clusters = {int(c) for _, c in linhas if c is not None}
+    session.execute(
+        update(Creative)
+        .where(Creative.id.in_(ids))
+        .values(media_cluster_id=None, replicas=1)
+        .execution_options(synchronize_session="fetch")
+    )
+    tocados = set(ids)
+    for c in clusters:
+        membros = session.execute(
+            select(Creative.id).where(Creative.media_cluster_id == c)
+        ).scalars().all()
+        if membros:
+            recompute_replicas(session, c)
+            tocados.update(int(m) for m in membros)
+    session.flush()
+    log.info(
+        "release_degenerate_clusters: %s criativo(s) com hash vazio fora de %s cluster(s)",
+        len(ids), len(clusters),
+    )
+    return sorted(tocados)

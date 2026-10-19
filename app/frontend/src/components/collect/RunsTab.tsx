@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/common/Skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useRunMarkets, useRuns } from '@/hooks/useRuns'
+import { Shimmer, SwapText } from '@/lib/motion'
 import {
   formatDateTime,
   formatDuration,
@@ -171,8 +172,14 @@ function ListaDeExecucoes() {
                 </TableCell>
                 <TableCell>{r.country ? <CountryTag code={r.country} /> : '—'}</TableCell>
                 <TableCell>
-                  <Badge variant={variantDaSituacao(r.status)} title={r.error ?? undefined}>
-                    {runStatusLabel(r.status)}
+                  {/* Coleta rodando: varredura no selo (só com trabalho real) e a situação troca quando termina. */}
+                  <Badge
+                    variant={variantDaSituacao(r.status)}
+                    title={r.error ?? undefined}
+                    className={cn(r.status === 'running' && 'relative overflow-hidden')}
+                  >
+                    <Shimmer active={r.status === 'running'} />
+                    <SwapText value={r.status}>{runStatusLabel(r.status)}</SwapText>
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">

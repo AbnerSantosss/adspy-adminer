@@ -92,6 +92,12 @@ export interface CreativeListItem {
   landing_status?: LandingStatus | null
   /** "catálogo" = página com vários preços. */
   price_note?: string | null
+  /* Plano v4: categoria e nota de oportunidade do produto do anúncio (quando houver). */
+  category?: string | null
+  is_noise?: boolean
+  opportunity?: number | null
+  price_brl?: number | null
+  evidence_level?: EvidenceLevel | null
 }
 
 export type SignalKey = 'longevity' | 'variations' | 'growth' | 'replication' | (string & {})
@@ -224,9 +230,22 @@ export interface ProductCard {
   landing_status: LandingStatus | null
   top_creatives: ProductTopCreative[] | null
   first_seen_at: string | null
+  /* Plano v4 */
+  category?: string | null
+  is_noise?: boolean
+  /** Nota de oportunidade 0-100 (null = ainda sem nota). */
+  opportunity?: number | null
+  price_brl?: number | null
+  evidence_level?: EvidenceLevel | null
 }
 
-export type ProductSortKey = 'temperature' | 'active_ads' | 'active_creatives' | 'growth' | 'newest'
+export type ProductSortKey =
+  | 'temperature'
+  | 'active_ads'
+  | 'active_creatives'
+  | 'growth'
+  | 'newest'
+  | 'opportunity'
 
 export interface ProductPageRow {
   id: number
@@ -339,6 +358,17 @@ export interface Anatomy {
   estrutura?: AnatomyBlock[] | null
   o_que_modelar?: string[] | null
   alertas?: string[] | null
+  /** v2 (anatomias antigas não têm estes campos; a tela mostra só os preenchidos) */
+  elementos_visuais?: string[] | null
+  audio?: { trilha?: string | null; narracao?: string | null } | null
+  texto_na_tela?: string[] | null
+  /** Código do país (2 letras) a que o anúncio se dirige */
+  pais_alvo?: string | null
+  avaliacao_cultural_br?: string | null
+  potencial_br?: 'alto' | 'medio' | 'baixo' | '' | null
+  versao_prompt?: string | null
+  /** A transcrição mudou depois desta anatomia: vale analisar de novo */
+  desatualizada?: boolean | null
 }
 
 export interface AnatomyBlock {
@@ -511,8 +541,17 @@ export interface CompetitorDiff {
   scaled: ScaledCreative[]
 }
 
-export type SettingGroup = 'selos' | 'nota' | 'coleta' | 'midia' | 'ia' | 'operacao'
-export type SettingType = 'number' | 'text' | 'bool' | 'json'
+export type SettingGroup =
+  | 'selos'
+  | 'nota'
+  | 'coleta'
+  | 'midia'
+  | 'precificacao'
+  | 'oportunidade'
+  | 'ia'
+  | 'operacao'
+/** `list`: lista de textos, editada separada por vírgula. */
+export type SettingType = 'number' | 'text' | 'bool' | 'list' | 'json'
 
 export interface SettingItem {
   key: string
@@ -604,8 +643,17 @@ export interface HealthStatus {
   alerts?: HealthAlert[]
 }
 
-/** Fornecedor da IA de texto: a DeepSeek direta ou o muapi.ai (que revende os modelos DeepSeek V4). */
-export type AiProviderId = 'deepseek' | 'muapi'
+/**
+ * Fornecedor da IA de texto: a DeepSeek direta, o muapi.ai (revende os modelos DeepSeek V4), qualquer
+ * API compatível com a da OpenAI (OpenRouter, Groq...) ou o Ollama (IA local, no próprio computador).
+ */
+export type AiProviderId = 'deepseek' | 'muapi' | 'openai_compat' | 'ollama'
+
+/** Tarefas de IA que podem ir para fornecedores diferentes (roteamento). */
+export type AiTaskId = 'anatomy' | 'translate_adapt' | 'opportunity_verdict' | 'executive_summary'
+
+/** Motivo de um erro de IA devolvido pela API (`ai_error` no corpo do erro). */
+export type AiErrorKind = 'chave' | 'saldo' | 'teto' | 'desligada' | 'rede' | 'outro'
 
 export interface AiProvider {
   id: AiProviderId
@@ -614,12 +662,38 @@ export interface AiProvider {
   site: string
   /** Formato esperado da chave (texto para a tela) */
   key_hint: string
+  /** Explicação simples para a tela */
+  description?: string
+  /** "text", "json", "vision" */
+  capabilities?: string[]
+  /** Modelos sugeridos */
   models: string[]
   /** Modelo em uso neste fornecedor */
   model: string
+  /** Aceita modelo digitado além das sugestões */
+  free_model?: boolean
+  /** false = local, sem chave (Ollama) */
+  needs_key?: boolean
+  /** Roda no computador: custo 0 e fora do teto */
+  local?: boolean
+  /** Endereço da API em uso */
+  base_url?: string
+  base_url_editable?: boolean
+  /** Pronto para uso: chave (se usa) e endereço */
   configured: boolean
   source: 'app' | 'env' | null
+  /** Chave mascarada; a chave inteira nunca chega ao navegador */
   masked: string | null
+}
+
+/** Uma tarefa de IA e o fornecedor que a atende. */
+export interface AiTask {
+  id: AiTaskId
+  label: string
+  /** "padrao" (segue o fornecedor ativo) ou o id de um fornecedor */
+  route: 'padrao' | AiProviderId
+  /** Fornecedor que de fato atende a tarefa */
+  provider: AiProviderId
 }
 
 export interface AiKeyStatus {
@@ -631,6 +705,124 @@ export interface AiKeyStatus {
   /** Fornecedor ativo */
   provider: AiProviderId
   providers: AiProvider[]
+  /** Interruptor "Usar a IA" (setting `ai_on`) */
+  switch_on?: boolean
+  /** Interruptor ligado e fornecedor pronto */
+  enabled?: boolean
+  cap_usd?: number
+  spent_month_usd?: number
+  cap_reached?: boolean
+  tasks?: AiTask[]
+}
+
+/** Resposta de `POST /products/{id}/ai/{tarefa}` e `POST /creatives/{id}/ai/translate-adapt`. */
+export interface AiRunOut {
+  job_id: number | null
+  /** `pronto`: já havia resultado para os dados de agora (nada foi para a fila) */
+  status: 'pronto' | 'na_fila' | 'ja_na_fila'
+  result_id: number | null
+}
+
+/** Tarefas de IA de produto (rotas `/products/{id}/ai/{tarefa}`). */
+export type ProductAiTask = 'opportunity-verdict' | 'executive-summary'
+
+export interface AiVerdictOutput {
+  verdict: 'modelar' | 'validar' | 'descartar'
+  label: string
+  reasons: string[]
+  risks: string[]
+  br_potential: 'alto' | 'medio' | 'baixo'
+  br_adaptation: string
+  /** 0 a 1 */
+  confidence: number
+}
+
+export interface AiSummaryOutput {
+  potencial: 'alto' | 'medio' | 'baixo'
+  por_que_funciona: string[]
+  riscos: string[]
+  /** Sempre da conta do app, nunca da IA */
+  preco_recomendado_brl: number | null
+  cpa_maximo_brl: number | null
+  veredito: 'modelar' | 'validar' | 'descartar'
+  veredito_label: string
+  texto: string
+}
+
+export interface AiTranslateOutput {
+  idioma_original: string
+  /** O anúncio já é em português: transcrição e texto vêm como estão */
+  ja_em_portugues: boolean
+  transcricao_pt: string
+  copy_pt: string
+  gancho_pt: string
+  cta_pt: string
+  adaptacao_cultural: string
+  pode_modelar_br: boolean
+  ajustes: string[]
+  riscos_culturais: string[]
+}
+
+export interface AiResult<T = Record<string, unknown>> {
+  id: number
+  subject_type: 'product' | 'creative'
+  subject_id: number
+  task: AiTaskId
+  task_label: string
+  prompt_version: string
+  provider: string | null
+  model: string | null
+  status: 'ok' | 'erro'
+  output: T | null
+  /** Mensagem do erro, já sem chave */
+  error: string | null
+  cost_usd: number
+  created_at: string
+  /** Feito com os dados e a versão do pedido de agora (false = desatualizado, vale refazer) */
+  current: boolean
+}
+
+export interface AiJob {
+  id: number
+  task: AiTaskId
+  status: 'pending' | 'running' | 'failed'
+  attempts: number
+  max_attempts: number
+  last_error: string | null
+  created_at: string
+}
+
+export interface AiResultsOut {
+  subject_type: 'product' | 'creative'
+  subject_id: number
+  /** IA ligada e com chave no fornecedor padrão */
+  enabled: boolean
+  /** O resultado mais recente de cada tarefa */
+  items: AiResult[]
+  /** Pedidos na fila, rodando ou que falharam por último */
+  jobs: AiJob[]
+}
+
+export interface AiProviderInfo {
+  id: AiProviderId
+  label: string
+  description: string
+  capabilities: string[]
+  models: string[]
+  model: string
+  free_model: boolean
+  needs_key: boolean
+  local: boolean
+  paid: boolean
+  configured: boolean
+  active: boolean
+}
+
+export interface AiProvidersOut {
+  active: AiProviderId
+  enabled: boolean
+  items: AiProviderInfo[]
+  tasks: AiTask[]
 }
 
 export interface AiKeyTestResult {
@@ -719,6 +911,8 @@ export interface TodayHeatingProduct {
   id: number
   name: string | null
   image_url: string | null
+  /** Melhor criativo (só vem quando o produto não tem imagem própria). */
+  main_creative?: ProductTopCreative | null
   temperature: number | null
   band: TempBand | null
   delta_24h: number | null
@@ -962,4 +1156,315 @@ export interface ModelableItem extends CreativeListItem {
 export interface ModelableList extends Paginated<ModelableItem> {
   /** Quantos dos `total` já estão prontos (vídeo + transcrição). */
   ready_total: number
+}
+
+// ------------------------------------------------------------------ oportunidade (plano v4 T1/T4)
+
+/** `comprovada`: há sinal de venda real; `sinal`: só indícios (anúncios, tempo no ar...). */
+export type EvidenceLevel = 'comprovada' | 'sinal' | (string & {})
+export type RegRisk = 'baixo' | 'medio' | 'alto' | (string & {})
+export type VerdictKey = 'modelar' | 'validar' | 'descartar' | (string & {})
+
+/** Fator que mais puxou a nota para cima (`ups`) ou para baixo (`downs`). */
+export interface FactorBrief {
+  key: string
+  label: string
+  delta: number
+  explain: string
+}
+
+/** Um fator do Opportunity Score. `estimated`: sem dado, entrou neutro. */
+export interface OpportunityFactor {
+  key: string
+  label: string
+  weight: number
+  value: unknown
+  factor: number
+  points: number
+  delta: number
+  estimated: boolean
+  explain: string
+}
+
+export interface PricingSummary {
+  sale_price: number | null
+  recommended_price: number | null
+  min_price: number | null
+  cpa_max: number | null
+  profit: number | null
+  margin_pct: number | null
+  viable: boolean
+  reason: string | null
+  estimated_fields: string[]
+}
+
+export interface RuleVerdict {
+  verdict: VerdictKey
+  label: string
+  reasons: string[]
+}
+
+export interface AiVerdictSummary {
+  verdict: VerdictKey | null
+  label: string | null
+  reasons: string[]
+  risks: string[]
+  br_potential: string | null
+  br_adaptation: string | null
+  confidence: number | string | null
+  result_id: number
+  model: string | null
+  created_at: string
+}
+
+export interface ExecutiveSummary {
+  potencial: string | null
+  por_que_funciona: string[]
+  riscos: string[]
+  preco_recomendado_brl: number | null
+  cpa_maximo_brl: number | null
+  veredito: VerdictKey | null
+  texto: string | null
+  fonte: 'regra' | 'ia' | (string & {})
+  result_id: number | null
+  created_at: string | null
+}
+
+export interface RecommendedItem {
+  id: number
+  title: string | null
+  domain: string
+  image_url: string | null
+  category: string | null
+  category_label: string | null
+  countries: string[]
+  main_creative: ProductTopCreative | null
+  opportunity: number
+  /** 0 a 1 */
+  confidence: number | null
+  ups: FactorBrief[]
+  downs: FactorBrief[]
+  /** 0 a 1 */
+  br_fit: number | null
+  /** Páginas anunciando o produto */
+  competition: number
+  /** 0 a 1 */
+  saturation: number | null
+  price: number | null
+  currency: string | null
+  price_brl: number | null
+  /** Câmbio ou moeda presumidos */
+  price_estimated: boolean | null
+  pricing: PricingSummary | null
+  reg_risk: RegRisk | null
+  evidence_level: EvidenceLevel | null
+  is_noise: boolean
+  verdict: RuleVerdict
+  ai_verdict: AiVerdictSummary | null
+  active_ads: number
+  favorite: boolean
+  scored_at: string | null
+}
+
+export interface RecommendedList {
+  items: RecommendedItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export type RecommendedSortKey =
+  | 'opportunity'
+  | 'confidence'
+  | 'br_fit'
+  | 'saturation'
+  | 'price_brl'
+  | 'cpa_max'
+  | 'active_ads'
+  | 'newest'
+
+export interface PricingCost {
+  value: number
+  estimated: boolean
+  label: string
+}
+
+export interface PricingScenario {
+  cpa: number | null
+  profit: number | null
+  margin_pct: number | null
+  roas: number | null
+  viable: boolean
+}
+
+export type ScenarioKey = 'conservador' | 'moderado' | 'otimista'
+
+/** Conta completa de precificação (`adspy.pricing.calc.compute`). Sem preço: quase tudo null. */
+export interface PricingResult {
+  sale_price: number | null
+  costs: Record<string, PricingCost> | null
+  total_cost: number | null
+  min_price: number | null
+  recommended_price: number | null
+  price_range: { low: number | null; high: number | null } | null
+  profit: number | null
+  margin_pct: number | null
+  cpa_max: number | null
+  cac_max: number | null
+  break_even_cpa: number | null
+  expected_cpa: number | null
+  min_profit: number | null
+  viable: boolean
+  reason: string | null
+  estimated_fields: string[]
+  scenarios: Partial<Record<ScenarioKey, PricingScenario>> | null
+}
+
+/** Custos por venda informados. Campo ausente: vale o padrão das configurações. */
+export interface PricingIn {
+  sale_price_brl?: number | null
+  supplier_cost_brl?: number | null
+  supplier_cost_ratio?: number | null
+  shipping_brl?: number | null
+  gateway_pct?: number | null
+  gateway_fixed_brl?: number | null
+  tax_pct?: number | null
+  platform_pct?: number | null
+  refund_pct?: number | null
+  chargeback_pct?: number | null
+  operation_brl?: number | null
+  min_profit_brl?: number | null
+  expected_cpa_brl?: number | null
+  target_margin_pct?: number | null
+  max_price_brl?: number | null
+}
+
+export interface PricingOut {
+  product_id: number
+  price: number | null
+  currency: string | null
+  price_brl: number | null
+  /** O que o usuário informou */
+  inputs: PricingIn
+  /** Padrões em vigor nas configurações */
+  defaults: PricingIn
+  pricing: PricingResult
+  opportunity: number | null
+}
+
+export interface SimulateIn extends PricingIn {
+  product_id?: number | null
+}
+
+export interface SimulateOut {
+  sale_price_brl: number | null
+  inputs: PricingIn
+  pricing: PricingResult
+}
+
+export interface OpportunityDetail {
+  product_id: number
+  title: string | null
+  category: string | null
+  category_label: string | null
+  niche_tags: string[]
+  is_noise: boolean
+  noise_reason: string | null
+  /** null: ainda não calculada */
+  opportunity: number | null
+  confidence: number | null
+  evidence_level: EvidenceLevel | null
+  br_fit: number | null
+  br_fit_reasons: string[]
+  saturation: number | null
+  reg_risk: RegRisk | null
+  reg_risk_terms: string[]
+  price: number | null
+  currency: string | null
+  price_brl: number | null
+  factors: OpportunityFactor[]
+  ups: FactorBrief[]
+  downs: FactorBrief[]
+  inputs: Record<string, unknown>
+  pricing: PricingResult | null
+  verdict: RuleVerdict | null
+  rule_summary: ExecutiveSummary | null
+  ai_verdict: AiVerdictSummary | null
+  ai_summary: ExecutiveSummary | null
+  scored_at: string | null
+}
+
+// ------------------------------------------------------------------ resultados de campanha
+
+export interface CampaignResultIn {
+  name: string
+  product_id?: number | null
+  creative_id?: number | null
+  started_on?: string | null
+  ended_on?: string | null
+  spend_brl?: number
+  impressions?: number
+  clicks?: number
+  conversions?: number
+  revenue_brl?: number
+  refunds?: number
+  notes?: string | null
+}
+
+export type CampaignResultPatch = Partial<CampaignResultIn>
+
+export interface CampaignMetrics {
+  ctr_pct: number | null
+  cpc: number | null
+  cpm: number | null
+  cpa: number | null
+  conversion_pct: number | null
+  ticket: number | null
+  roas: number | null
+  refund_brl: number | null
+  ad_profit: number
+  product_costs: number | null
+  profit: number | null
+  margin_pct: number | null
+}
+
+export type CampaignOutcome = 'melhor' | 'dentro' | 'pior' | 'sem_dados' | (string & {})
+
+export interface CampaignComparison {
+  cpa_max: number | null
+  cpa_within_max: boolean | null
+  cpa_gap: number | null
+  expected_cpa: number | null
+  predicted_profit_per_sale: number | null
+  real_profit_per_sale: number | null
+  outcome: CampaignOutcome
+  summary: string
+}
+
+export interface CampaignResult {
+  id: number
+  name: string
+  product_id: number | null
+  product_title: string | null
+  creative_id: number | null
+  started_on: string | null
+  ended_on: string | null
+  spend_brl: number
+  impressions: number
+  clicks: number
+  conversions: number
+  revenue_brl: number
+  refunds: number
+  notes: string | null
+  predicted: Record<string, unknown> | null
+  metrics: CampaignMetrics
+  comparison: CampaignComparison
+  created_at: string
+}
+
+export interface CampaignResultList {
+  items: CampaignResult[]
+  total: number
+  page: number
+  page_size: number
 }

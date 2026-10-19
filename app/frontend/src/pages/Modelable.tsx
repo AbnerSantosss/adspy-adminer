@@ -6,6 +6,7 @@ import { CreativeCard, CreativeCardSkeletonGrid } from '@/components/creative/Cr
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
+import { FilterPending } from '@/components/feedback/FilterPending'
 import { MarketSelect } from '@/components/layout/MarketSelect'
 import { useNomeDoMercado } from '@/hooks/useMercado'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -22,6 +23,7 @@ import { formatName, formatNumber } from '@/lib/format'
 import { useMarket } from '@/lib/market'
 import type { ModelableItem, ModelableSortKey } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { AnimatePresence, SkeletonSwap, Stagger } from '@/lib/motion'
 
 const ORDENS: { value: ModelableSortKey; label: string }[] = [
   { value: 'modeling', label: 'Maior nota de modelagem' },
@@ -321,50 +323,61 @@ export default function Modelable() {
 
       </FilterDisclosure>
 
-      {isError ? (
-        <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
-      ) : isPending ? (
-        <Grade>
-          <CreativeCardSkeletonGrid count={12} />
-        </Grade>
-      ) : data.items.length === 0 ? (
-        <EmptyState
-          icon={MagicWand}
-          title={
-            ready
-              ? 'Nenhum criativo pronto para modelar ainda'
-              : temFiltro
-                ? 'Nenhum criativo com esses filtros'
-                : `Ainda não há criativos para modelar em ${nomeDoMercado}`
-          }
-          description={
-            ready
-              ? 'Pronto = vídeo arquivado e transcrito. Selecione criativos em "Todos" e use "Arquivar" e "Transcrever" para preparar os melhores.'
-              : 'A lista cresce conforme a coleta roda e os criativos ganham nota, selo, vídeo arquivado e página de venda lida.'
-          }
-        />
-      ) : (
-        <>
-          <p className="mb-3 text-sm text-muted-foreground">
-            {formatNumber(data.total)} {data.total === 1 ? 'criativo' : 'criativos'} em {nomeDoMercado}
-            {ready ? ', prontos para modelar agora' : ` · ${formatNumber(data.ready_total)} já ${data.ready_total === 1 ? 'pronto' : 'prontos'} (vídeo + transcrição)`}
-            . Marque os cartões para arquivar vídeos ou transcrever em lote.
-          </p>
-          <Grade className={cn(isPlaceholderData && 'opacity-60 transition-opacity')}>
-            {data.items.map((item) => (
-              <CartaoParaModelar
-                key={item.id}
-                item={item}
-                selected={selecionados.has(item.id)}
-                onToggle={alternar}
-              />
-            ))}
+      <SkeletonSwap
+        loading={isPending}
+        skeleton={
+          <Grade>
+            <CreativeCardSkeletonGrid count={12} />
           </Grade>
-          <Pagination page={data.page} pageSize={MODELABLE_PAGE_SIZE} total={data.total} onChange={irPara} />
-        </>
-      )}
+        }
+      >
+        {() =>
+          isError ? (
+            <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
+          ) : !data ? null : data.items.length === 0 ? (
+            <EmptyState
+              icon={MagicWand}
+              title={
+                ready
+                  ? 'Nenhum criativo pronto para modelar ainda'
+                  : temFiltro
+                    ? 'Nenhum criativo com esses filtros'
+                    : `Ainda não há criativos para modelar em ${nomeDoMercado}`
+              }
+              description={
+                ready
+                  ? 'Pronto = vídeo arquivado e transcrito. Selecione criativos em "Todos" e use "Arquivar" e "Transcrever" para preparar os melhores.'
+                  : 'A lista cresce conforme a coleta roda e os criativos ganham nota, selo, vídeo arquivado e página de venda lida.'
+              }
+            />
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-muted-foreground">
+                {formatNumber(data.total)} {data.total === 1 ? 'criativo' : 'criativos'} em {nomeDoMercado}
+                {ready ? ', prontos para modelar agora' : ` · ${formatNumber(data.ready_total)} já ${data.ready_total === 1 ? 'pronto' : 'prontos'} (vídeo + transcrição)`}
+                . Marque os cartões para arquivar vídeos ou transcrever em lote.
+              </p>
+              <FilterPending pending={isPlaceholderData}>
+                {/* Cascata só na primeira leva e a cada página (key); filtro trocado não reanima. */}
+                <Stagger key={data.page} className="creative-grid" itemClassName="grid min-w-0">
+                  {data.items.map((item) => (
+                    <CartaoParaModelar
+                      key={item.id}
+                      item={item}
+                      selected={selecionados.has(item.id)}
+                      onToggle={alternar}
+                    />
+                  ))}
+                </Stagger>
+              </FilterPending>
+              <Pagination page={data.page} pageSize={MODELABLE_PAGE_SIZE} total={data.total} onChange={irPara} />
+            </>
+          )
+        }
+      </SkeletonSwap>
 
-      {selecionados.size > 0 ? <BatchBar ids={[...selecionados]} onClear={() => setSelecionados(new Set())} /> : null}
+      {/* A barra entra ao selecionar o primeiro e sai ao limpar (a key a mantém a mesma entre seleções). */}
+      <AnimatePresence>{selecionados.size > 0 ? <BatchBar key="lote" ids={[...selecionados]} onClear={() => setSelecionados(new Set())} /> : null}</AnimatePresence>
     </div>
   )
 }

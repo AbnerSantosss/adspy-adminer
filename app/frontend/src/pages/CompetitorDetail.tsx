@@ -35,6 +35,7 @@ import { formatDateTime, formatNumber, formatRelative } from '@/lib/format'
 import { trackingLabel } from '@/lib/tracking'
 import type { CompetitorPage, CreativeListItem, ScaledCreative } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { Stagger } from '@/lib/motion'
 
 function mensagem(err: unknown, padrao: string) {
   return err instanceof ApiError ? err.detail : padrao
@@ -115,7 +116,7 @@ export default function CompetitorDetail() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-3 gap-3 sm:max-w-lg">
+      <Stagger className="mb-6 grid grid-cols-3 gap-3 sm:max-w-lg" itemClassName="grid min-w-0">
         {[
           ['criativos ativos', c.active_creatives],
           ['novos em 7 dias', c.new_7d],
@@ -128,7 +129,7 @@ export default function CompetitorDetail() {
             </CardContent>
           </Card>
         ))}
-      </div>
+      </Stagger>
 
       <PaginasDoConcorrente concorrenteId={c.id} paginas={paginas} />
 
@@ -181,7 +182,7 @@ export default function CompetitorDetail() {
                 Comparando com {formatDateTime(diff.data.since)}.
               </p>
             ) : null}
-            <div className="grid gap-[18px] lg:grid-cols-3">
+            <Stagger className="grid gap-[18px] lg:grid-cols-3" itemClassName="grid min-w-0">
               <Coluna
                 titulo="Novos"
                 ajuda="Criativos que começaram a rodar no período."
@@ -201,7 +202,7 @@ export default function CompetitorDetail() {
                 itens={diff.data.scaled ?? []}
                 fromTo
               />
-            </div>
+            </Stagger>
           </>
         )}
       </section>

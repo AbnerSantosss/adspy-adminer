@@ -17,10 +17,12 @@ export function CompactCreativeCard({ creative: c, fromTo }: CompactCreativeCard
   return (
     <Link
       to={`/criativos/${c.id}`}
-      className="flex gap-3 rounded-lg border bg-card p-2.5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      // Press curto como o dos cartões da grade (`--escala-press`, que vira 1 com movimento reduzido).
+      className="flex gap-3 rounded-lg border bg-card p-2.5 transition-[border-color,transform] duration-rapida ease-saida hover:border-primary/60 active:scale-[var(--escala-press)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <CreativeThumb
         src={c.thumb_url}
+        creativeId={c.id}
         format={c.display_format}
         alt={texto.slice(0, 60)}
         muted={!c.is_active}

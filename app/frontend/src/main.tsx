@@ -6,8 +6,9 @@ import { Toaster } from 'sonner'
 import App from './App'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
-// Inter variável servida pelo próprio app (funciona sem internet).
-import '@fontsource-variable/inter'
+import { MotionProvider } from '@/lib/motion'
+// Inter variável servida pelo próprio app (funciona sem internet). Só o subconjunto latino, declarado
+// no próprio index.css (o pacote inteiro trazia também cirílico, grego e vietnamita).
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -25,12 +26,14 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delayDuration={200}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-        <Toaster position="bottom-right" richColors closeButton theme="system" />
-      </TooltipProvider>
+      <MotionProvider>
+        <TooltipProvider delayDuration={200}>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+          <Toaster position="bottom-right" richColors closeButton theme="system" />
+        </TooltipProvider>
+      </MotionProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

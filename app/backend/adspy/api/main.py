@@ -39,7 +39,9 @@ async def http_error(request: Request, exc: StarletteHTTPException):
     # mensagens padrão do framework vêm em inglês: troca por português
     if not isinstance(detalhe, str) or detalhe in {"Not Found", "Method Not Allowed", ""}:
         detalhe = MENSAGENS_HTTP.get(exc.status_code, "Erro na requisição.")
-    return JSONResponse(status_code=exc.status_code, content={"detail": detalhe})
+    # campos extras do erro (ex.: `ai_error` dos erros de IA, ver api/routes/_ai_http.py)
+    extra = getattr(exc, "extra", None) or {}
+    return JSONResponse(status_code=exc.status_code, content={**extra, "detail": detalhe})
 
 
 @app.exception_handler(RequestValidationError)

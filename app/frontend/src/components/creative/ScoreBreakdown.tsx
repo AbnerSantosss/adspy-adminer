@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCreative } from '@/hooks/useCreatives'
 import { formatDateTime, formatNumber, SEM_DADO } from '@/lib/format'
+import { GrowBar, staggerDelay } from '@/lib/motion'
 import { CONFIANCA, temDecomposicao } from '@/lib/selos'
 import type { Confidence, ScoreBreakdownData } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -35,7 +36,7 @@ export function ScoreBreakdown({ breakdown, score, confidence, className }: Scor
       ) : null}
 
       <ul className="grid gap-2.5">
-        {sinais.map((s) => {
+        {sinais.map((s, i) => {
           const pct = s.weight > 0 ? Math.max(0, Math.min(100, (s.points / s.weight) * 100)) : 0
           return (
             <li key={s.key} className={cn(!s.available && 'text-muted-foreground')}>
@@ -53,9 +54,11 @@ export function ScoreBreakdown({ breakdown, score, confidence, className }: Scor
                 aria-valuenow={s.available ? s.points : 0}
                 aria-label={s.label}
               >
-                <div
-                  className={cn('h-full rounded-full', s.available ? 'bg-primary' : 'bg-transparent')}
-                  style={{ width: `${pct}%` }}
+                {/* Barras crescem em sequência (0,06 s entre elas, cascata ≤ 0,5 s). */}
+                <GrowBar
+                  className={cn('rounded-full', s.available ? 'bg-primary' : 'bg-transparent')}
+                  value={pct / 100}
+                  delay={staggerDelay(i, sinais.length)}
                 />
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground">

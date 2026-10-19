@@ -2,7 +2,8 @@
 
 Uso:
     python -m adspy.jobs.worker --queues collect
-    python -m adspy.jobs.worker --queues enrich,media,compute,analyze,ops --scheduler
+    python -m adspy.jobs.worker --queues media,compute,analyze,ops --scheduler
+    python -m adspy.jobs.worker --queues enrich
 """
 
 from __future__ import annotations

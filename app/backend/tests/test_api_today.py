@@ -250,7 +250,8 @@ def test_produtos_esquentando_com_e_sem_dados_de_ontem(client, db_session):
     assert itens[0]["delta_24h"] is not None and itens[0]["delta_24h"] > 0
     assert itens[1]["delta_24h"] is None
     assert set(itens[0]) == {
-        "id", "name", "image_url", "temperature", "band", "delta_24h", "ads_active"
+        "id", "name", "image_url", "main_creative", "temperature", "band", "delta_24h",
+        "ads_active",
     }
     assert itens[0]["name"] == subiu.title and itens[0]["ads_active"] == 4
 

@@ -346,7 +346,27 @@ def _promover(db, ids):
     return sorted(j.payload["creative_id"] for j in jobs(db, "fetch_media"))
 
 
-def test_promote_media_regras_de_selo_e_favorito_sem_watch(db_session, midia):
+@pytest.fixture
+def baixa_sozinho(db_session):
+    """Liga `media_policy.auto_download` (o padrão é desligado: só a capa, vídeo pelo play)."""
+    set_setting(db_session, "media_policy", {**mt.DEFAULT_MEDIA_POLICY, "auto_download": True})
+    db_session.commit()
+
+
+def test_promote_media_padrao_nao_baixa_nada_sozinho(db_session, midia):
+    """Padrão (18/10/2026): nenhum vídeo entra na fila sozinho, nem campeão nem favorito."""
+    pg = _page(db_session)
+    campeao = _creative(db_session, pg, "a", raw=raw_video(), badge="campeao")
+    favorito = _creative(db_session, pg, "b", raw=raw_video(), badge="teste", favorite=True)
+    assert _promover(db_session, [campeao.id, favorito.id]) == []
+    # política antiga gravada no banco, sem a chave: também vale desligado
+    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "teste",
+                                             "watch_full_media": True})
+    db_session.commit()
+    assert _promover(db_session, [campeao.id, favorito.id]) == []
+
+
+def test_promote_media_regras_de_selo_e_favorito_sem_watch(db_session, midia, baixa_sozinho):
     pg = _page(db_session)
     watch = _page(db_session, "watch", nome="W")
     teste = _creative(db_session, pg, "a", raw=raw_video(), badge="teste")
@@ -382,13 +402,14 @@ def test_promote_media_pagina_watch_so_baixa_tudo_com_watch_full_media(db_sessio
     campeao_watch = _creative(db_session, watch, "c", raw=raw_video(), badge="campeao")
     todos = [de_watch.id, avulso.id, campeao_watch.id]
 
-    # política antiga gravada no banco, sem a chave: vale desligado
-    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "validado"})
+    # política sem a chave `watch_full_media`: vale desligado
+    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "validado",
+                                             "auto_download": True})
     db_session.commit()
     assert _promover(db_session, todos) == [campeao_watch.id]
 
     set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "validado",
-                                             "watch_full_media": True})
+                                             "watch_full_media": True, "auto_download": True})
     db_session.commit()
     assert _promover(db_session, todos) == sorted([de_watch.id, campeao_watch.id])
 
@@ -398,16 +419,19 @@ def test_promote_media_usa_o_selo_minimo_da_configuracao(db_session, midia):
     validado = _creative(db_session, pg, "a", raw=raw_video(), badge="validado")
     ascensao = _creative(db_session, pg, "b", raw=raw_video(), badge="ascensao")
     campeao = _creative(db_session, pg, "c", raw=raw_video(), badge="campeao")
-    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "ascensao"})
+    set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "ascensao",
+                                             "auto_download": True})
     db_session.commit()
     assert _promover(db_session, [validado.id, ascensao.id, campeao.id]) == sorted(
         [ascensao.id, campeao.id])
 
 
-def test_promote_media_nao_repete_video_apagado_nem_link_expirado_igual(db_session, midia):
+def test_promote_media_nao_repete_video_apagado_nem_link_expirado_igual(
+    db_session, midia, baixa_sozinho
+):
     pg = _page(db_session, "watch")
     set_setting(db_session, "media_policy", {"max_gb": 50, "archive_min_badge": "validado",
-                                             "watch_full_media": True})
+                                             "watch_full_media": True, "auto_download": True})
     apagado = _creative(db_session, pg, "a", raw=raw_video(), badge="teste",
                         media_status="thumb")
     db_session.add(MediaAsset(creative_id=apagado.id, kind="video", position=0,
@@ -424,7 +448,9 @@ def test_promote_media_nao_repete_video_apagado_nem_link_expirado_igual(db_sessi
     assert _promover(db_session, [apagado.id, igual.id, novo.id]) == [novo.id]
 
 
-def test_promote_media_video_apagado_volta_quando_o_criativo_sobe_de_selo(db_session, midia):
+def test_promote_media_video_apagado_volta_quando_o_criativo_sobe_de_selo(
+    db_session, midia, baixa_sozinho
+):
     pg = _page(db_session)
     c = _creative(db_session, pg, "a", raw=raw_video(), badge="validado", media_status="thumb")
     db_session.add(MediaAsset(creative_id=c.id, kind="video", position=0,
@@ -453,6 +479,7 @@ def test_fetch_media_manual_baixa_qualquer_selo_e_fica_protegido_24h(db_session,
 
 
 def test_promote_media_reabre_miniatura_expirada_com_link_novo(db_session, midia):
+    # sem `auto_download` de propósito: a miniatura é reaberta mesmo com o vídeo desligado
     raw = raw_video(preview="https://cdn/novo-preview.jpg")
     c = _creative(db_session, _page(db_session), raw=raw, badge="teste", media_status="failed")
     a = MediaAsset(creative_id=c.id, kind="thumb", position=0, status="expired",
@@ -477,7 +504,7 @@ def test_promote_media_nao_mexe_na_miniatura_com_o_mesmo_link(db_session, midia)
     assert a.status == "expired" and jobs(db_session, "fetch_thumb") == []
 
 
-def test_handler_promote_media_registrado(db_session, midia):
+def test_handler_promote_media_registrado(db_session, midia, baixa_sozinho):
     c = _creative(db_session, _page(db_session), raw=raw_video(), badge="validado")
     assert handlers.HANDLERS["promote_media"] is mt.promote_media
     handlers.HANDLERS["promote_media"](db_session, {"creative_ids": [c.id]})
@@ -522,7 +549,7 @@ def test_nota_considera_replicacao_quando_ha_phash(db_session):
 
     pg = _page(db_session)
     sem = _creative(db_session, pg, "a")
-    com = _creative(db_session, pg, "b", media_phash="0" * 64, replicas=3)
+    com = _creative(db_session, pg, "b", media_phash="01" * 32, replicas=3)
     score_ids(db_session, [sem.id, com.id])
 
     def sinal(c):

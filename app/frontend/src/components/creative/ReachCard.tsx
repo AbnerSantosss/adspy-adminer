@@ -1,6 +1,7 @@
 import { CountryTag, CountryTags } from '@/components/common/CountryTag'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { countryName, formatActiveTime, formatNumber, SEM_DADO } from '@/lib/format'
+import { AnimatedNumber, GrowBar, staggerDelay } from '@/lib/motion'
 import type { ReachInfo } from '@/lib/types'
 
 function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
@@ -68,20 +69,22 @@ export function ReachCard({ reach }: { reach: ReachInfo | null | undefined }) {
           {eu && eu.total !== null ? (
             <>
               <p className="text-sm">
-                <strong className="tabular-nums">{formatNumber(eu.total)}</strong> pessoas alcançadas, somando{' '}
+                {/* Número herói do cartão: conta até o total; as barras dos países crescem em seguida. */}
+                <strong className="tabular-nums"><AnimatedNumber value={eu.total} /></strong> pessoas alcançadas, somando{' '}
                 {formatNumber(eu.ads)} {eu.ads === 1 ? 'anúncio' : 'anúncios'}.
               </p>
               {paisesEu.length ? (
                 <ul className="grid gap-1.5">
-                  {paisesEu.slice(0, 8).map(([pais, n]) => (
+                  {paisesEu.slice(0, 8).map(([pais, n], i, lista) => (
                     <li key={pais} className="grid grid-cols-[9rem_1fr_5rem] items-center gap-2 text-xs">
                       <span className="truncate" title={countryName(pais)}>
                         <CountryTag code={pais} withName />
                       </span>
                       <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-                        <span
-                          className="block h-full rounded-full bg-primary"
-                          style={{ width: `${maiorEu > 0 ? Math.max(2, Math.round((n / maiorEu) * 100)) : 0}%` }}
+                        <GrowBar
+                          className="rounded-full bg-primary"
+                          value={maiorEu > 0 ? Math.max(0.02, n / maiorEu) : 0}
+                          delay={0.2 + staggerDelay(i, lista.length)}
                         />
                       </span>
                       <span className="text-right tabular-nums">{formatNumber(n)}</span>

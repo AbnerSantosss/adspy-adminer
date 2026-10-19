@@ -605,3 +605,86 @@ Gravado em: 2026-10-11 10:05
 - **Apurado:** tarefa agendada `\binho` (criada em 11/10/2026 00:13, gatilho no boot, RunLevel Highest, sem descrição) executa `reg add HKCU\...\Run /v binho /d "cmd.exe /c start www.vengvenger.org"`, recriando a entrada que abre o site no login. O site responde 302 para `clladss.com` com código de afiliado (rede de anúncios) e pede permissão de notificações; sensorstechforum, cfoc.org, malware-guide e RegRun classificam como adware/spam de notificações. Nada foi aberto no navegador do usuário.
 - **Feito:** entrada `binho` do registro apagada pelo usuário (confirmado por PowerShell). A remoção da tarefa deu "Acesso negado" sem modo administrador. Backup em `registro/sessoes/2026-10-11_backup_HKCU_Run.reg`.
 - **Fica para o usuário:** `schtasks /Delete /TN binho /F` como administrador; revisar notificações do Chrome e Edge; verificação completa do Defender; desinstalar o que entrou em 10 ou 11/10. Detalhes e comando de conferência em [[estado-atual]], item 8 de "O que fica para você".
+
+## [2026-10-16] distribuicao | Instalador executável para passar o app a um amigo (Fable 5.1)
+- **Pedido:** "preciso criar um executável desse projeto; se eu passar pra um amigo, o executável deve ser capaz de verificar tudo o que precisa pra rodar, baixar e garantir o funcionamento."
+- **Feito:** pasta nova `app/installer/` com `instalador.py` (programa em Python, console em pt-BR), `empacotar.py` (monta o zip do app) e `build.ps1` (gera o `.exe` com PyInstaller num venv próprio). O `AdminerAbner.exe` (6,9 MB) embute backend, interface compilada, `db/`, ícone, compose e `.env.example`. Ao rodar: confere Windows 64 bits ≥ 22H2, RAM e disco; virtualização e WSL 2 (instala elevado e pede reinício com RunOnce); Docker Desktop (winget ou download oficial, instalação silenciosa); liga o Docker e espera; extrai o app em `%USERPROFILE%\AdminerAbner\app` sem tocar `.env` e `data/`; cria `.env` com senha aleatória e `COLLECTOR=meta_browser`; confere portas 8000 e 5455; `docker compose up -d --build`, `alembic upgrade head`, `adspy.seeds`; espera `/api/health`; liga o Docker com o Windows; atalho na área de trabalho; abre o navegador. Rodar de novo só confere, sobe e abre (serve de abridor). Opções `--conferir`, `--sem-subir`, `--sem-abrir`.
+- **Verificado:** build ok; `--conferir` e `--sem-subir` numa pasta de teste (extração de 188 arquivos, `.env` gerado, `docker compose config` válido, segunda execução idempotente, atalho antigo intacto). **Não testado:** instalar WSL/Docker em PC limpo e a primeira subida completa pelo `.exe` (só se prova no PC do amigo).
+- **Entregue:** `app/installer/dist/AdminerAbner.exe` (fora do git), página [[instalador-executavel]], link no [[index]], `.gitignore` com `.venv/`, `build/`, `dist/` do instalador, seção nova no `app/README.md`. Sem commit (o usuário não pediu).
+
+## [2026-10-18] operacao | Atalho consertado para o Docker Engine no WSL; banco zerado
+- **Pedido:** "rode o projeto, o atalho não funciona mais"; depois: a troca do Docker Desktop pelo Docker no WSL foi de propósito (memória), não restaurar o backup, banco novo, não armazenar coisas desnecessárias.
+- **Causa:** o Docker Desktop foi desinstalado em 17/10; `abrir.cmd` tentava abrir o executável dele e esperava para sempre. O volume `pgdata` do banco sumiu junto. O `docker` do Windows agora é `%USERPROFILE%\.local\bin\docker.cmd` → `wsl.exe -d Ubuntu -- docker`.
+- **Feito:** `app/abrir.cmd` reescrito (Docker no WSL, processo escondido que mantém o WSL vivo, `call docker`, CRLF, migração + seed a cada abertura); `app/fechar.cmd` + atalho "Fechar Adminer Abner" (`compose down` + `wsl --shutdown`); imagens reconstruídas; banco `adspy` recriado vazio com carga inicial (um restore interrompido pelo usuário chegou a rodar e foi desfeito); README atualizado; [[estado-atual]] atualizado.
+- **Entregue:** app no ar em http://127.0.0.1:8000 pelo atalho (saúde ok, 4 contêineres, 0 criativos, 238 palavras-chave). Sem commit.
+
+## [2026-10-18] midia+coleta | Vídeos apagados; vídeo só sob clique; varredura nova a cada abertura
+- **Pedido:** "pode apagar todos os vídeos, o que deve ser carregado é apenas a capa ou alguns segundos e não o vídeo todo, a não ser que eu clique em baixar"; "toda vez que o app abre uma nova varredura e análise deve ser feita para ter sempre coisas mais atualizadas".
+- **Feito:** 4.826 `.mp4` apagados de `app/data/media` (73,6 GB → 3,3 GB). Backend: `media_policy.auto_download` (bool, padrão `False`) em `DEFAULT_MEDIA_POLICY`, seeds e `settings_meta` ("Baixar vídeos sozinho", grupo Mídia); `promote_media_for` só enfileira `fetch_media` com a chave ligada (a miniatura continua sendo reaberta). `scheduler.tick/_enqueue_keywords/_enqueue_pages` ganharam `manual=`; rota `POST /ops/collect-now` (`CollectNowOut`) vence todos os alvos e enfileira como manual. `abrir.cmd` chama a rota após o `/api/health`. Banco vivo ajustado (chave gravada; 15 criativos `full` sem arquivo voltaram a `thumb`/`none`; 19 tarefas de roteiro/transcrição órfãs removidas). README e [[estado-atual]] atualizados.
+- **Testes:** novos `test_promote_media_padrao_nao_baixa_nada_sozinho`, `test_collect_now_poe_tudo_na_fila_como_manual_mesmo_fora_da_janela`, `test_collect_now_respeita_a_pausa_por_bloqueio`; os de promoção passaram a ligar a chave pela fixture `baixa_sozinho`. Conjunto afetado: 197 ok. Suíte completa no container: 1022 ok, 11 pulados. Ruff ok.
+- **Entregue:** app reiniciado com o código novo. Sem commit (o usuário não pediu).
+
+## [2026-10-18] operacao | Miniaturas órfãs e backups apagados; backup automático desligado
+- **Pedido:** "pode apagar as miniaturas antigas e os backups também, vc deve carregar quando se abre o app, só deixe salvo o que for pra esteira".
+- **Feito:** script de limpeza comparou `app/data/media` com `media_assets.path` (status ok) e apagou o que o banco não referencia: 93.973 arquivos (2,93 GB); 3.999 mantidos (156 MB). `app/data/backups` esvaziada (16 arquivos, 1,05 GB). Backend: `backup_time` vazio desliga o backup automático (`run_timed_tasks` pula; `settings_meta` aceita vazio só nessa chave; descrição atualizada); gravado vazio no banco vivo. README (seção de backup) e [[estado-atual]] atualizados.
+- **Testes:** 69 ok no conjunto afetado (test_scheduler_daily, test_api_settings, test_api_ops, test_seeds). Ruff ok (o único aviso é antigo, `tests/test_scheduler.py:330`).
+- **Entregue:** `app/data` com 0,6 GB (156 MB de mídia em uso + 464 MB do modelo de transcrição). Sem commit.
+
+## [2026-10-18] esteira | Anúncios novos sem nota/imagem: nota na frente da fila e worker só para páginas de venda
+- **Pedido:** "o sistema não carrega novos anúncios" / "em produtos quentes não aparece nota, imagens do produto e etc".
+- **Causa:** coleta normal (9.710 anúncios no dia), mas o `worker-geral` único drenava miniaturas (prio 20) e páginas de venda (prio 50) antes da nota (prio 60): 28 `score_creatives` parados desde 17:06 e 2.796 `enrich_landing` na fila. Sem nota não há Hoje nem ordem em Criativos; sem página de venda não há imagem/preço em Produtos quentes.
+- **Feito:** `SCORE_PRIORITY` 60 → 15 (`ingest/tasks.py`); `docker-compose.yml` ganhou `worker-enrich` (fila `enrich`, `image: adspy-worker-geral`, 768 MB) e `worker-geral` passou a `media,compute,analyze,ops --scheduler` (command no compose; CMD do Dockerfile ficou como estava). README (lista de serviços) e [[estado-atual]] atualizados. Banco vivo: nota e `rollup_day` pendentes reprioritizados e executados.
+- **Testes:** 151 ok (test_scoring, test_pause_proof, test_api_settings, test_scheduler_daily, test_queue, test_ingest). Ruff ok.
+- **Entregue:** Produtos quentes com nota, imagem, preço e temperatura; cinco contêineres no ar. Sem commit.
+
+## [2026-10-18] plano | Plano v4 — auditoria e plano técnico (inteligência de oportunidades)
+- **Pedido:** "execute o plano C:\Users\binho\Downloads\plano_mestre_inteligencia_anuncios_produtos.md"; "depois de conclui os relatorios execute o plano"; "pode seguir, depois cadastro a chave deixe em configurações na tela do app pronta pra receber".
+- **Feito:** 4 auditorias por subagentes Opus (só leitura): [[auditoria-arquitetura]], [[auditoria-filtros-produtos]], [[auditoria-ia]], [[auditoria-ux]]. Achado grave: phash todo zero agrupou miniaturas vazias e gerou 18 selos Campeão falsos. Plano técnico com contratos (migração 0005, configurações, funções puras, rotas, tarefas) e 6 tarefas: [[plano-v4-inteligencia-de-oportunidades]]. Bancos de teste `adspy_test_a..e` criados para subagentes em paralelo.
+- **Entregue:** relatórios e plano na wiki; execução iniciada (T0). Sem commit.
+
+## [2026-10-18] ux | Plano v4 — T3 UX base entregue
+- **Pedido:** execução do [[plano-v4-inteligencia-de-oportunidades]] (tarefa T3).
+- **Feito:** tokens de estado e movimento, reduced-motion que reduz, `motion@13.5.1` com LazyMotion e utilitários (FadeIn, Stagger, AnimatedNumber, ScoreBar, Collapse), `ErrorState` por tipo (api, ia, rede, parcial, insuficiente), `EmptyState` que ensina, `ResultState`, `SkeletonBlock` com 7 variantes, `AnaliseEmAndamento`, `FilterPending` nas listas, rótulos por tipo de tarefa no `JobButton`, emoji → ícone, Inter só latin. Detalhes e API em [[t3-ux-base]].
+- **Entregue:** `npx tsc --noEmit` ok. Sem commit.
+
+## [2026-10-18] backend | Plano v4 — T0 fundação entregue
+- **Pedido:** execução do [[plano-v4-inteligencia-de-oportunidades]] (tarefa T0).
+- **Feito:** migração 0005 (categorias, ruído, oportunidade, preço em BRL, `ai_results`, `campaign_results`, índices), configurações `pricing_defaults`/`fx_rates`/`opportunity_weights`/`opportunity_thresholds`/`priority_categories` com grupos na tela, pacote `pricing/` (CPA máximo, preço mínimo e recomendado, três cenários, custo ausente marcado estimado), phash vazio fora do agrupamento. Detalhes em [[t0-fundacao]].
+- **Entregue:** banco real na 0005; 16 selos Campeão falsos removidos; serviços reiniciados com o código novo. Testes 1044 ok, 11 pulados. Sem commit.
+
+## [2026-10-18] backend | Plano v4 — T1 oportunidade entregue
+- **Pedido:** execução do [[plano-v4-inteligencia-de-oportunidades]] (tarefa T1).
+- **Feito:** taxonomia com 15 categorias (prioritárias desempenho masculino, calvície, emagrecimento) e regras de ruído; Opportunity Score explicável (fatores, subiu/baixou, confiança, sinal × comprovada); adequação ao Brasil, saturação e risco regulatório; veredito e resumo por regra; tarefas `classify_categories` e `score_opportunities` encadeadas na ingestão, no rollup e no rescore; rotas `/products/recommended`, `/products/{id}/opportunity`, `/products/{id}/pricing`, `/pricing/simulate`, `/campaign-results`; filtros novos em produtos e criativos. Detalhes em [[t1-oportunidade]].
+- **Entregue:** banco real classificado e pontuado (ruído 32,8%; 111 produtos ≥ 55; nenhum ≥ 70 por falta de histórico). Testes 1293 ok, 11 pulados. Sem commit.
+
+## [2026-10-18] backend+frontend | Plano v4 — T2 IA entregue
+- **Pedido:** execução do [[plano-v4-inteligencia-de-oportunidades]] (tarefa T2); usuário pediu a tela de Configurações pronta para receber a chave.
+- **Feito:** camada de fornecedores plugável (DeepSeek, muapi, compatível com OpenAI, Ollama), erros específicos (chave, saldo, teto, desligada, rede), teto de gasto atômico, tarefas de IA sob demanda (veredito, resumo executivo, traduzir e adaptar) com cache por versão do prompt, anatomia v2, tela de IA nas Configurações reescrita. Corrigido vazamento da chave em `jobs.last_error`. Detalhes em [[t2-ia]].
+- **Entregue:** testes 1293 ok, 11 pulados; ruff e tsc limpos. Sem commit.
+
+## [2026-10-18] frontend | Plano v4 — T4 telas entregue
+- **Pedido:** execução do [[plano-v4-inteligencia-de-oportunidades]] (tarefa T4).
+- **Feito:** página Recomendados com filtros e painel lateral; blocos de oportunidade, veredito (regra + IA), resumo executivo, precificação e resultados de campanha no produto; traduzir e adaptar no criativo; categoria e nota nos cartões; filtros novos em Produtos e Criativos. Detalhes em [[t4-telas]].
+- **Entregue:** tsc/eslint limpos, build ok (bundle principal 79 kB gzip). Sem commit.
+
+## [2026-10-18] backend+frontend | Miniaturas sob demanda em todas as telas
+- **Pedido:** "é importante que tenham as imagens em tudo pelo menos as miniaturas" e "não precisa carregar todos os anuncios de uma só vez [...] alguns anuncios por tela do usuario para não pesar".
+- **Feito:** rota `POST /api/media/thumbs/ensure` (até 60 ids, sem duplicar fila), hook `useEnsureThumb` que só pede as miniaturas visíveis na tela, capa do produto sem imagem vinda do melhor criativo. Detalhes em [[miniaturas-sob-demanda]].
+- **Entregue:** suíte 1303 ok, 11 pulados; ruff, tsc, eslint e build ok; testado no banco real. Sem commit.
+
+## [2026-10-18] wiki | Estudo de movimento Hyperframes/Dubra Frame
+- **Pedido:** "não esqueça de utilizar o hyperframes para animar e deixar o projeto mais moderno".
+- **Feito:** especificação por tela com regras, primitivas e 3 lotes em [[movimento-hyperframes]]. Achado: o `domAnimation` não inclui `layout`/`layoutId`; o indicador de aba vai ser feito com transform medido.
+- **Entregue:** etapa 1 concluída; etapa 2 (aplicar no código) iniciada.
+
+## [2026-10-18] frontend | Animações Hyperframes/Dubra Frame aplicadas
+- **Pedido:** "não esqueça de utilizar o hyperframes para animar e deixar o projeto mais moderno" (referências Hyperframes e Dubra Frame).
+- **Feito:** 3 lotes da [[movimento-hyperframes]]: (1) base — tokens de saída, transição de rota, janelas/menus/dicas que fecham animando, botão que reage ao clique, indicador de aba; (2) listas e cartões — entrada em cascata curta, troca esqueleto → conteúdo, `JobButton` com brilho só enquanto há tarefa e check ao terminar; (3) dados ao vivo — números que contam, barras que crescem, gráficos que entram ao aparecer, "ao vivo" no indicador de coleta, progresso de IA. Movimento reduzido respeitado. Detalhes e desvios em [[movimento-aplicado]].
+- **Ajustes do orquestrador:** `JobButton` só mostra o check de "terminou" em tarefa acompanhada por fora quando quem chama informa que não falhou; título do topo corrigido para Recomendados e Página do anunciante (aparecia "Visão geral").
+- **Entregue:** tsc ok, eslint 0 erros, build ok; bundle +3,9 kB gzip, sem dependência nova; Recomendados, Produto, Visão geral e Criativo conferidos no navegador sem erro no console. Sem commit.
+
+## [2026-10-18] app+wiki | Plano v4 — T5 revisão final concluída
+- **Pedido:** execução do [[plano-v4-inteligencia-de-oportunidades]] (tarefa T5: revisão, testes e documentação).
+- **Feito:** suíte completa (1303 ok, 11 pulados), ruff, tsc, eslint e build; conferência no navegador de Recomendados, Produto, Criativos, Visão geral e miniaturas sob demanda; correções de rótulo (cenários de preço, anunciantes, título do topo, check do `JobButton`); README com fornecedores de IA novos e a seção "Recomendados e nota de oportunidade"; links das entregas no [[index]].
+- **Calibração da nota:** mantida. Nenhum produto passa de 70 porque só há 1 dia de histórico (crescimento e recorrência zerados); a nota sobe sozinha com os dias de coleta. Rever depois de ~1 semana.
+- **Entregue:** plano v4 executado de T0 a T5. Sem commit (aguarda pedido do usuário).

@@ -41,6 +41,7 @@ function Item({ c, atual }: { c: CreativeListItem; atual: boolean }) {
     >
       <CreativeThumb
         src={c.thumb_url}
+        creativeId={c.id}
         format={c.display_format}
         alt={texto.slice(0, 60)}
         muted={!c.is_active}

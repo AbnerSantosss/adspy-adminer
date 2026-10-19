@@ -62,7 +62,7 @@ export function TranscriptTab({
         action={
           <JobButton
             busy={transcrevendo}
-            queuedLabel={transcrevendo ? 'Processando…' : 'Na fila…'}
+            kind="transcribe"
             disabled={!temVideoArquivado || enfileirando}
             title={temVideoArquivado ? undefined : 'Baixe o vídeo antes de transcrever.'}
             onRun={onTranscrever}

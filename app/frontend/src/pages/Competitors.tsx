@@ -12,6 +12,7 @@ import { useCompetitors, useCreateCompetitor } from '@/hooks/useCompetitors'
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import type { Competitor } from '@/lib/types'
+import { SkeletonSwap, Stagger } from '@/lib/motion'
 
 function Numero({ rotulo, valor }: { rotulo: string; valor: number | null }) {
   return (
@@ -79,28 +80,35 @@ export default function Competitors() {
         actions={botaoNovo}
       />
 
-      {isError ? (
-        <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
-      ) : isPending ? (
-        <div className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} className="h-36 w-full" />
-          ))}
-        </div>
-      ) : (data.items ?? []).length === 0 ? (
-        <EmptyState
-          icon={Eye}
-          title="Nenhum concorrente cadastrado"
-          description="Cadastre um concorrente e adicione as páginas dele. O sistema passa a coletar tudo o que elas anunciam e mostra o que mudou a cada dia."
-          action={botaoNovo}
-        />
-      ) : (
-        <div className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-3">
-          {data.items.map((c) => (
-            <CartaoConcorrente key={c.id} c={c} />
-          ))}
-        </div>
-      )}
+      <SkeletonSwap
+        loading={isPending}
+        skeleton={
+          <div className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }, (_, i) => (
+              <Skeleton key={i} className="h-36 w-full" />
+            ))}
+          </div>
+        }
+      >
+        {() =>
+          isError ? (
+            <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
+          ) : !data ? null : (data.items ?? []).length === 0 ? (
+            <EmptyState
+              icon={Eye}
+              title="Nenhum concorrente cadastrado"
+              description="Cadastre um concorrente e adicione as páginas dele. O sistema passa a coletar tudo o que elas anunciam e mostra o que mudou a cada dia."
+              action={botaoNovo}
+            />
+          ) : (
+            <Stagger className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-3" itemClassName="grid min-w-0">
+              {data.items.map((c) => (
+                <CartaoConcorrente key={c.id} c={c} />
+              ))}
+            </Stagger>
+          )
+        }
+      </SkeletonSwap>
 
       <CompetitorDialog
         open={aberto}
