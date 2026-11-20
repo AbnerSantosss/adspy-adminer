@@ -822,4 +822,4 @@ Gravado em: 2026-10-11 10:05
   - suíte completa: 1.676 testes ok e 11 pulados (4 min 50 s);
   - `MinerusAds.exe` com 8,3 MB, testado numa pasta temporária, e a escolha da pasta conferida em 4 casos;
   - wiki com 0 links quebrados e 0 páginas órfãs.
-  - Sem commit.
+  - Commit `21ce665` enviado ao GitHub, depois de conferir que o repositório continua privado.

@@ -44,7 +44,7 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
   - `MinerusAds.exe` gerado (8,3 MB) e testado numa pasta temporária;
   - escolha da pasta conferida em 4 casos.
 - **Banco de testes:** o `adspy_test` não existia neste Docker e foi recriado com o comando de `app/db/init/01-test-db.sql`. O banco real está intacto, com 120.391 criativos. Sobraram `adspy_test_a` a `adspy_test_e`, de testes paralelos antigos; podem ser apagados quando você quiser.
-- **Sem commit** (commit e push só quando o usuário pedir).
+- **Commit e push feitos** (20/11/2026, `21ce665`; repositório conferido como privado antes do envio).
 
 ## Onde parou (19/11/2026)
 
