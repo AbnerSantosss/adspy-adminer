@@ -35,10 +35,10 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 - **Artes:** 4 ilustrações geradas pela muapi, uma por destaque do banner. Custaram R$ 1,42 (US$ 0,24; dólar R$ 5,9351 em 19/11/2026 18:08).
 - **Verificado:** build ok, lint com 0 erros. No navegador: temas escuro e claro, telas `/`, `/criativos`, `/produtos` e `/coleta`, e celular com 390 px.
 - **Pendências:**
-- **Chave da muapi no registro da sessão:** o registro automático gravou o pedido de 19/11 na íntegra, com a chave, em `registro/sessoes/2026-11-19_2106_7501b202.md`. Esse arquivo não está no `.gitignore` e a pasta `registro/` vai para o GitHub. Antes de qualquer commit, trocar a chave por `[chave removida]` nesse arquivo (só com a sua autorização, porque a regra é não reescrever registros) ou gerar uma chave nova na muapi.
+- **Chave da muapi no registro da sessão:** o registro `registro/sessoes/2026-11-19_2106_7501b202.md` guarda a chave e subiu ao GitHub em 19/11/2026 com o aval do usuário, porque o repositório é privado (conferido: `PRIVATE`). Se o repositório for aberto um dia, ou alguém de fora ganhar acesso, gerar antes uma chave nova na muapi.
   - Imagens antigas sem uso (grafite com cobre) podem ser apagadas quando você quiser.
   - E-mails, atalho e instalador ainda dizem "Adminer Abner".
-- **Commit e push feitos** (19/11/2026): rebranding + Plano v5 no `main` e no GitHub. A wiki foi conferida: 0 links quebrados e 0 páginas órfãs. Ficou fora do commit o registro desta sessão, `registro/sessoes/2026-11-19_2106_7501b202.md`, por causa da chave da muapi.
+- **Commit e push feitos** (19/11/2026): rebranding + Plano v5 no `main` e no GitHub. A wiki foi conferida: 0 links quebrados e 0 páginas órfãs. O registro desta sessão subiu num segundo commit, com o aval do usuário e com o repositório privado.
 
 ## Onde parou (23/10/2026)
 
@@ -264,7 +264,7 @@ Commit e push: **feitos** em 11/10/2026 à tarde (trabalho da manhã + limpezas 
 11. **Observar Coleta → Execuções nos próximos dias:** no início da janela (08:00) deve aparecer 1 execução de cada país ativo antes das demais; nenhum país zerado; total do dia perto de 15.000. Se uma mesma palavra aparecer executada duas vezes pela mesma tarefa, é reenfileiramento após reinício do worker (`queue.requeue_stuck`), problema separado.
 
 15. **Minerus Ads (19/11/2026):** ver [[identidade-visual-minerus]].
-    - **Chave da muapi no registro da sessão:** o registro automático gravou o pedido de 19/11 na íntegra, com a chave, em `registro/sessoes/2026-11-19_2106_7501b202.md`. Esse arquivo não está no `.gitignore` e a pasta `registro/` vai para o GitHub. Antes de qualquer commit, trocar a chave por `[chave removida]` nesse arquivo (só com a sua autorização, porque a regra é não reescrever registros) ou gerar uma chave nova na muapi.
+    - **Chave da muapi no registro da sessão:** o registro `registro/sessoes/2026-11-19_2106_7501b202.md` guarda a chave e subiu ao GitHub em 19/11/2026 com o aval do usuário, porque o repositório é privado (conferido: `PRIVATE`). Se o repositório for aberto um dia, ou alguém de fora ganhar acesso, gerar antes uma chave nova na muapi.
     - Imagens antigas sem uso (grafite com cobre) podem ser apagadas quando você quiser.
     - E-mails, atalho e instalador ainda dizem "Adminer Abner".
 

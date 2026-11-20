@@ -798,3 +798,11 @@ Gravado em: 2026-10-11 10:05
   - Resultado: 0 links quebrados, 0 páginas órfãs, todas as páginas citadas no [[index]].
 - **Commit:** o rebranding Minerus Ads e o Plano v5 (nichos sensíveis, [[plano-v5-nichos-sensiveis]]), que ainda não estavam no git, foram para o `main` e para o GitHub.
 - **Fora do commit, de propósito:** `registro/sessoes/2026-11-19_2106_7501b202.md`, que tem a chave da muapi gravada pelo registro automático. Entra quando a chave for tirada do arquivo (com a autorização do usuário) ou trocada na muapi.
+
+## [2026-11-19] git | Registro da sessão de 19/11 enviado (repositório privado)
+- **Pedido:** "pode subir, só se estiver com o repor privado".
+- **Feito:**
+  - Conferido que o repositório `AbnerSantosss/adspy-adminer` é privado: o `gh` responde `PRIVATE` e o acesso sem login dá 404.
+  - Enviado o registro `registro/sessoes/2026-11-19_2106_7501b202.md`, que tinha ficado fora do commit anterior. Ele contém a chave da muapi.
+- **Pendente:** se o repositório for aberto, gerar antes uma chave nova na muapi. Ver [[estado-atual]].
+- **Entregue:** commit no `main`, enviado ao GitHub.
