@@ -21,23 +21,36 @@
 - tarefas com horário (`send_digest` só com SMTP, `backup_db`): uma vez por dia civil, quando o
   horário configurado passa (`digest_time`, `backup_time`); PC desligado na hora = roda ao ligar;
 - `rollup_day` do dia corrente também a cada 60 min (chave `rollup_hourly_last_run`), para as
-  estatísticas e a temperatura refletirem as coletas feitas durante o dia.
+  estatísticas e a temperatura refletirem as coletas feitas durante o dia;
+- coleta dos nichos sensíveis (plano v5 §2.2): uma fatia própria do orçamento
+  (`sensitive_collect.daily_share_pct`, padrão 35%) dividida pelos grupos de mercado com os pesos
+  de `sensitive_collect.market_weights`. Entram nela as palavras com nicho sensível que não são
+  manuais (`sens_niche` preenchido e `source <> 'manual'`) e as páginas da bola de neve sensível
+  (`tracking = 'auto'` com `sens_promoted_at`), estas com no máximo metade da fatia do grupo.
+  Piso próprio: BR e US têm uma coleta por dia de cada nicho prioritário
+  (`priority_categories`); os outros países de `sensitive_countries`, uma por dia, alternando
+  esses nichos. O que a coleta sensível não vai usar no dia volta para a geral. Com a coleta
+  sensível desligada, ou sem palavras e páginas sensíveis, tudo funciona como antes;
+- `sensitive_keywords_sync` (fila `ops`) junto das diárias, quando há léxico ou palavras sensíveis.
 """
 
 from __future__ import annotations
 
+import copy
 import logging
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from adspy.config import settings
 from adspy.jobs import queue
 from adspy.markets import DEFAULT_MARKET_WEIGHTS, GROUPS, group_of, normalize_country
-from adspy.models import CollectRun, Job, Keyword, Page, Setting
+from adspy.models import Ad, CollectRun, Job, Keyword, LexiconTerm, Page, Setting
+from adspy.seeds.data import SETTINGS_DEFAULTS_STATIC
 
 log = logging.getLogger(__name__)
 
@@ -267,74 +280,699 @@ def get_market_weights(session: Session) -> dict[str, float]:
     return pesos
 
 
-def market_budgets(session: Session) -> dict[str, int]:
-    """Anúncios por dia que cada grupo pode ler: orçamento diário × peso ÷ soma dos pesos."""
+def market_budgets(session: Session, budget: int | None = None) -> dict[str, int]:
+    """Anúncios por dia que cada grupo pode ler: orçamento × peso ÷ soma dos pesos.
+
+    Sem `budget`, divide o orçamento diário inteiro (é o que a tela de execuções mostra). O
+    agendador passa só a parte da coleta geral: o orçamento menos o que a coleta sensível vai
+    usar no dia (`SensitivePlan.total_need`).
+    """
     pesos = get_market_weights(session)
     total = sum(pesos.values())
-    orcamento = get_daily_budget(session)
+    orcamento = get_daily_budget(session) if budget is None else max(0, int(budget))
     if total <= 0:  # tudo zerado: divide por igual em vez de parar a coleta
         return {g: orcamento // len(GROUPS) for g in GROUPS}
     return {g: int(orcamento * pesos[g] / total) for g in GROUPS}
 
 
-def market_usage_today(session: Session, now: datetime | None = None) -> dict[str, int]:
-    """Anúncios lidos hoje pelas coletas de palavra-chave, somados por grupo de mercado."""
+# --------------------------------------------------------------------------- coleta sensível
+
+SENSITIVE_COLLECT_KEY = "sensitive_collect"
+SENSITIVE_COUNTRIES_KEY = "sensitive_countries"
+PRIORITY_NICHES_KEY = "priority_categories"
+SENSITIVE_PAGE_SHARE = 0.5  # páginas sensíveis: no máximo metade da fatia sensível do grupo
+SENSITIVE_PAGE_FACTOR = 1.5  # max_ads da página sensível = anúncios ativos vistos × 1,5...
+SENSITIVE_PAGE_MAX_ADS = (50, 300)  # ...entre 50 e 300
+
+
+def _is_number(valor: object) -> bool:
+    return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+
+
+def _sensitive_defaults() -> dict:
+    return copy.deepcopy(SETTINGS_DEFAULTS_STATIC.get(SENSITIVE_COLLECT_KEY) or {})
+
+
+def get_sensitive_config(session: Session) -> dict:
+    """`sensitive_collect` mesclado com os padrões da semente, mais `countries` e `priority`.
+
+    Valor de tipo errado na tabela cai no padrão (um número digitado como texto não derruba o
+    agendador). `countries` vem de `sensitive_countries` (códigos normalizados, sem repetição)
+    e `priority` de `priority_categories` (os nichos prioritários do piso).
+    """
+    padrao = _sensitive_defaults()
+    cfg: dict = dict(padrao)
+    valor = get_setting(session, SENSITIVE_COLLECT_KEY)
+    if isinstance(valor, dict):
+        for chave, v in valor.items():
+            base = padrao.get(chave)
+            if chave not in padrao:
+                cfg[chave] = v
+            elif isinstance(base, bool):
+                if isinstance(v, bool):
+                    cfg[chave] = v
+            elif _is_number(base):
+                if _is_number(v):
+                    cfg[chave] = v
+            elif isinstance(base, dict):
+                if isinstance(v, dict):
+                    cfg[chave] = {**base, **{k: x for k, x in v.items() if _is_number(x)}}
+            elif isinstance(base, list):
+                if isinstance(v, list):
+                    cfg[chave] = list(v)
+            else:
+                cfg[chave] = v
+    cfg["enabled"] = bool(cfg.get("enabled", False))
+    cfg["daily_share_pct"] = min(100.0, max(0.0, float(cfg.get("daily_share_pct") or 0)))
+
+    paises = get_setting(session, SENSITIVE_COUNTRIES_KEY)
+    if not isinstance(paises, list):
+        paises = list(SETTINGS_DEFAULTS_STATIC.get(SENSITIVE_COUNTRIES_KEY) or [])
+    codigos: list[str] = []
+    for p in paises:
+        c = normalize_country(p) if isinstance(p, str) else ""
+        if c and c not in codigos:
+            codigos.append(c)
+    cfg["countries"] = codigos
+
+    nichos = get_setting(session, PRIORITY_NICHES_KEY)
+    if not isinstance(nichos, list):
+        nichos = list(SETTINGS_DEFAULTS_STATIC.get(PRIORITY_NICHES_KEY) or [])
+    cfg["priority"] = list(dict.fromkeys(n for n in nichos if isinstance(n, str) and n))
+    return cfg
+
+
+def sensitive_int(cfg: dict, key: str, minimum: int = 0) -> int:
+    """Inteiro de `sensitive_collect` (padrão da semente se o valor não for número)."""
+    padrao = _sensitive_defaults().get(key, minimum)
+    valor = cfg.get(key, padrao)
+    if not _is_number(valor):
+        valor = padrao if _is_number(padrao) else minimum
+    return max(minimum, int(valor))
+
+
+def sensitive_keyword_clause():
+    """Palavra da coleta sensível: tem nicho sensível e não é manual (manuais ficam na geral)."""
+    return and_(Keyword.sens_niche.is_not(None), Keyword.source != "manual")
+
+
+def general_keyword_clause():
+    """Palavra da coleta geral: sem nicho sensível, ou cadastrada à mão pelo usuário."""
+    return or_(Keyword.sens_niche.is_(None), Keyword.source == "manual")
+
+
+def sensitive_page_clause():
+    """Página da bola de neve sensível: `auto` promovida por anúncios sensíveis."""
+    return and_(Page.tracking == "auto", Page.sens_promoted_at.is_not(None))
+
+
+def keyword_available_clause(now: datetime, cfg: dict):
+    """Palavra sem poda automática, ou podada há `prune_retry_days` (volta para um reteste)."""
+    retry = timedelta(days=sensitive_int(cfg, "prune_retry_days", 1))
+    return or_(Keyword.auto_paused_at.is_(None), Keyword.auto_paused_at <= now - retry)
+
+
+def job_max_ads(keyword_max_ads: int | None, payload_max_ads: object = None) -> int:
+    """Anúncios que uma tarefa de palavra-chave lê: o `max_ads` da palavra, ou o teto da tarefa
+    (`payload.max_ads`, usado pelo piso sensível) se for menor."""
+    base = max(0, int(keyword_max_ads or 0))
+    if _is_number(payload_max_ads) and int(payload_max_ads) > 0:
+        teto = int(payload_max_ads)
+        return min(base, teto) if base else teto
+    return base
+
+
+def sensitive_page_max_ads_many(session: Session, page_ids) -> dict[int, int]:
+    """`max_ads` da coleta de cada página sensível: anúncios ativos vistos × 1,5, entre 50 e 300."""
+    ids = sorted({int(i) for i in page_ids})
+    if not ids:
+        return {}
+    ativos = {
+        int(pid): int(n)
+        for pid, n in session.execute(
+            select(Ad.page_id, func.count())
+            .where(Ad.page_id.in_(ids), Ad.is_active.is_(True))
+            .group_by(Ad.page_id)
+        )
+    }
+    minimo, maximo = SENSITIVE_PAGE_MAX_ADS
+    return {
+        i: min(maximo, max(minimo, math.ceil(ativos.get(i, 0) * SENSITIVE_PAGE_FACTOR)))
+        for i in ids
+    }
+
+
+def sensitive_page_max_ads(session: Session, page_id: int) -> int:
+    return sensitive_page_max_ads_many(session, [page_id])[int(page_id)]
+
+
+def sensitive_budgets(
+    session: Session, cfg: dict | None = None, budget: int | None = None
+) -> dict[str, int]:
+    """Fatia sensível de cada grupo: orçamento × `daily_share_pct` × peso ÷ soma dos pesos.
+
+    Com 15 000 e os padrões: 5 250 no total, BR 2 100, US 1 050, latam 1 050, Europa 787 e
+    outros 262. Coleta sensível desligada = tudo zero.
+    """
+    cfg = cfg if cfg is not None else get_sensitive_config(session)
+    if not cfg["enabled"]:
+        return dict.fromkeys(GROUPS, 0)
+    orcamento = get_daily_budget(session) if budget is None else max(0, int(budget))
+    total = int(orcamento * cfg["daily_share_pct"] / 100)
+    pesos_cfg = cfg.get("market_weights") if isinstance(cfg.get("market_weights"), dict) else {}
+    pesos = {
+        g: max(0.0, float(pesos_cfg[g])) if _is_number(pesos_cfg.get(g)) else 0.0 for g in GROUPS
+    }
+    soma = sum(pesos.values())
+    if soma <= 0:
+        return {g: total // len(GROUPS) for g in GROUPS}
+    return {g: int(total * pesos[g] / soma) for g in GROUPS}
+
+
+# --------------------------------------------------------------------------- uso do dia
+
+
+def _today_clause(now: datetime | None):
     tz = get_tz()
     inicio, fim = _day_bounds(local_day(now, tz), tz)
+    return and_(CollectRun.started_at >= inicio, CollectRun.started_at < fim)
+
+
+def _end_of_day(now: datetime) -> datetime:
+    tz = get_tz()
+    return _day_bounds(local_day(now, tz), tz)[1]
+
+
+def market_usage_today(
+    session: Session, now: datetime | None = None, *, sensitive: bool | None = None
+) -> dict[str, int]:
+    """Anúncios lidos hoje, somados por grupo de mercado.
+
+    `sensitive=None` (padrão, o que a tela mostra): todas as coletas de palavra-chave.
+    `False`: só as palavras da coleta geral. `True`: palavras E páginas da coleta sensível.
+    """
+    stmt = select(CollectRun.country, func.coalesce(func.sum(CollectRun.ads_seen), 0)).where(
+        _today_clause(now)
+    )
+    if sensitive is None:
+        stmt = stmt.where(CollectRun.keyword_id.is_not(None))
+    elif sensitive is False:
+        stmt = stmt.join(Keyword, Keyword.id == CollectRun.keyword_id).where(
+            general_keyword_clause()
+        )
+    else:
+        stmt = (
+            stmt.outerjoin(Keyword, Keyword.id == CollectRun.keyword_id)
+            .outerjoin(Page, Page.id == CollectRun.page_id)
+            .where(
+                or_(
+                    and_(Keyword.id.is_not(None), sensitive_keyword_clause()),
+                    and_(Page.id.is_not(None), sensitive_page_clause()),
+                )
+            )
+        )
+    uso = dict.fromkeys(GROUPS, 0)
+    for pais, lidos in session.execute(stmt.group_by(CollectRun.country)):
+        uso[group_of(pais)] += int(lidos)
+    return uso
+
+
+def _sensitive_page_usage_today(session: Session, now: datetime) -> dict[str, int]:
+    """Anúncios lidos hoje pelas páginas da bola de neve sensível, por grupo."""
     uso = dict.fromkeys(GROUPS, 0)
     for pais, lidos in session.execute(
         select(CollectRun.country, func.coalesce(func.sum(CollectRun.ads_seen), 0))
-        .where(
-            CollectRun.keyword_id.is_not(None),
-            CollectRun.started_at >= inicio,
-            CollectRun.started_at < fim,
-        )
+        .join(Page, Page.id == CollectRun.page_id)
+        .where(_today_clause(now), sensitive_page_clause())
         .group_by(CollectRun.country)
     ):
         uso[group_of(pais)] += int(lidos)
     return uso
 
 
-def _queued_keywords(session: Session) -> list[tuple[str, int]]:
-    """(país, max_ads) de cada tarefa de palavra-chave que ainda está na fila ou rodando."""
-    ids = [
-        int(v)
-        for v in session.execute(
-            select(Job.payload["keyword_id"].as_string()).where(
-                Job.kind == "collect_keyword", Job.status.in_(("pending", "running"))
+@dataclass(frozen=True)
+class QueuedCollect:
+    """Uma coleta na fila ou rodando: país, custo (anúncios), se é sensível e o nicho."""
+
+    country: str
+    cost: int
+    sensitive: bool = False
+    niche: str | None = None
+
+
+def _int_or_none(valor: object) -> int | None:
+    if isinstance(valor, bool):
+        return None
+    try:
+        return int(valor)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _queued_keywords(session: Session) -> list[QueuedCollect]:
+    """Tarefas de palavra-chave na fila ou rodando (custo = `job_max_ads`)."""
+    pedidos: list[tuple[int, object]] = []
+    for payload in session.execute(
+        select(Job.payload).where(
+            Job.kind == "collect_keyword", Job.status.in_(("pending", "running"))
+        )
+    ).scalars():
+        if not isinstance(payload, dict):
+            continue
+        kid = _int_or_none(payload.get("keyword_id"))
+        if kid is not None:
+            pedidos.append((kid, payload.get("max_ads")))
+    if not pedidos:
+        return []
+    por_id = {
+        row.id: row
+        for row in session.execute(
+            select(
+                Keyword.id, Keyword.country, Keyword.max_ads, Keyword.sens_niche, Keyword.source
+            ).where(Keyword.id.in_({k for k, _ in pedidos}))
+        )
+    }
+    fila: list[QueuedCollect] = []
+    for kid, teto in pedidos:
+        row = por_id.get(kid)
+        if row is None:
+            continue
+        sensivel = row.sens_niche is not None and row.source != "manual"
+        fila.append(
+            QueuedCollect(
+                normalize_country(row.country),
+                job_max_ads(row.max_ads, teto),
+                sensivel,
+                row.sens_niche if sensivel else None,
             )
-        ).scalars()
-        if v and str(v).isdigit()
+        )
+    return fila
+
+
+def _queued_sensitive_pages(session: Session) -> list[QueuedCollect]:
+    """Coletas de página sensível na fila ou rodando (custo = `sensitive_page_max_ads`)."""
+    ids = [
+        i
+        for i in (
+            _int_or_none(p.get("page_id")) if isinstance(p, dict) else None
+            for p in session.execute(
+                select(Job.payload).where(
+                    Job.kind == "collect_page", Job.status.in_(("pending", "running"))
+                )
+            ).scalars()
+        )
+        if i is not None
     ]
     if not ids:
         return []
-    por_id = {
-        kid: (normalize_country(pais), int(max_ads or 0))
-        for kid, pais, max_ads in session.execute(
-            select(Keyword.id, Keyword.country, Keyword.max_ads).where(Keyword.id.in_(ids))
+    paises = {
+        pid: normalize_country(pais or "BR")
+        for pid, pais in session.execute(
+            select(Page.id, Page.home_country).where(Page.id.in_(ids), sensitive_page_clause())
         )
     }
-    return [por_id[i] for i in ids if i in por_id]
+    custos = sensitive_page_max_ads_many(session, paises)
+    return [QueuedCollect(paises[i], custos[i], True) for i in ids if i in paises]
 
 
-def _keyword_runs_today(session: Session, now: datetime) -> dict[str, int]:
-    """Coletas de palavra-chave que terminaram hoje (ok ou parcial), contadas por país."""
-    tz = get_tz()
-    inicio, fim = _day_bounds(local_day(now, tz), tz)
-    vez: dict[str, int] = {}
-    for pais, n in session.execute(
-        select(CollectRun.country, func.count())
-        .where(
-            CollectRun.keyword_id.is_not(None),
-            CollectRun.status.in_(("ok", "partial")),
-            CollectRun.started_at >= inicio,
-            CollectRun.started_at < fim,
+def _keyword_runs_today(
+    session: Session, now: datetime, *, sensitive: bool | None = None
+) -> dict[str, int]:
+    """Coletas de palavra-chave que terminaram hoje (ok ou parcial), contadas por país.
+
+    `sensitive=False` conta só as da coleta geral; `True`, só as da sensível.
+    """
+    stmt = select(CollectRun.country, func.count()).where(
+        CollectRun.keyword_id.is_not(None),
+        CollectRun.status.in_(("ok", "partial")),
+        _today_clause(now),
+    )
+    if sensitive is not None:
+        stmt = stmt.join(Keyword, Keyword.id == CollectRun.keyword_id).where(
+            sensitive_keyword_clause() if sensitive else general_keyword_clause()
         )
-        .group_by(CollectRun.country)
-    ):
+    vez: dict[str, int] = {}
+    for pais, n in session.execute(stmt.group_by(CollectRun.country)):
         c = normalize_country(pais)
         vez[c] = vez.get(c, 0) + int(n)
     return vez
+
+
+def _sensitive_runs_today(session: Session, now: datetime) -> dict[tuple[str, str], int]:
+    """Coletas sensíveis de palavra-chave terminadas hoje (ok ou parcial) por (país, nicho)."""
+    feitos: dict[tuple[str, str], int] = {}
+    for pais, nicho, n in session.execute(
+        select(CollectRun.country, Keyword.sens_niche, func.count())
+        .join(Keyword, Keyword.id == CollectRun.keyword_id)
+        .where(
+            CollectRun.status.in_(("ok", "partial")),
+            _today_clause(now),
+            sensitive_keyword_clause(),
+        )
+        .group_by(CollectRun.country, Keyword.sens_niche)
+    ):
+        chave = (normalize_country(pais), nicho)
+        feitos[chave] = feitos.get(chave, 0) + int(n)
+    return feitos
+
+
+# --------------------------------------------------------------------------- plano sensível
+
+
+@dataclass
+class SensitivePlan:
+    """O que a coleta sensível vai usar hoje, por grupo de mercado.
+
+    `need(g)` = o menor entre a fatia e (lido hoje + na fila + o que ainda vence hoje). A coleta
+    geral fica com o orçamento menos `total_need`, ou seja, a fatia que a sensível não vai usar
+    volta para a geral. `reserve` é a parte de `need` ainda não lida nem enfileirada: fica
+    guardada no orçamento global, como a reserva do piso por país.
+    """
+
+    slices: dict[str, int]
+    used: dict[str, int] = field(default_factory=lambda: dict.fromkeys(GROUPS, 0))
+    queued: dict[str, int] = field(default_factory=lambda: dict.fromkeys(GROUPS, 0))
+    demand: dict[str, int] = field(default_factory=lambda: dict.fromkeys(GROUPS, 0))
+    # piso: (país, palavras candidatas na ordem de preferência), ainda sem coleta hoje
+    floor: list[tuple[str, list[Keyword]]] = field(default_factory=list)
+    runs: dict[tuple[str, str], int] = field(default_factory=dict)
+
+    def need(self, group: str) -> int:
+        return max(
+            0, min(self.slices[group], self.used[group] + self.queued[group] + self.demand[group])
+        )
+
+    def left(self, group: str) -> int:
+        return self.slices[group] - self.used[group] - self.queued[group]
+
+    @property
+    def total_need(self) -> int:
+        return sum(self.need(g) for g in GROUPS)
+
+    @property
+    def reserve(self) -> int:
+        return sum(
+            max(0, self.need(g) - self.used[g] - self.queued[g]) for g in GROUPS
+        )
+
+
+def _sensitive_floor(
+    session: Session, now: datetime, cfg: dict, feitos: set[tuple[str, str]]
+) -> list[tuple[str, list[Keyword]]]:
+    """Vagas do piso sensível que ainda não foram cumpridas hoje.
+
+    BR e US (`floor_by_niche_countries`): uma vaga por nicho prioritário. Demais países de
+    `sensitive_countries` (com `floor_rotating`): uma vaga por dia, começando por um nicho que
+    muda a cada dia e país (`(dia + posição) % nichos`); se o país não tem palavra nesse nicho,
+    vale o seguinte. Cada vaga traz as palavras candidatas da mais atrasada para a menos
+    atrasada, vencidas ou não (o piso não espera a palavra vencer).
+    """
+    prio: list[str] = cfg["priority"]
+    paises: list[str] = cfg["countries"]
+    if not prio or not paises:
+        return []
+    fixos = {
+        normalize_country(c)
+        for c in (cfg.get("floor_by_niche_countries") or [])
+        if isinstance(c, str)
+    }
+    rodizio = bool(cfg.get("floor_rotating", True))
+    candidatas = (
+        session.execute(
+            select(Keyword)
+            .where(
+                Keyword.active.is_(True),
+                sensitive_keyword_clause(),
+                Keyword.country.in_(paises),
+                Keyword.sens_niche.in_(prio),
+                keyword_available_clause(now, cfg),
+            )
+            .order_by(
+                Keyword.last_run_at.asc().nulls_first(),
+                Keyword.next_run_at.asc().nulls_first(),
+                Keyword.id,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    por: dict[tuple[str, str], list[Keyword]] = {}
+    for kw in candidatas:
+        por.setdefault((normalize_country(kw.country), kw.sens_niche or ""), []).append(kw)
+    dia = local_day(now).toordinal()
+    vagas: list[tuple[str, list[Keyword]]] = []
+    for idx, pais in enumerate(paises):
+        if pais in fixos:
+            for nicho in prio:
+                if (pais, nicho) not in feitos and por.get((pais, nicho)):
+                    vagas.append((pais, list(por[(pais, nicho)])))
+        elif rodizio:
+            if any((pais, n) in feitos for n in prio):
+                continue
+            k = (dia + idx) % len(prio)
+            lista = [kw for n in prio[k:] + prio[:k] for kw in por.get((pais, n), [])]
+            if lista:
+                vagas.append((pais, lista))
+    return vagas
+
+
+def sensitive_plan(
+    session: Session,
+    now: datetime,
+    cfg: dict | None = None,
+    fila: list[QueuedCollect] | None = None,
+    fila_paginas: list[QueuedCollect] | None = None,
+) -> SensitivePlan:
+    """Monta o `SensitivePlan` do dia (fatias, uso, fila, demanda e vagas do piso)."""
+    cfg = cfg if cfg is not None else get_sensitive_config(session)
+    plano = SensitivePlan(sensitive_budgets(session, cfg))
+    if sum(plano.slices.values()) <= 0:
+        return plano
+    fila = _queued_keywords(session) if fila is None else fila
+    fila_paginas = _queued_sensitive_pages(session) if fila_paginas is None else fila_paginas
+    plano.used = market_usage_today(session, now, sensitive=True)
+    paginas_usadas = _sensitive_page_usage_today(session, now)
+    paginas_fila = dict.fromkeys(GROUPS, 0)
+    for q in fila:
+        if q.sensitive:
+            plano.queued[group_of(q.country)] += q.cost
+    for q in fila_paginas:
+        plano.queued[group_of(q.country)] += q.cost
+        paginas_fila[group_of(q.country)] += q.cost
+
+    fim = _end_of_day(now)
+    paises = cfg["countries"]
+    if paises:
+        for pais, max_ads in session.execute(
+            select(Keyword.country, Keyword.max_ads).where(
+                Keyword.active.is_(True),
+                sensitive_keyword_clause(),
+                Keyword.country.in_(paises),
+                or_(Keyword.next_run_at.is_(None), Keyword.next_run_at < fim),
+                keyword_available_clause(now, cfg),
+            )
+        ):
+            plano.demand[group_of(pais)] += int(max_ads or 0)
+
+    # piso: vaga cuja palavra preferida ainda não vence hoje também conta na demanda
+    plano.runs = _sensitive_runs_today(session, now)
+    feitos = set(plano.runs) | {(q.country, q.niche or "") for q in fila if q.sensitive}
+    plano.floor = _sensitive_floor(session, now, cfg, feitos)
+    teto_piso = sensitive_int(cfg, "floor_max_ads", 1)
+    for pais, lista in plano.floor:
+        kw = lista[0]
+        if kw.next_run_at is not None and _aware(kw.next_run_at) >= fim:
+            plano.demand[group_of(pais)] += job_max_ads(kw.max_ads, teto_piso)
+
+    # páginas da bola de neve que vencem hoje, até metade da fatia do grupo
+    paginas = session.execute(
+        select(Page.id, Page.home_country).where(
+            sensitive_page_clause(),
+            or_(Page.next_collect_at.is_(None), Page.next_collect_at < fim),
+        )
+    ).all()
+    if paginas:
+        custos = sensitive_page_max_ads_many(session, [p.id for p in paginas])
+        por_grupo = dict.fromkeys(GROUPS, 0)
+        for pid, pais in paginas:
+            por_grupo[group_of(pais or "BR")] += custos[pid]
+        for g in GROUPS:
+            teto = int(plano.slices[g] * SENSITIVE_PAGE_SHARE) - paginas_usadas[g] - paginas_fila[g]
+            plano.demand[g] += max(0, min(por_grupo[g], teto))
+    return plano
+
+
+def _enqueue_sensitive_keywords(
+    session: Session,
+    now: datetime,
+    cfg: dict,
+    plano: SensitivePlan,
+    fila: list[QueuedCollect],
+    saldo: int,
+    *,
+    manual: bool = False,
+) -> tuple[int, int]:
+    """Enfileira a coleta sensível de palavras-chave. Devolve (tarefas, saldo global restante).
+
+    1. Piso (antes de tudo, prioridade `PRIORITY_KEYWORD_FLOOR`, teto `floor_max_ads` na
+       tarefa): uma palavra por vaga de `_sensitive_floor`. Entra enquanto o saldo global não
+       ficou negativo e o grupo tem fatia sensível.
+    2. Fatias: as palavras sensíveis vencidas dos países de `sensitive_countries`, em rodízio
+       por país (menos vezes hoje primeiro; no empate, a mais atrasada), enquanto sobra fatia
+       no grupo e saldo global (estouro máximo de um `max_ads`).
+    Palavra podada (`auto_paused_at`) só volta depois de `prune_retry_days`.
+    """
+    teto_piso = sensitive_int(cfg, "floor_max_ads", 1)
+    vez: dict[str, int] = {}
+    for (pais, _), qtd in plano.runs.items():
+        vez[pais] = vez.get(pais, 0) + qtd
+    for q in fila:
+        if q.sensitive:
+            vez[q.country] = vez.get(q.country, 0) + 1
+
+    def _enfileira(kw: Keyword, pais: str, prioridade: int, teto: int | None = None) -> bool:
+        nonlocal saldo
+        payload: dict = {"keyword_id": kw.id}
+        if teto:
+            payload["max_ads"] = teto
+        if manual:
+            payload["manual"] = True
+        job = queue.enqueue(
+            session, QUEUE_COLLECT, "collect_keyword", payload,
+            dedupe_key=f"collect_keyword:{kw.id}", priority=prioridade,
+        )
+        if job is None:
+            return False
+        kw.next_run_at = now + timedelta(hours=kw.interval_h)
+        custo = job_max_ads(kw.max_ads, teto)
+        plano.queued[group_of(pais)] += custo
+        saldo -= custo
+        vez[pais] = vez.get(pais, 0) + 1
+        return True
+
+    n = 0
+    # 1) piso sensível
+    for pais, lista in plano.floor:
+        if saldo < 0:
+            break
+        if plano.slices[group_of(pais)] <= 0:
+            continue
+        for kw in lista:
+            if _enfileira(kw, pais, PRIORITY_KEYWORD_FLOOR, teto_piso):
+                n += 1
+                break
+
+    # 2) fatias por grupo, em rodízio por país
+    paises = cfg["countries"]
+    if not paises:
+        return n, saldo
+    alvos = (
+        session.execute(
+            select(Keyword)
+            .where(
+                Keyword.active.is_(True),
+                sensitive_keyword_clause(),
+                Keyword.country.in_(paises),
+                or_(Keyword.next_run_at.is_(None), Keyword.next_run_at <= now),
+                keyword_available_clause(now, cfg),
+            )
+            .order_by(
+                Keyword.last_run_at.asc().nulls_first(),
+                Keyword.next_run_at.asc().nulls_first(),
+                Keyword.id,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    ordem = {kw.id: i for i, kw in enumerate(alvos)}
+    por_pais: dict[str, list[Keyword]] = {}
+    for kw in alvos:
+        por_pais.setdefault(normalize_country(kw.country), []).append(kw)
+    while por_pais:
+        pais = min(por_pais, key=lambda c: (vez.get(c, 0), ordem[por_pais[c][0].id]))
+        if plano.left(group_of(pais)) <= 0 or saldo <= 0:
+            del por_pais[pais]  # fatia do grupo (ou orçamento) gasta: esperam o próximo tick
+            continue
+        kw = por_pais[pais].pop(0)
+        if not por_pais[pais]:
+            del por_pais[pais]
+        if _enfileira(kw, pais, PRIORITY_KEYWORD):
+            n += 1
+    return n, saldo
+
+
+def _enqueue_sensitive_pages(session: Session, now: datetime, *, manual: bool = False) -> int:
+    """Páginas vencidas da bola de neve sensível, até metade da fatia sensível do grupo.
+
+    Maior `sens_ads` primeiro. Cada página custa o seu `sensitive_page_max_ads`; entra enquanto
+    o grupo não passou da metade da fatia (contando o lido hoje e a fila), nem da fatia inteira
+    (palavras + páginas), e o saldo global é positivo.
+    """
+    cfg = get_sensitive_config(session)
+    if not cfg["enabled"]:
+        return 0
+    alvos = (
+        session.execute(
+            select(Page)
+            .where(
+                sensitive_page_clause(),
+                or_(Page.next_collect_at.is_(None), Page.next_collect_at <= now),
+            )
+            .order_by(Page.sens_ads.desc(), Page.priority.desc(), Page.id)
+        )
+        .scalars()
+        .all()
+    )
+    if not alvos:
+        return 0
+    fatias = sensitive_budgets(session, cfg)
+    uso_total = market_usage_today(session, now, sensitive=True)
+    uso_paginas = _sensitive_page_usage_today(session, now)
+    fila = _queued_keywords(session)
+    fila_paginas = _queued_sensitive_pages(session)
+    for q in fila:
+        if q.sensitive:
+            uso_total[group_of(q.country)] += q.cost
+    for q in fila_paginas:
+        uso_total[group_of(q.country)] += q.cost
+        uso_paginas[group_of(q.country)] += q.cost
+    saldo = (
+        get_daily_budget(session)
+        - ads_seen_today(session, now)
+        - sum(q.cost for q in fila)
+        - sum(q.cost for q in fila_paginas)
+    )
+    custos = sensitive_page_max_ads_many(session, [pg.id for pg in alvos])
+    n = 0
+    for pg in alvos:
+        if saldo <= 0:
+            break
+        g = group_of(pg.home_country or "BR")
+        if (
+            uso_paginas[g] >= int(fatias[g] * SENSITIVE_PAGE_SHARE)
+            or uso_total[g] >= fatias[g]
+        ):
+            continue
+        payload: dict = {"page_id": pg.id}
+        if manual:
+            payload["manual"] = True
+        job = queue.enqueue(
+            session, QUEUE_COLLECT, "collect_page", payload,
+            dedupe_key=f"collect_page:{pg.id}", priority=PRIORITY_PAGE_AUTO,
+        )
+        if job is None:
+            continue
+        pg.next_collect_at = now + timedelta(hours=pg.collect_interval_h)
+        custo = custos[pg.id]
+        uso_paginas[g] += custo
+        uso_total[g] += custo
+        saldo -= custo
+        n += 1
+    return n
+
+
+# --------------------------------------------------------------------------- coleta geral
 
 
 def _floor_reserve(
@@ -342,17 +980,18 @@ def _floor_reserve(
 ) -> int:
     """Anúncios guardados no orçamento global para o piso dos países que ainda vão vencer hoje.
 
-    País ativo (grupo com peso > 0) sem nenhuma vez hoje e com palavra que vence até o fim do dia
-    civil: reserva o `max_ads` da sua palavra que vence primeiro. Assim as demais palavras (e as
-    páginas) não gastam o orçamento do dia antes de esse país ter a sua coleta.
+    País ativo (grupo com peso > 0) sem nenhuma vez hoje e com palavra (da coleta geral) que
+    vence até o fim do dia civil: reserva o `max_ads` da sua palavra que vence primeiro. Assim as
+    demais palavras (e as páginas) não gastam o orçamento do dia antes de esse país ter a sua
+    coleta.
     """
-    tz = get_tz()
-    _, fim = _day_bounds(local_day(now, tz), tz)
+    fim = _end_of_day(now)
     reserva: dict[str, int] = {}
     for pais, max_ads in session.execute(
         select(Keyword.country, Keyword.max_ads)
         .where(
             Keyword.active.is_(True),
+            general_keyword_clause(),
             or_(Keyword.next_run_at.is_(None), Keyword.next_run_at < fim),
         )
         .order_by(Keyword.next_run_at.asc().nulls_first(), Keyword.id)
@@ -364,47 +1003,79 @@ def _floor_reserve(
     return sum(reserva.values())
 
 
-def _global_left(session: Session, now: datetime, fila: list[tuple[str, int]]) -> int:
-    """Saldo do orçamento diário global: orçamento − lidos hoje − `max_ads` das tarefas na fila."""
-    return get_daily_budget(session) - ads_seen_today(session, now) - sum(m for _, m in fila)
-
-
 def _enqueue_keywords(
     session: Session, now: datetime, *, manual: bool = False
 ) -> tuple[int, int]:
-    """Enfileira as palavras-chave vencidas: primeiro o piso por país, depois as fatias dos grupos.
+    """Enfileira as palavras-chave vencidas: coleta sensível, depois piso e fatias da geral.
 
-    Devolve (tarefas enfileiradas, anúncios ainda reservados para o piso). `manual=True` marca
-    as tarefas como manuais (o worker ignora janela e orçamento, só respeita a pausa).
+    Devolve (tarefas enfileiradas, anúncios ainda reservados: piso da geral + parte da coleta
+    sensível ainda não usada). `manual=True` marca as tarefas como manuais (o worker ignora
+    janela e orçamento, só respeita a pausa).
 
-    1. Piso de um por país (passo 1, antes de tudo): cada país ativo (grupo com peso > 0) que
-       ainda não teve nenhuma vez hoje (coleta ok/parcial ou tarefa na fila) recebe UMA palavra,
-       a mais atrasada, com prioridade `PRIORITY_KEYWORD_FLOOR` (roda antes das páginas e das
-       outras palavras). Entra mesmo com a fatia do grupo gasta, mas só enquanto o orçamento
-       global não passou do limite (estouro máximo de um `max_ads`). Debita a fatia do grupo e o
-       orçamento global. Antes de 12/10/2026 o piso era decidido DEPOIS do portão global: num dia
-       em que páginas e outras palavras gastavam os 15 000 primeiro, PE/AR/MX ficavam sem coleta.
+    0. Coleta sensível (`_enqueue_sensitive_keywords`), se ligada. A geral fica com o orçamento
+       menos o que a sensível vai usar hoje (`SensitivePlan.total_need`); o resto da fatia
+       sensível que ainda não foi lido nem enfileirado entra na reserva.
+    1. Piso de um por país (antes das fatias da geral): cada país ativo (grupo com peso > 0) que
+       ainda não teve nenhuma vez hoje na geral (coleta ok/parcial ou tarefa na fila) recebe
+       UMA palavra, a mais atrasada, com prioridade `PRIORITY_KEYWORD_FLOOR` (roda antes das
+       páginas e das outras palavras). Entra mesmo com a fatia do grupo gasta, mas só enquanto o
+       orçamento global não passou do limite (estouro máximo de um `max_ads`). Debita a fatia
+       do grupo e o orçamento global. Antes de 12/10/2026 o piso era decidido DEPOIS do portão
+       global: num dia em que páginas e outras palavras gastavam os 15 000 primeiro, PE/AR/MX
+       ficavam sem coleta.
     2. Reserva: país sem vez hoje cuja palavra só vence mais tarde no dia tem o seu `max_ads`
        guardado no orçamento global (`_floor_reserve`).
     3. Fatias: o resto vai em rodízio por país (quem tem MENOS vezes hoje primeiro; no empate, a
        palavra mais "atrasada": nunca rodou, depois quem rodou há mais tempo, `next_run_at`, id),
        enquanto sobra saldo na fatia do grupo E no orçamento global menos a reserva (estouro
        máximo de um `max_ads`, como antes).
+    Palavras sensíveis (não manuais) nunca entram na geral; com a coleta sensível desligada
+    elas simplesmente esperam.
     """
-    limites = market_budgets(session)
-    resta = {g: limites[g] - u for g, u in market_usage_today(session, now).items()}
-    vez = _keyword_runs_today(session, now)
+    cfg = get_sensitive_config(session)
+    orcamento = get_daily_budget(session)
     fila = _queued_keywords(session)
-    for pais, max_ads in fila:
-        resta[group_of(pais)] -= max_ads
-        vez[pais] = vez.get(pais, 0) + 1
-    saldo = _global_left(session, now, fila)
+    fila_paginas = _queued_sensitive_pages(session) if cfg["enabled"] else []
+    saldo = (
+        orcamento
+        - ads_seen_today(session, now)
+        - sum(q.cost for q in fila)
+        - sum(q.cost for q in fila_paginas)
+    )
+
+    n = 0
+    plano: SensitivePlan | None = None
+    if cfg["enabled"]:
+        plano = sensitive_plan(session, now, cfg, fila, fila_paginas)
+        if sum(plano.slices.values()) > 0:
+            n_s, saldo = _enqueue_sensitive_keywords(
+                session, now, cfg, plano, fila, saldo, manual=manual
+            )
+            n += n_s
+            if n_s:  # refaz o plano com as tarefas novas na fila
+                session.flush()
+                fila = _queued_keywords(session)
+                plano = sensitive_plan(session, now, cfg, fila, fila_paginas)
+    reserva_sensivel = plano.reserve if plano is not None else 0
+    parte_geral = orcamento - (plano.total_need if plano is not None else 0)
+
+    limites = market_budgets(session, parte_geral)
+    resta = {
+        g: limites[g] - u for g, u in market_usage_today(session, now, sensitive=False).items()
+    }
+    vez = _keyword_runs_today(session, now, sensitive=False)
+    for q in fila:
+        if q.sensitive:
+            continue
+        resta[group_of(q.country)] -= q.cost
+        vez[q.country] = vez.get(q.country, 0) + 1
 
     alvos = (
         session.execute(
             select(Keyword)
             .where(
                 Keyword.active.is_(True),
+                general_keyword_clause(),
                 or_(Keyword.next_run_at.is_(None), Keyword.next_run_at <= now),
             )
             .order_by(
@@ -446,7 +1117,6 @@ def _enqueue_keywords(
             del por_pais[pais]
         return kw
 
-    n = 0
     # 1) piso: uma palavra por país sem vez hoje, antes de qualquer outra
     sem_vez = sorted(
         (c for c in por_pais if vez.get(c, 0) == 0 and limites[group_of(c)] > 0),
@@ -458,8 +1128,8 @@ def _enqueue_keywords(
         if _enfileira(_tira(pais), pais, PRIORITY_KEYWORD_FLOOR):
             n += 1
 
-    # 2) reserva para os países que só vencem mais tarde hoje
-    reserva = _floor_reserve(session, now, vez, limites)
+    # 2) reserva para os países que só vencem mais tarde hoje (+ o que a sensível ainda vai usar)
+    reserva = _floor_reserve(session, now, vez, limites) + reserva_sensivel
 
     # 3) fatias dos grupos, em rodízio por país
     while por_pais:
@@ -469,17 +1139,25 @@ def _enqueue_keywords(
             # (continuam vencidas e voltam no próximo tick ou no dia seguinte)
             del por_pais[pais]
             continue
+        # o estouro de um `max_ads` da geral nunca entra na parte da fatia sensível que ainda
+        # vai ser usada hoje (sem isso, as palavras sensíveis que vencem à noite ficavam sem saldo)
+        custo = int(por_pais[pais][0].max_ads or 0)
+        if reserva_sensivel > 0 and saldo - custo < reserva_sensivel:
+            del por_pais[pais]
+            continue
         if _enfileira(_tira(pais), pais, PRIORITY_KEYWORD):
             n += 1
     return n, reserva
 
 
 def _enqueue_pages(session: Session, now: datetime, *, manual: bool = False) -> int:
+    """Páginas vencidas da coleta geral: `watch` e `auto` (as da bola de neve sensível não)."""
     alvos = (
         session.execute(
             select(Page)
             .where(
                 Page.tracking != "none",
+                or_(Page.tracking != "auto", Page.sens_promoted_at.is_(None)),
                 or_(Page.next_collect_at.is_(None), Page.next_collect_at <= now),
             )
             # watch primeiro; entre as auto, maior nota primeiro (a fila desempata pelo id)
@@ -504,13 +1182,30 @@ def _enqueue_pages(session: Session, now: datetime, *, manual: bool = False) -> 
     return n
 
 
+def sensitive_sync_wanted(session: Session) -> bool:
+    """A sincronização diária das palavras sensíveis só roda com a coleta sensível ligada e com
+    léxico carregado (ou palavras que ela mesma criou)."""
+    if not get_sensitive_config(session)["enabled"]:
+        return False
+    tem_lexico = session.execute(select(exists().where(LexiconTerm.id.is_not(None)))).scalar()
+    if tem_lexico:
+        return True
+    return bool(
+        session.execute(
+            select(exists().where(Keyword.source.in_(("dicionario", "produto"))))
+        ).scalar()
+    )
+
+
 def run_daily_tasks(session: Session, now: datetime | None = None) -> int:
     """Enfileira as tarefas diárias, uma vez por dia civil (fuso do sistema). Devolve quantas.
 
     Hoje: `rollup_day` de ontem (fecha o dia) e de hoje, `revalidate_landings` (fila `enrich`),
-    `cleanup_media` (fila `media`) e `cleanup_ops` (fila `ops`), todas com dedupe por dia. O dia
-    só é marcado como feito em `daily_tasks_last_run` depois de enfileirar, e um PC desligado por
-    vários dias gera uma rodada só (recuperação de atraso, RF-109). Não faz commit.
+    `cleanup_media` (fila `media`), `cleanup_ops` (fila `ops`) e, com a coleta sensível ligada e
+    léxico carregado, `sensitive_keywords_sync` (fila `ops`), `rollup_concepts` (fila `compute`) e,
+    com 7 dias ou mais desde a última, `mine_lexicon` (fila `compute`), todas com dedupe por dia.
+    O dia só é marcado como feito em `daily_tasks_last_run` depois de enfileirar, e um PC desligado
+    por vários dias gera uma rodada só (recuperação de atraso, RF-109). Não faz commit.
     """
     agora = _aware(now or utcnow())
     hoje = local_day(agora)
@@ -537,6 +1232,34 @@ def run_daily_tasks(session: Session, now: datetime | None = None) -> int:
     )
     if job is not None:
         n += 1
+    # palavras dos nichos sensíveis (plano v5): só com a coleta sensível ligada e léxico carregado
+    if sensitive_sync_wanted(session):
+        job = queue.enqueue(
+            session, QUEUE_OPS, "sensitive_keywords_sync", {},
+            dedupe_key=f"sensitive_keywords_sync:{hoje.isoformat()}", priority=PRIORITY_DAILY,
+        )
+        if job is not None:
+            n += 1
+    # reenvio dos duvidosos sem resposta à IA (plano v5, N1b): só com a IA dos sensíveis ligada
+    from adspy.lexicon.backfill import enqueue_ai_backfill
+
+    if enqueue_ai_backfill(session, hoje) is not None:
+        n += 1
+    # conceitos Lá fora × Brasil todo dia; mineração do léxico 1 vez por semana (plano v5, N4)
+    job = queue.enqueue(
+        session, QUEUE_COMPUTE, "rollup_concepts", {},
+        dedupe_key=f"rollup_concepts:{hoje.isoformat()}", priority=PRIORITY_DAILY,
+    )
+    if job is not None:
+        n += 1
+    ultima = get_setting(session, "lexicon_mine_last_run")
+    if not ultima or (hoje - date.fromisoformat(str(ultima))).days >= 7:
+        job = queue.enqueue(
+            session, QUEUE_COMPUTE, "mine_lexicon", {},
+            dedupe_key=f"mine_lexicon:{hoje.isoformat()}", priority=PRIORITY_DAILY,
+        )
+        if job is not None:
+            n += 1
     set_setting(session, DAILY_LAST_RUN_KEY, hoje.isoformat())
     log.info("Agendador: tarefas diárias de %s enfileiradas (%s)", hoje, n)
     return n
@@ -642,10 +1365,13 @@ def tick(
         log.debug("Agendador: nada enfileirado (%s)", motivo)
         return resultado
 
+    # bola de neve sensível primeiro: tem teto próprio (metade da fatia sensível do grupo)
+    resultado.pages = _enqueue_sensitive_pages(session, agora, manual=manual)
     resultado.keywords, reserva = _enqueue_keywords(session, agora, manual=manual)
-    # páginas só enquanto sobra orçamento além do reservado para o piso dos países
+    # páginas da geral só enquanto sobra orçamento além do reservado (piso dos países e a parte
+    # da coleta sensível que ainda não rodou)
     if ads_seen_today(session, agora) + reserva < get_daily_budget(session):
-        resultado.pages = _enqueue_pages(session, agora, manual=manual)
+        resultado.pages += _enqueue_pages(session, agora, manual=manual)
     session.flush()
     if resultado.total:
         log.info(

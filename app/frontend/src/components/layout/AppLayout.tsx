@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { FilmSlate, Fire, MagicWand, SquaresFour } from '@phosphor-icons/react'
+import { Fire, MagicWand, SquaresFour, Stack } from '@phosphor-icons/react'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { RouteTransition } from '@/lib/motion'
@@ -44,7 +44,7 @@ export function AppLayout() {
           <RouteTransition key={pathname}><Outlet /></RouteTransition>
         </main>
         <nav className="mobile-navigation lg:hidden" aria-label="Atalhos principais">
-          {[{ to: '/', label: 'Início', icon: SquaresFour }, { to: '/criativos', label: 'Anúncios', icon: FilmSlate }, { to: '/produtos', label: 'Quentes', icon: Fire }, { to: '/modelar', label: 'Modelar', icon: MagicWand }].map((item) => <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => isActive ? 'is-active' : ''}><item.icon size={21} weight="duotone" aria-hidden="true" /><span>{item.label}</span></NavLink>)}
+          {[{ to: '/', label: 'Início', icon: SquaresFour }, { to: '/criativos', label: 'Anúncios', icon: Stack }, { to: '/produtos', label: 'Quentes', icon: Fire }, { to: '/modelar', label: 'Modelar', icon: MagicWand }].map((item) => <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => isActive ? 'is-active' : ''}>{({ isActive }) => <><item.icon size={21} weight={isActive ? 'bold' : 'regular'} aria-hidden="true" /><span>{item.label}</span></>}</NavLink>)}
         </nav>
       </div>
     </div>

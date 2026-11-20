@@ -48,6 +48,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from adspy.lexicon.static import with_lexicon
+
 OUTROS = "outros"
 STRONG, MEDIUM, WEAK = 1.0, 0.6, 0.3
 EXTRA_WEIGHT = 0.5  # peso do texto da página de venda em relação ao texto do anúncio
@@ -584,7 +586,11 @@ def _build_matcher(spec: dict) -> _Matcher:
     )
 
 
-_MATCHERS: dict[str, _Matcher] = {k: _build_matcher(v) for k, v in CATEGORIES.items()}
+# Plano v5: as categorias ligadas ao léxico de nichos sensíveis somam os termos fortes e médios
+# da semente (`adspy.lexicon.static.CATEGORY_LEXICON`); `CATEGORIES` fica como está.
+_MATCHERS: dict[str, _Matcher] = {
+    k: _build_matcher(with_lexicon(k, v)) for k, v in CATEGORIES.items()
+}
 
 
 def term_regex(terms: Iterable[str]) -> re.Pattern[str] | None:

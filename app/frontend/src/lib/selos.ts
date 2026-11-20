@@ -23,7 +23,7 @@ export const SELOS: Record<Badge, SeloInfo> = {
     value: 'ascensao',
     emoji: '🚀',
     label: 'Em ascensão',
-    className: 'border-selo-ascensao/50 bg-selo-ascensao/15 text-selo-ascensao',
+    className: 'border-selo-ascensao bg-selo-ascensao text-[hsl(var(--selo-ascensao-foreground))]',
     regra: 'Ativo há até 10 dias e com 4 ou mais variações (ou crescimento de 50% ou mais).',
   },
   validado: {
@@ -95,12 +95,6 @@ export const ABAS_RAPIDAS: { value: AbaRapida; label: string; ajuda: string }[] 
   { value: 'todos', label: 'Todos', ajuda: 'Todos os criativos ativos, de qualquer selo.' },
   { value: 'acervo', label: 'Acervo', ajuda: 'Criativos pausados, inclusive os ex-campeões. Servem para estudo.' },
 ]
-
-export function corDaNota(n: number): string {
-  if (n >= 75) return 'bg-success'
-  if (n >= 50) return 'bg-aviso'
-  return 'bg-muted-foreground'
-}
 
 export function temDecomposicao(b: ScoreBreakdownData | null | undefined): b is ScoreBreakdownData {
   return !!b && Array.isArray(b.signals) && b.signals.length > 0

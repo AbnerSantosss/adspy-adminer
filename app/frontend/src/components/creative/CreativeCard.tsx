@@ -138,8 +138,8 @@ function VideoPlayButton({ creative: c }: { creative: CreativeListItem }) {
         aria-busy={video.baixando}
         title={rotulo}
         className={cn(
-          'pointer-events-auto flex size-11 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition',
-          'hover:scale-105 hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/60',
+          'pointer-events-auto flex size-12 items-center justify-center rounded-full bg-black/80 text-white shadow-md ring-2 ring-white/90 transition',
+          'hover:scale-105 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/60',
           'toque:size-14',
           video.baixando && 'cursor-progress bg-black/75 hover:scale-100',
         )}
@@ -220,14 +220,14 @@ function CreativeCardBase({
   return (
     <div
       className={cn(
-        'creative-card cartao-elevavel relative flex h-full flex-col rounded-lg border bg-card shadow-sm hover:border-primary/60',
+        'creative-card cartao-elevavel relative flex h-full flex-col rounded-2xl border bg-card shadow-sm hover:border-primary/60',
         DESENHO_SOB_DEMANDA,
         selected && 'border-primary ring-1 ring-primary',
       )}
     >
       <Link
         to={`/criativos/${c.id}`}
-        className="group flex flex-1 flex-col gap-2.5 rounded-lg p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group flex flex-1 flex-col gap-2.5 rounded-2xl p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {/* Nível 1: selo, miniatura e nota */}
         <div className={cn('flex min-h-8 flex-wrap items-center gap-x-2 gap-y-0.5 pr-[4.5rem]', selecionavel && 'pl-7')}>

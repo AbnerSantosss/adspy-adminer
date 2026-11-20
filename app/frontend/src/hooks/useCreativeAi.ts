@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { useBriefs } from '@/hooks/useBriefs'
 import { useCreative } from '@/hooks/useCreatives'
 import { INTERVALO_CONSULTA_MS, useRefreshWindow } from '@/hooks/useRefreshWindow'
-import { ApiError, apiJson } from '@/lib/api'
+import { ApiError, apiJson, ehNaoModelar } from '@/lib/api'
 import type { CreativeDetail, JobQueued, MyProductInput } from '@/lib/types'
 
 export type PedidoDeRoteiro = { my_product_id: number } | { my_product: MyProductInput; save: boolean }
@@ -148,6 +148,8 @@ export function useCreativeAi(id: string | number | undefined) {
       return true
     } catch (err) {
       toast.error(mensagemDeErro(err))
+      // "Não modelar" (plano v5): recarrega o dossiê para a tela trocar "Modelar" pelo roteiro em conformidade.
+      if (ehNaoModelar(err)) qc.invalidateQueries({ queryKey: chave })
       return false
     }
   }

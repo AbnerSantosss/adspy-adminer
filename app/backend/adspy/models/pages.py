@@ -6,6 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    REAL,
     BigInteger,
     Boolean,
     ForeignKey,
@@ -19,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from adspy.models.base import (
+    EMPTY_TEXT_ARRAY,
     FALSE,
     NOW,
     TEXT_ARRAY,
@@ -43,6 +45,7 @@ class Page(Base):
     __tablename__ = "pages"
     __table_args__ = (
         Index("ix_pages_due", "next_collect_at", postgresql_where=text("tracking <> 'none'")),
+        Index("ix_pages_sens_niches", "sens_niches", postgresql_using="gin"),
     )
 
     id: Mapped[int] = pk_col()
@@ -67,6 +70,12 @@ class Page(Base):
     )
     first_seen_at: Mapped[datetime] = mapped_column(TSTZ, nullable=False, server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(TSTZ, nullable=False, server_default=NOW)
+    # --- nichos sensíveis (plano v5, migração 0006): bola de neve por anunciante sensível ---
+    sens_niches: Mapped[list[str]] = mapped_column(
+        TEXT_ARRAY, nullable=False, server_default=EMPTY_TEXT_ARRAY
+    )
+    sens_ads: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
+    sens_promoted_at: Mapped[datetime | None] = mapped_column(TSTZ)
 
 
 class Keyword(Base):
@@ -85,6 +94,16 @@ class Keyword(Base):
     last_run_at: Mapped[datetime | None] = mapped_column(TSTZ)
     ads_seen_total: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
     ads_qualified_total: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
+    # --- nichos sensíveis (plano v5, migração 0006) ---
+    sens_niche: Mapped[str | None] = mapped_column(Text)
+    sens_key: Mapped[str | None] = mapped_column(Text)
+    # manual | semente | dicionario | produto | minerado
+    source: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'manual'"))
+    exact_phrase: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=FALSE)
+    ads_sensitive_total: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
+    recent_yield: Mapped[float | None] = mapped_column(REAL)  # rendimento das últimas 3 coletas
+    zero_runs: Mapped[int] = mapped_column(Integer, nullable=False, server_default=ZERO)
+    auto_paused_at: Mapped[datetime | None] = mapped_column(TSTZ)
 
 
 class CollectRun(Base):

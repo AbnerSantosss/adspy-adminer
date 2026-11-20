@@ -6,6 +6,8 @@ tags: [auditoria, ux, frontend, plano-v4]
 
 # Auditoria v4 — Frontend, UX e referências (Impeccable, Hyperframes, Dubra Frame)
 
+> Retrato de 18/10/2026. A paleta grafite + cobre citada aqui foi trocada em 19/11/2026 pela identidade Minerus Ads: ver [[identidade-visual-minerus]].
+
 Relatório do subagente de UX (somente leitura), 18/10/2026. Parte de [[plano-v4-inteligencia-de-oportunidades]]. Caminhos relativos a `app/frontend/`.
 
 ## 1. Frontend atual

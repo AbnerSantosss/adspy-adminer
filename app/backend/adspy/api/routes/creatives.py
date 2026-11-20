@@ -16,6 +16,7 @@ from adspy.api.routes._creative_filters import (
     CreativeFilters,
     creative_filters,
 )
+from adspy.api.routes._sensitive_query import sensitive_info
 from adspy.api.routes._shared import (
     MANUAL_PRIORITY,
     enqueue_manual,
@@ -38,6 +39,7 @@ from adspy.models import (
     CollectionItem,
     Creative,
     CreativeAnalysis,
+    CreativeSensitive,
     CreativeSnapshot,
     Job,
     LandingPage,
@@ -450,6 +452,7 @@ def get_creative(creative_id: int, db: Session = Depends(get_db)):
             for a in ads
         ],
         reach=_reach_info(creative, page, ads),
+        sensitive=sensitive_info(db, db.get(CreativeSensitive, creative.id)),
     )
 
 

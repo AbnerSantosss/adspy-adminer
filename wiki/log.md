@@ -688,3 +688,113 @@ Gravado em: 2026-10-11 10:05
 - **Feito:** suíte completa (1303 ok, 11 pulados), ruff, tsc, eslint e build; conferência no navegador de Recomendados, Produto, Criativos, Visão geral e miniaturas sob demanda; correções de rótulo (cenários de preço, anunciantes, título do topo, check do `JobButton`); README com fornecedores de IA novos e a seção "Recomendados e nota de oportunidade"; links das entregas no [[index]].
 - **Calibração da nota:** mantida. Nenhum produto passa de 70 porque só há 1 dia de histórico (crescimento e recorrência zerados); a nota sobe sozinha com os dias de coleta. Rever depois de ~1 semana.
 - **Entregue:** plano v4 executado de T0 a T5. Sem commit (aguarda pedido do usuário).
+
+## [2026-10-18] git | Commit e push do plano v4
+- **Pedido:** "faz o commit e o push".
+- **Feito:** commit `8d49377` no `main` (201 arquivos: plano v4 completo, miniaturas sob demanda, animações, wiki, registros de sessão); conferido antes que nenhum `.env`, chave ou senha entrou. Push para `origin/main`.
+
+## [2026-10-23] plano | Plano v5 — nichos sensíveis
+- **Pedido:** "nesse nosso app quero ter uma parte focada só em importencia, calvice, e emagrecimento e nichso senssiveis. crie um plano de implementação para eu poder ter esse filtro extremamnete recheiado tando no brasil quanto no exterior".
+- **Feito:** pesquisa na web (Mounjaro de pobre, truques do sal rosa/azul, política de saúde da Meta, nutra na América Latina); leitura do código atual (filtros com LIKE, 84 palavras em 7 países, infoproduto e telemedicina tratados como ruído, WhatsApp sem `qualified`, bola de neve só com funil e teto 150). Escritos o [[plano-v5-nichos-sensiveis]] (decisões, migração 0006, configurações, funções, rotas, tarefas, tela `/sensiveis`, pontos a medir H1–H8, subagentes N0–N6, critérios de aceite) e o [[dicionario-nichos-sensiveis]] (árvore de nichos e subnichos, termos em pt/es/en e base em it/fr/de, formatos, ganchos, ofertas, público, risco, sinais de funil, palavras de coleta por país, conceitos entre idiomas, casos de teste do anti-disfarce).
+- **Entregue:** os dois arquivos em `wiki/plano/`. Nenhum código mudou. Sem commit. Aguarda aprovação do usuário para executar.
+
+## [2026-10-23] backend | Plano v5 — N0 fundação entregue
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito:** migração `0006_nichos_sensiveis` (léxico, sugestões, classificação sensível, conceitos por país e colunas `sens_*`), pacote `adspy/lexicon/` (anti-disfarce, casador, cache por versão), semente do [[dicionario-nichos-sensiveis]] com 2.661 termos (265 de coleta), configurações do grupo "Nichos sensíveis", filtros `adult_niche`/`health_niche` e categorias do v4 lendo o léxico. Detalhes em [[entrega-N0]].
+- **Efeito no banco real:** 221 de 20.783 criativos mudam de categoria (emagrecimento 297 → 422); filtro de saúde 1.936 → 2.167, adulto 1.506 → 1.524; nenhum filtro perdeu resultado. Um job `rollup_day` falhou uma vez às 06:15 (modelo novo antes da migração); não se repetiu.
+- **Entregue:** 1366 testes ok, 11 pulados; ruff, lint e build ok; banco real na 0006. Sem commit.
+
+## [2026-10-23] backend | Plano v5 — N3 OCR e IA entregue
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito:** OCR local das miniaturas (`adspy/media/ocr.py`, tarefa `ocr_thumb`, extra `ocr` no `pyproject.toml`, import só na hora do uso); IA para os anúncios duvidosos (`adspy/modeling/sensitive_ai.py`, cache em `ai_results`, tetos diário e mensal); bloqueio "não modelar" (`adspy/modeling/compliance.py`, rotas devolvem 409) e roteiro em conformidade (`POST/GET /api/creatives/{id}/compliant-script`). Detalhes em [[entrega-N3]].
+- **Medições:** H4 passou (pico de 318 MB, 0,80 s por miniatura); OCR continua desligado até o Dockerfile do worker instalar o extra. H6: 8,5% saem duvidosos, cerca de US$ 3,2 a 3,6 por mês no teto de 200 por dia (65% a 70% do teto mensal de US$ 5).
+- **Entregue:** 40 testes novos; suíte 1359 ok, 11 pulados no banco d. Sem commit.
+
+## [2026-10-23] backend | Plano v5 — N1 classificação entregue
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito:** `adspy/lexicon/classify.py` (nota por nicho, status sensível/duvidoso/fora, multi-rótulo), `funnel.py` (telemedicina, WhatsApp, pague na entrega, quiz, advertorial, VSL etc.), `risk.py` (bandeiras e "não modelar") e `tasks.py` (tarefa `classify_sensitive` e reclassificação por versão do léxico); criativos de WhatsApp sem link passam a ser acompanhados (`sens_tracked`) sem mudar `qualified`; página de venda lida dispara reclassificação. Detalhes em [[entrega-N1]].
+- **Medições:** 150 casos rotulados com precisão 1,000 e cobertura 0,965; 2,15 ms por criativo (5,2 ms com gravação). Na base real, 25% sairiam sensíveis, com falsos positivos em nichos amplos, e `desvio_pagina` em 51 de 187 linhas.
+- **Decisão do orquestrador:** não reiniciar os workers nem soltar a reclassificação no real antes do ajuste de precisão (N1b) e do fim do N2. Aberto o N1b (banco a) junto com o N4 (banco b). Apagado o arquivo vazio `app/backend/adspy/enrich/=`, criado por engano.
+- **Entregue:** suíte 1496 ok, 11 pulados; ruff limpo. Sem commit.
+
+## [2026-10-23] backend | Plano v5 — N4 mineração e Lá fora × Brasil entregue
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito:** `adspy/lexicon/mine.py` (sugere termos novos comparando anúncios sensíveis com o fundo, e transforma as correções do usuário em sugestões), `concepts.py` (status de cada conceito: só lá fora, chegando, presente, saturado no Brasil) e `mine_tasks.py` (tarefas `mine_lexicon` e `rollup_concepts`, aceitar e recusar sugestão). Detalhes em [[entrega-N4]].
+- **Medições (real, só leitura, classificação em memória):** mineração em 3 a 5 s por idioma; 88 conceitos, com destaque para fluxo sanguíneo para disfunção erétil, shilajit, vinagre de maçã e bloqueador de DHT, que só aparecem fora do Brasil.
+- **Pendente:** agendamento das duas tarefas em `jobs/scheduler.py` depois que o N2 terminar; unificar o `concept` das traduções na semente, pedido ao N1b.
+- **Entregue:** 47 testes novos; ruff limpo. As 6 falhas da suíte vinham do N1b, que ainda estava trabalhando. Sem commit.
+
+## [2026-10-23] backend | Plano v5 — N2 coleta entregue e agendamento do N4
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito (N2):** `adspy/lexicon/keywords.py` (palavras de coleta saem do léxico, por país, idioma e nicho, com histórico em `sensitive_keyword_history`) e `coverage.py` (cobertura por nicho e país); `jobs/scheduler.py` divide a fatia de 35% por grupo, com piso, e limita as páginas sensíveis a 50% da fatia de cada grupo; `collector/meta_browser.py` aceita frase exata; `enrich/snowball.py` ganhou `promote_sensitive_pages`. Detalhes em [[entrega-N2]].
+- **Medições:** H1, disfarce não aparece na busca comum, quem acha é a bola de neve. H2, frase exata não ajuda no geral (desligada). H7, pegadas renderam 4–8% (desligadas). H8, cerca de 525 miniaturas por dia, sem teto. A sincronização daria 722 palavras novas; em CA, GB e AU cada uma só volta a cada ~95 dias.
+- **Achados para o N6:** bloqueio silencioso da Meta das 08:47 às 09:03 (coletas vazias com status ok) e processos `chrome-headless` órfãos no worker-coleta.
+- **Feito (orquestrador):** agendados na rodada diária `rollup_concepts` (todo dia) e `mine_lexicon` (a cada 7 dias, pela configuração `lexicon_mine_last_run`), fila `compute`; `tests/test_scheduler_daily.py` ajustado para 7 tarefas.
+- **Entregue:** 143 testes do N2 ok; agendador, coleta e mineração 91 ok no banco e; ruff limpo. Sem commit.
+
+## [2026-10-23] backend | Plano v5 — N1b precisão, disjuntor da coleta e reinício dos workers
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito (N1b):** regras de `adspy/lexicon/classify.py`, `match.py`, `static.py` e `risk.py` apertadas (conceito conta uma vez por nicho, sinal médio sozinho fica duvidoso, página de venda só decide com 3 conceitos fortes, negativo só no próprio idioma); defeito em `niche_support` corrigido (o apoio da página dava sempre zero); cerca de 30 ajustes na semente e conceitos unificados entre idiomas (257 conceitos); `seed_lexicon` atualiza tipo e conceito no lugar; tarefa diária `sensitive_ai_backfill` (`adspy/lexicon/backfill.py`). Detalhes em [[entrega-N1b]].
+- **Medições:** precisão na amostra real (323 casos) 57% → 94,6%; calvície 97,1%, desempenho masculino 90,9%, emagrecimento 94,4%; base real: sensíveis 24,8% → 13,6%, duvidosos 7,7% → 16,8%, `desvio_pagina` 26,3% → 1,9%.
+- **Feito (orquestrador, itens do N6):** `init: true` na âncora `x-app` do `app/docker-compose.yml` (havia 191 `chrome-headless` zumbis no worker-coleta); disjuntor do bloqueio silencioso em `adspy/ingest/tasks.py` (5 coletas vazias seguidas, sem erro do coletor, de alvos que já rendiam, pausam 1 h; a página travada pela prova de pausa também conta), com `tests/test_collect_breaker.py`.
+- **Reinício:** workers recriados às 09:28 com `docker compose up -d worker-geral worker-enrich worker-coleta`; semente aplicada no banco real (283 mudanças no léxico) e reclassificação completa aberta com `check_version`. A api fica para depois do N5a.
+- **Entregue:** N1b com suíte 1630 ok, 11 pulados; disjuntor 6 testes, 79 ok com ingest e coleta sensível; ruff limpo. Sem commit.
+
+## [2026-10-23] frontend | Plano v5 — N5b tela dos nichos sensíveis entregue
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito:** página `/sensiveis` (`app/frontend/src/pages/Sensitive.tsx`, `components/sensitive/` com 13 componentes, `hooks/useSensitive.ts`, `hooks/useLexicon.ts`, `lib/sensitive.ts`) com 7 abas: Criativos, Ofertas, Anunciantes, Ângulos, Lá fora × Brasil, Cobertura e Dicionário (termos, sugestões, testar texto e "Reclassificar tudo"); filtros no endereço da tela e em gaveta no celular; no dossiê, cartão "Nicho sensível" e "Roteiro em conformidade" no lugar de "Modelar" para criativo "não modelar", inclusive quando a api devolve 409. Detalhes em [[entrega-N5b]].
+- **Conferido pelo orquestrador:** migração 0006 sobe, desce e sobe de novo no banco c; `alembic check` só acusa `ix_creatives_growth`, índice da 0002 que nunca entrou nos modelos.
+- **Pendente:** ver as telas com dados reais depois do reinício da api; botão para marcar como sensível um criativo que ficou "fora".
+- **Entregue:** tsc sem erro; lint com 0 erros e os mesmos 16 avisos de antes; build ok (o `dist` novo já é servido). Sem commit.
+
+## [2026-10-23] backend | Plano v5 — N5a servidor (API) dos nichos sensíveis entregue
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito:** 18 rotas novas em `/api` — 8 em `adspy/api/routes/sensitive.py` (criativos, facetas, ofertas, anunciantes, ângulos, gaps, cobertura, feedback) e 10 em `lexicon.py` (árvore, termos, sugestões, teste de texto, reclassificar); filtros e facetas com cache de 5 min em `_sensitive_query.py`; dossiê com a chave `sensitive`; `/ai/results` com `blocked` e `hidden`. Contrato em [[contrato-api]] (seção Mudanças preenchida); detalhes em [[entrega-N5a]].
+- **Medições:** facetas no banco real (só leitura) em 150–400 ms; com 200 mil criativos sintéticos o filtro padrão leva ~3 s (meta 800 ms). Quatro jeitos de contar testados, nenhum melhor que o atual.
+- **Pendente:** reiniciar a api para as rotas aparecerem; facetas lentas quando a base passar de ~50 mil classificados; funções privadas do N1b usadas pelas rotas do léxico.
+- **Entregue:** 39 testes novos (22 + 17); suíte 1675 ok, 11 pulados no banco e; ruff limpo. Sem commit.
+
+## [2026-10-23] revisao | Plano v5 — N6 revisão final; plano aplicado
+- **Pedido:** "quero que aplique o plano no nosso projeto" ([[plano-v5-nichos-sensiveis]]).
+- **Feito:**
+  - suíte completa, frontend e conferência visual da `/sensiveis` com dados reais (7 abas, tema claro e celular);
+  - tarefas diárias novas enfileiradas à mão às 11:20, porque a rodada de 23/10 tinha rodado à 00:17 com o código antigo:
+    - `sensitive_keywords_sync`: 822 palavras de coleta sensíveis em 27 nichos e 15 países;
+    - `rollup_concepts`: 83 conceitos que rodam lá fora e ainda não no Brasil;
+    - `mine_lexicon`: 300 sugestões;
+  - migração 0006 testada numa cópia do banco real (desce e sobe em ~2 s);
+  - mineração mais limpa em `adspy/lexicon/mine.py` (`_term_words`): a palavra solta de dentro de um termo do léxico ("hair" de "hair loss") só vira sugestão se for `forte`. Teste novo em `tests/test_lexicon_mine.py`;
+  - no banco real foram apagadas 108 sugestões pendentes genéricas (restam 192), e o worker geral foi reiniciado às 11:31.
+- **Números:**
+  - banco real: 3.518 sensíveis e 4.151 duvidosos, de 24.622 criativos;
+  - na tela: 2.443 sensíveis no ar (Calvície 546, Emagrecimento 500, Desempenho masculino 197), 1.063 ofertas, 1.046 anunciantes e 40 ângulos;
+  - coleta bloqueada pela Meta das 10:22 às 16:22.
+- **Pendente (com você):**
+  - amostra H5 (100 anúncios) e rendimento por país (H3, depois de 7 dias);
+  - chave e teto da IA, OCR, países e pesos, aspas;
+  - limitações (facetas lentas com base grande, filtros antigos fora do Dicionário, botão de falso negativo, título do ClickFunnels). Ver [[entrega-N6]].
+- **Entregue:** [[entrega-N6]]; suíte 1675 ok e 11 pulados; léxico e mineração com 114 ok depois da mudança; ruff limpo. A fatia de 35% ficou como no plano. Sem commit.
+
+## [2026-11-19] frontend | Rebranding: o app virou Minerus Ads
+- **Pedido:** "vamos mudar o nome do produto vai ser exatamente como na imagem [...] reconstrua tudo como está na imagem, logo palheta de cores nome do produto [...] não altere as funcionalidades, apenas o layout e rebrandi". Referência: `Downloads/Painel Minerus Ads em Neon Teal.png`.
+- **Feito:**
+  - nome **Minerus Ads**, logo "M" neon e ícone da aba;
+  - tokens de cor novos em `src/index.css` (preto azulado + neon teal; no claro, teal escuro para contraste) e Montserrat nos títulos (`font-display`);
+  - refeitos o menu lateral, a barra do topo, o banner da tela inicial (4 destaques, cada um com a sua arte, pré-carregadas), a faixa do dia, o trilho "Em alta agora", o cartão de criativo (play com aro branco, nota teal, selo sólido), o cabeçalho das telas com a onda e o menu de baixo no celular.
+  - Nada de rotas, API ou dados mudou. Detalhes em [[identidade-visual-minerus]]; atualiza [[layout-atual]].
+- **Artes:** 4 pela muapi (`nano-banana-2-1-edit`), R$ 1,42 (US$ 0,24; dólar R$ 5,9351 em 19/11/2026 18:08).
+- **Pendente:**
+  - a chave da muapi ficou gravada no registro automático da sessão (`registro/sessoes/2026-11-19_2106_7501b202.md`), que vai para o git; resolver antes de qualquer commit;
+  - imagens antigas sem uso;
+  - e-mails, atalho e instalador com o nome antigo.
+- **Entregue:** build ok; lint com 0 erros e os 16 avisos de antes. Conferido no navegador: temas escuro e claro, 4 telas e celular com 390 px. Sem commit.
+
+## [2026-11-19] wiki | Wiki toda linkada; commit e push do Minerus Ads e do Plano v5
+- **Pedido:** "salve tudo na wiki deixe tudo linkado sem lacuna faça o commit e o push".
+- **Feito:**
+  - Conferência das 59 páginas da wiki. Os 33 links quebrados vinham todos de [[movimento-hyperframes]]: eram links para 8 páginas da wiki do Hyperframes, que fica fora deste cofre. Agora essas páginas aparecem pelo nome, em código, com a pasta indicada.
+  - [[layout-atual]] e [[auditoria-ux]] ganharam aviso de que grafite + cobre é o visual anterior, com link para [[identidade-visual-minerus]]. O item "dois nomes para o app" foi marcado como resolvido.
+  - [[identidade-visual-minerus]] ganhou links de volta para as páginas que atualiza.
+  - Resultado: 0 links quebrados, 0 páginas órfãs, todas as páginas citadas no [[index]].
+- **Commit:** o rebranding Minerus Ads e o Plano v5 (nichos sensíveis, [[plano-v5-nichos-sensiveis]]), que ainda não estavam no git, foram para o `main` e para o GitHub.
+- **Fora do commit, de propósito:** `registro/sessoes/2026-11-19_2106_7501b202.md`, que tem a chave da muapi gravada pelo registro automático. Entra quando a chave for tirada do arquivo (com a autorização do usuário) ou trocada na muapi.

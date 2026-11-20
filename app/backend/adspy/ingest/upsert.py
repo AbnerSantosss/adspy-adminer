@@ -6,7 +6,12 @@ cada tabela tem chave única e a gravação usa `INSERT ... ON CONFLICT`.
 Ordem de gravação por lote (um commit por lote de ~200 anúncios; os anúncios de um mesmo
 criativo ficam no mesmo lote):
 páginas -> páginas de destino e produtos (só criativo qualificado) -> criativos -> anúncios ->
-foto do dia -> miniatura (`media_assets`) + tarefa `fetch_thumb`.
+foto do dia -> miniatura (`media_assets`) + tarefa `fetch_thumb` -> tarefa `classify_sensitive`
+dos criativos novos (plano v5).
+
+Nichos sensíveis (plano v5): criativo não qualificado que leva ao WhatsApp, a lugar nenhum ou ao
+Messenger e cujo texto já dá nota de nicho ≥ `min_score` ganha `sens_tracked` (é acompanhado e
+tem miniatura como os qualificados). `qualified` não muda.
 
 Prova de pausa (`apply_pause_proof`) é chamada por `ingest/tasks.py`, só em coleta COMPLETA de
 página. Fora daqui, de propósito: nota/selo (`scoring/`) e `enrich_landing`.
@@ -19,7 +24,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields
 from datetime import date, datetime
 
-from sqlalchemy import case, func, literal_column, select, update
+from sqlalchemy import case, func, literal_column, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -35,6 +40,7 @@ from adspy.ingest.language import detect_language
 from adspy.ingest.urlnorm import normalize_url, product_key
 from adspy.jobs import queue
 from adspy.jobs.scheduler import local_day, utcnow
+from adspy.lexicon import tasks as sensitive
 from adspy.markets import GLOBAL, normalize_country
 from adspy.models import (
     Ad,
@@ -80,6 +86,8 @@ class IngestStats:
     pages_new: int = 0
     thumbs_enqueued: int = 0  # tarefas fetch_thumb criadas
     enrich_enqueued: int = 0  # tarefas enrich_landing criadas
+    sens_tracked: int = 0  # criativos acompanhados por nicho sensível (não qualificados)
+    sens_enqueued: int = 0  # tarefas classify_sensitive criadas
 
     def add(self, other: IngestStats) -> None:
         for f in fields(self):
@@ -319,8 +327,10 @@ def _ingest_batch(
     now: datetime,
     day: date,
     rules: dict[str, str],
+    sens: tuple | None = None,
 ) -> IngestStats:
     stats = IngestStats()
+    lexico, cfg_sens, cfg_coleta = sens or sensitive.tracking_context(session)
 
     # 1. páginas
     page_ids, stats.pages_new, page_homes = _upsert_pages(session, groups, country, now)
@@ -331,10 +341,23 @@ def _ingest_batch(
     for ckey, recs in groups.items():
         rep = next((r for r in recs if r.link_url), recs[0])
         destino = classify_destination(rep.link_url, rules)
+        qualificado = is_qualified(destino, rep.display_format)
+        textos = (
+            _first(recs, "body_text"), _first(recs, "title"), _first(recs, "link_description")
+        )
+        idioma = detect_language(*textos)
+        # nicho sensível fora da regra geral (WhatsApp, sem link, Messenger): só o texto do anúncio
+        acompanha = sensitive.track_candidate(
+            destino, rep.link_url, rep.display_format, qualificado, cfg_coleta
+        ) and sensitive.ad_text_score(*textos, lexico, cfg_sens, lang=idioma) >= float(
+            cfg_sens["min_score"]
+        )
         info[ckey] = {
             "rep": rep,
             "destination": destino,
-            "qualified": is_qualified(destino, rep.display_format),
+            "qualified": qualificado,
+            "sens_tracked": acompanha,
+            "language": idioma,
             "countries": _creative_countries(recs, country, page_homes.get(rep.page_id)),
         }
 
@@ -368,11 +391,9 @@ def _ingest_batch(
                 "link_url": rep.link_url,
                 "destination": dados["destination"],
                 "qualified": dados["qualified"],
+                "sens_tracked": dados["sens_tracked"],
                 "countries": dados["countries"],
-                "language": detect_language(
-                    _first(recs, "body_text"), _first(recs, "title"),
-                    _first(recs, "link_description"),
-                ),
+                "language": dados["language"],
                 "platforms": plataformas,
                 "start_date": inicio,
                 "is_active": True,
@@ -397,6 +418,8 @@ def _ingest_batch(
             "link_url": exc.link_url,
             "destination": exc.destination,
             "qualified": exc.qualified,
+            # acompanhado uma vez, acompanhado sempre (a nota pode cair com outro texto)
+            "sens_tracked": or_(Creative.sens_tracked, exc.sens_tracked),
             "product_id": exc.product_id,
             "landing_page_id": exc.landing_page_id,
             "countries": _union_sql("creatives", "countries"),
@@ -411,11 +434,15 @@ def _ingest_batch(
         },
     ).returning(Creative.creative_key, Creative.id, _INSERIDO)
     criativo_ids: dict[str, int] = {}
+    novos: list[int] = []
     for ckey, cid, inserido in session.execute(stmt):
         criativo_ids[ckey] = cid
-        stats.creatives_new += 1 if inserido else 0
+        if inserido:
+            novos.append(cid)
+    stats.creatives_new = len(novos)
     stats.creatives_seen = len(criativo_ids)
     stats.creatives_qualified = sum(1 for k in criativo_ids if info[k]["qualified"])
+    stats.sens_tracked = sum(1 for k in criativo_ids if info[k]["sens_tracked"])
 
     # 4. anúncios (dedupe por ad_archive_id: o último vence)
     ads: dict[str, dict] = {}
@@ -482,8 +509,11 @@ def _ingest_batch(
         )
     )
 
-    # 6. miniatura dos qualificados + tarefa fetch_thumb
+    # 6. miniatura dos qualificados e dos acompanhados por nicho sensível + tarefa fetch_thumb
     stats.thumbs_enqueued = _upsert_thumbs(session, groups, info, criativo_ids)
+
+    # 7. nicho sensível dos criativos novos (a mesma tarefa soma o uso dos termos)
+    stats.sens_enqueued = sensitive.enqueue_classify_sensitive(session, novos, count_hits=True)
     return stats
 
 
@@ -520,7 +550,7 @@ def _upsert_thumbs(
 ) -> int:
     linhas = []
     for ckey, recs in groups.items():
-        if not info[ckey]["qualified"]:
+        if not (info[ckey]["qualified"] or info[ckey]["sens_tracked"]):
             continue
         url = _first(recs, "thumb_url")
         if url:
@@ -588,10 +618,12 @@ def ingest_records(
     for r in validos:
         groups.setdefault(r.creative_key, []).append(r)
     rules = load_domain_rules(session)
+    sens = sensitive.tracking_context(session)
 
     for lote in _group_batches(groups, batch_size):
         parcial = _ingest_batch(
-            session, lote, active_map, country=country, now=agora, day=dia, rules=rules
+            session, lote, active_map, country=country, now=agora, day=dia, rules=rules,
+            sens=sens,
         )
         # contadores de anúncios já foram contados por lote; os de "visto" vêm de `records`
         parcial.ads_seen = 0

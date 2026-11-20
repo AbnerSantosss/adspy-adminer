@@ -35,6 +35,7 @@ from adspy.ingest.urlnorm import normalize_url, product_key
 from adspy.jobs import queue
 from adspy.jobs.handlers import register
 from adspy.jobs.scheduler import utcnow
+from adspy.lexicon.tasks import enqueue_for_landing
 from adspy.media.thumbs import make_thumb
 from adspy.models import Creative, Job, LandingPage, Page, Product
 
@@ -278,6 +279,8 @@ def enrich_landing_page(
     limite = auto_pages_limit(session)
     for pagina in _creative_pages(session, landing.id):
         maybe_promote_page(session, pagina, landing, agora, limite)
+    # nicho sensível e funil (plano v5): o texto da página entra na classificação dos criativos
+    enqueue_for_landing(session, landing.id)
     session.flush()
     log.info(
         "enrich_landing: %s ok (checkout=%s, info=%s, loja=%s, player=%s, preço=%s)",

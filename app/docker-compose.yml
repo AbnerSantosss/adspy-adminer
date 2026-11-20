@@ -3,6 +3,9 @@ name: adspy
 x-app: &app
   env_file: .env
   restart: unless-stopped
+  # Processo init (tini) como PID 1: recolhe os filhos que terminam. Sem ele o Python do worker
+  # de coleta acumulava centenas de `chrome-headless <defunct>` (23/10/2026).
+  init: true
   environment:
     # Fichas .md exportadas caem em <raiz do projeto>/fichas/, dentro do cofre do Obsidian.
     # Fixo aqui de propósito: sobrepõe o EXPORT_DIR do .env.

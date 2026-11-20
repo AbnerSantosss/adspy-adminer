@@ -19,6 +19,7 @@ const Pipeline = lazy(() => import('@/pages/Pipeline'))
 const ProductDetail = lazy(() => import('@/pages/ProductDetail'))
 const Products = lazy(() => import('@/pages/Products'))
 const Recommended = lazy(() => import('@/pages/Recommended'))
+const Sensitive = lazy(() => import('@/pages/Sensitive'))
 const Settings = lazy(() => import('@/pages/Settings'))
 const Stores = lazy(() => import('@/pages/Stores'))
 
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="produtos" element={<Products />} />
           <Route path="produtos/:id" element={<ProductDetail />} />
           <Route path="recomendados" element={<Recommended />} />
+          <Route path="sensiveis" element={<Sensitive />} />
           <Route path="lojas" element={<Stores />} />
           <Route path="concorrentes" element={<Competitors />} />
           <Route path="concorrentes/:id" element={<CompetitorDetail />} />

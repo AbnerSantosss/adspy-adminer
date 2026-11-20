@@ -41,6 +41,7 @@ from adspy.settings_meta import (
     SETTINGS_META,
     SettingMeta,
     coerce,
+    cross_errors,
     default_of,
     default_root,
     get_path,
@@ -142,6 +143,15 @@ def patch_settings(body: dict[str, Any] = Body(...), db: Session = Depends(get_d
             raise HTTPException(
                 status_code=422, detail=f"Pelo menos um peso {nome} precisa ser maior que zero."
             )
+    # regras entre itens da mesma chave (nichos sensíveis: faixas de nota e fatias)
+    for raiz in dict.fromkeys(m.root for m in mudancas if m.path):
+        atual = _root_value(db, raiz)
+        for m, v in mudancas.items():
+            if m.root == raiz:
+                set_path(atual, m.path, v)
+        erros_cruzados = cross_errors(raiz, atual)
+        if erros_cruzados:
+            raise HTTPException(status_code=422, detail=" ".join(erros_cruzados))
     _apply(db, mudancas)
     if any(m.root == "fx_rates" for m in mudancas):  # carimba quando o câmbio foi mexido
         cambio = _root_value(db, "fx_rates")

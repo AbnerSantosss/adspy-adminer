@@ -26,7 +26,8 @@ def itens(client) -> dict[str, dict]:
 def test_get_lista_so_chaves_editaveis_com_o_formato_combinado(client, semeado):
     corpo = client.get("/api/settings").json()
     assert {g["key"] for g in corpo["groups"]} == {
-        "selos", "nota", "coleta", "midia", "precificacao", "oportunidade", "ia", "operacao",
+        "selos", "nota", "coleta", "midia", "precificacao", "oportunidade", "sensiveis", "ia",
+        "operacao",
     }
     todos = {i["key"]: i for i in corpo["items"]}
     assert set(todos) == {m.key for m in SETTINGS_META}
@@ -276,3 +277,41 @@ def test_patch_nao_deixa_zerar_todos_os_pesos_do_opportunity_score(client, semea
     zera = {f"opportunity_weights.{k}": 0 for k in SETTINGS_DEFAULTS_STATIC["opportunity_weights"]}
     resp = client.patch("/api/settings", json=zera)
     assert resp.status_code == 422 and "Opportunity Score" in resp.json()["detail"]
+
+
+def test_nichos_sensiveis_paises_normalizam_e_validam(client, semeado):
+    resp = client.patch("/api/settings", json={"sensitive_countries": " br, us ,BR,mx"})
+    assert resp.status_code == 200, resp.text
+    assert itens(client)["sensitive_countries"]["value"] == ["BR", "US", "MX"]
+    ruim = client.patch("/api/settings", json={"sensitive_countries": ["BR", "XX"]})
+    assert ruim.status_code == 422 and "XX" in ruim.json()["detail"]
+    vazio = client.patch("/api/settings", json={"sensitive_countries": []})
+    assert vazio.status_code == 422 and "pelo menos um país" in vazio.json()["detail"]
+    piso = client.patch(
+        "/api/settings", json={"sensitive_collect.floor_by_niche_countries": ["zz"]}
+    )
+    assert piso.status_code == 422
+
+
+def test_nichos_sensiveis_regras_entre_itens(client, semeado):
+    padrao = SETTINGS_DEFAULTS_STATIC["sensitive_classify"]
+    alto = min(1.0, padrao["min_score"] + 0.1)
+    resp = client.patch("/api/settings", json={"sensitive_classify.ai_low": alto})
+    assert resp.status_code == 422 and "menor ou igual" in resp.json()["detail"]
+    # mudando as duas juntas, a regra vale para o valor final
+    ok = client.patch(
+        "/api/settings",
+        json={"sensitive_classify.min_score": 0.8, "sensitive_classify.ai_low": 0.5},
+    )
+    assert ok.status_code == 200, ok.text
+    faixa = client.patch(
+        "/api/settings",
+        json={"sensitive_classify.ocr_band.0": 0.9, "sensitive_classify.ocr_band.1": 0.2},
+    )
+    assert faixa.status_code == 422 and "OCR" in faixa.json()["detail"]
+    zera = {
+        f"sensitive_collect.market_weights.{k}": 0
+        for k in SETTINGS_DEFAULTS_STATIC["sensitive_collect"]["market_weights"]
+    }
+    resp = client.patch("/api/settings", json=zera)
+    assert resp.status_code == 422 and "fatia" in resp.json()["detail"]

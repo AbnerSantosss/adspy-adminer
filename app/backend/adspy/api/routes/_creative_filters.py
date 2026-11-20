@@ -16,6 +16,7 @@ from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.orm import aliased
 
 from adspy.api.routes._shared import country_condition, flatten, like_escape, market_codes
+from adspy.lexicon.static import subject_terms
 from adspy.models import (
     Ad,
     CollectionItem,
@@ -87,7 +88,7 @@ def adult_niche_condition(assuntos: list[str]):
         assuntos = list(ADULT_NICHES)
     termos: list[str] = []
     for a in assuntos:
-        termos.extend(ADULT_NICHES.get(a, {}).get("terms", []))
+        termos.extend(subject_terms(ADULT_NICHES.get(a, {})))
     return _any_term_condition(termos)
 
 
@@ -97,7 +98,7 @@ def health_niche_condition(assuntos: list[str]):
         assuntos = list(HEALTH_NICHES)
     termos: list[str] = []
     for a in assuntos:
-        termos.extend(HEALTH_NICHES.get(a, {}).get("terms", []))
+        termos.extend(subject_terms(HEALTH_NICHES.get(a, {})))
     return _any_term_condition(termos)
 
 

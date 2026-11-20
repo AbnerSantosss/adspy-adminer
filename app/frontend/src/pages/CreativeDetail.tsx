@@ -37,6 +37,8 @@ import { ScoreBreakdown } from '@/components/creative/ScoreBreakdown'
 import { TranscriptTab } from '@/components/creative/TranscriptTab'
 import { TraduzirAdaptar } from '@/components/opportunity/TraduzirAdaptar'
 import { FunnelPanel } from '@/components/product/FunnelPanel'
+import { BlocoSensivel } from '@/components/sensitive/BlocoSensivel'
+import { BotaoRoteiroConforme } from '@/components/sensitive/RoteiroConforme'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -50,6 +52,7 @@ import { ApiError, apiJson } from '@/lib/api'
 import { nomeDoProduto } from '@/lib/products'
 import { formatDate, formatName, formatNumber, SEM_DADO } from '@/lib/format'
 import { SELOS } from '@/lib/selos'
+import { motivosNaoModelar } from '@/lib/sensitive'
 import type { AdItem, CreativeListItem } from '@/lib/types'
 import { Reveal } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -266,6 +269,11 @@ export default function CreativeDetail() {
   const midias = data.media ?? []
   const produto = data.product && data.product.id !== undefined ? data.product : null
   const colecoes = data.collections ?? []
+  // Nicho sensível (plano v5): o cartão só aparece quando caiu num nicho ou foi corrigido à mão.
+  const sensivel = data.sensitive ?? null
+  const mostrarSensivel = !!sensivel && (sensivel.status !== 'fora' || !!sensivel.user_verdict)
+  // "Não modelar": nada de copiar nem traduzir; o caminho é o roteiro em conformidade.
+  const motivosBloqueio = sensivel?.do_not_model ? motivosNaoModelar(sensivel) : null
   const ehVideo = (c.display_format ?? '').toLowerCase() === 'video' || midias.some((m) => m.kind === 'video')
   const temVideoArquivado = c.media_status === 'full' || midias.some((m) => m.kind === 'video' && !!m.url)
   const motivoIaBloqueada =
@@ -309,10 +317,14 @@ export default function CreativeDetail() {
             <Export weight="duotone" />
             {exportar.isPending ? 'Exportando…' : 'Exportar ficha'}
           </Button>
-          <Button size="sm" onClick={() => setRoteiroAberto(true)}>
-            <PencilSimpleLine weight="duotone" />
-            Modelar
-          </Button>
+          {motivosBloqueio ? (
+            <BotaoRoteiroConforme creativeId={c.id} motivos={motivosBloqueio} variant="default" />
+          ) : (
+            <Button size="sm" onClick={() => setRoteiroAberto(true)}>
+              <PencilSimpleLine weight="duotone" />
+              Modelar
+            </Button>
+          )}
         </div>
       </header>
 
@@ -524,6 +536,7 @@ export default function CreativeDetail() {
             </TabsList>
 
             <TabsContent value="evidencia" className="grid gap-4">
+              {mostrarSensivel && sensivel ? <BlocoSensivel creativeId={c.id} bloco={sensivel} /> : null}
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">Por que este selo</CardTitle>
@@ -733,6 +746,7 @@ export default function CreativeDetail() {
               </Button>
               <TraduzirAdaptar
                 creativeId={c.id}
+                naoModelar={motivosBloqueio}
                 className="col-span-2 h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50 min-[1180px]:col-span-3 xl:col-span-2"
               />
             </div>
@@ -754,6 +768,7 @@ export default function CreativeDetail() {
         open={roteiroAberto}
         onOpenChange={setRoteiroAberto}
         temAnatomia={!!data.analysis?.anatomy}
+        naoModelar={motivosBloqueio ? { creativeId: c.id, motivos: motivosBloqueio } : null}
         motivoIaBloqueada={iaBloqueada ? motivoIaBloqueada : null}
         enfileirando={ia.enfileirandoRoteiro}
         onConfirm={async (pedido) => {

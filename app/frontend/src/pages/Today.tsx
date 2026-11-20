@@ -10,11 +10,10 @@ import {
   SlidersHorizontal,
   ArrowUpRight,
   Eye,
-  FilmSlate,
+  Stack,
   Fire,
   Flask,
   Hourglass,
-  RocketLaunch,
   Info,
   MagnifyingGlass,
   TrendUp,
@@ -173,21 +172,21 @@ function Trilho({ bloco, itens }: { bloco: BlocoDoPainel; itens: CreativeListIte
     <section className="dashboard-section">
       <div className="section-heading mb-3">
         <div className="min-w-0 flex-1 basis-80">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <bloco.icon className="size-4 text-muted-foreground" weight="duotone" />
+          <h2 className="flex items-center gap-2.5 font-display text-xl font-bold sm:text-[22px]">
+            <bloco.icon className="size-7 shrink-0 text-primary" aria-hidden="true" />
             {bloco.titulo}
           </h2>
-          <p className="max-w-none text-xs text-muted-foreground">{bloco.descricao}</p>
+          <p className="max-w-none pl-[38px] text-sm text-foreground/80">{bloco.descricao}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <span className="mr-1 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-xs text-foreground/80">
             {itens.length} {itens.length === 1 ? 'destaque' : 'destaques'}
           </span>
-          <Button variant="outline" size="icon" aria-label="Ver destaques anteriores" onClick={() => scroll(-1)}>
-            <CaretLeft weight="bold" />
+          <Button variant="outline" size="icon" className="size-10 rounded-xl" aria-label="Ver destaques anteriores" onClick={() => scroll(-1)}>
+            <CaretLeft size={18} />
           </Button>
-          <Button variant="outline" size="icon" aria-label="Ver próximos destaques" onClick={() => scroll(1)}>
-            <CaretRight weight="bold" />
+          <Button variant="outline" size="icon" className="size-10 rounded-xl" aria-label="Ver próximos destaques" onClick={() => scroll(1)}>
+            <CaretRight size={18} />
           </Button>
           {bloco.acao}
         </div>
@@ -208,8 +207,8 @@ function BlocoCompacto({ bloco, className }: { bloco: BlocoDoPainel; className?:
   return (
     <section className={cn('min-w-0', className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <bloco.icon className="size-4 text-primary" weight="duotone" />
+        <h2 className="flex items-center gap-2 font-display text-base font-bold">
+          <bloco.icon className="size-5 text-primary" aria-hidden="true" />
           {bloco.titulo}
         </h2>
         {bloco.acao}
@@ -340,42 +339,43 @@ function FaixaDoDia({
   const idDoPainel = useId()
 
   const numeros: { rotulo: string; valor: number | null | undefined; dica: string; icon: Icon }[] = [
-    { rotulo: 'anúncios vistos hoje', valor: dados?.collect?.ads_seen_today, dica: 'Volume da coleta diária', icon: FilmSlate },
-    { rotulo: 'campeões novos', valor: dados?.new_champions?.length, dica: 'Seleção das últimas 24 horas', icon: Trophy },
-    { rotulo: 'concorrentes com novidades', valor: dados?.competitor_news?.length, dica: 'Páginas monitoradas no painel', icon: Eye },
-    { rotulo: 'coletas hoje', valor: dados?.collect?.runs_today, dica: 'Execuções de hoje', icon: Broadcast },
+    { rotulo: 'Anúncios vistos hoje', valor: dados?.collect?.ads_seen_today, dica: 'Volume da coleta diária', icon: Stack },
+    { rotulo: 'Campeões novos', valor: dados?.new_champions?.length, dica: 'Seleção das últimas 24 horas', icon: Trophy },
+    { rotulo: 'Concorrentes com novidades', valor: dados?.competitor_news?.length, dica: 'Páginas monitoradas no painel', icon: Eye },
+    { rotulo: 'Coletas hoje', valor: dados?.collect?.runs_today, dica: 'Execuções de hoje', icon: Broadcast },
   ]
   const dataReferencia = dados?.date ? new Date(`${dados.date.slice(0, 10)}T12:00:00`) : new Date()
 
   return (
     <div className="mb-3">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border bg-card px-4 py-2 sm:flex-nowrap">
+      <div className="day-strip flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border bg-card px-5 py-3 sm:flex-nowrap">
         <dl
           aria-label="Resumo do dia"
-          className="grid min-w-0 flex-1 grid-cols-2 gap-x-5 gap-y-1.5 sm:flex sm:flex-wrap sm:items-center"
+          className="grid min-w-0 flex-1 grid-cols-2 gap-x-5 gap-y-3 sm:flex sm:flex-wrap sm:items-center sm:gap-x-0"
         >
           {numeros.map((n) => (
-            <div key={n.rotulo} className="flex min-w-0 items-center gap-2" title={n.dica}>
-              <n.icon className="size-4 text-primary" weight="duotone" aria-hidden="true" />
-              <dt className="order-2 min-w-0 text-xs text-muted-foreground">{n.rotulo}</dt>
-              {/* Herói da tela: os números do dia contam até o valor (mola sem passar do alvo). */}
-              <dd className="text-base font-semibold tabular-nums">{n.valor == null ? '-' : <AnimatedNumber value={n.valor} />}</dd>
+            <div key={n.rotulo} className="day-strip-item flex min-w-0 items-center gap-3" title={n.dica}>
+              <n.icon className="size-7 shrink-0 text-primary" aria-hidden="true" />
+              <div className="flex min-w-0 flex-col">
+                <dt className="order-2 min-w-0 text-xs text-foreground/80">{n.rotulo}</dt>
+                {/* Herói da tela: os números do dia contam até o valor (mola sem passar do alvo). */}
+                <dd className="font-display text-lg font-bold leading-tight tabular-nums">{n.valor == null ? '-' : <AnimatedNumber value={n.valor} />}</dd>
+              </div>
             </div>
           ))}
         </dl>
-        <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground xl:flex">
-          <CalendarDots className="size-4 text-primary" weight="duotone" aria-hidden="true" />
+        <span className="hidden items-center gap-2 whitespace-nowrap text-sm text-foreground/90 2xl:flex">
+          <CalendarDots className="size-6 text-primary" aria-hidden="true" />
           {dataReferencia.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Fortaleza' })}
         </span>
         <Button
           variant="outline"
-          size="sm"
-          className="w-full shrink-0 sm:w-auto"
+          className="h-11 w-full shrink-0 rounded-xl border-[1.5px] border-primary font-semibold shadow-[0_0_18px_hsl(var(--primary)/.18)] hover:bg-primary/10 sm:w-auto"
           aria-expanded={aberto}
           aria-controls={idDoPainel}
           onClick={() => setAberto((v) => !v)}
         >
-          <SlidersHorizontal weight="duotone" aria-hidden="true" />
+          <SlidersHorizontal size={18} aria-hidden="true" />
           Personalizar resultados
           {ligados > 0 ? ` · ${ligados} ${ligados === 1 ? 'filtro ativo' : 'filtros ativos'}` : ''}
           <CaretDown weight="bold" aria-hidden="true" className={cn('transition-transform', aberto && 'rotate-180')} />
@@ -455,7 +455,7 @@ function FaixaDoDia({
 }
 
 const ATALHOS: { titulo: string; texto: string; to: string; icon: Icon }[] = [
-  { titulo: 'Explore a biblioteca', texto: 'Descubra anúncios com sinais de escala', to: '/criativos', icon: FilmSlate },
+  { titulo: 'Explore a biblioteca', texto: 'Descubra anúncios com sinais de escala', to: '/criativos', icon: Stack },
   { titulo: 'Modele uma ideia', texto: 'Da referência ao seu roteiro', to: '/modelar', icon: TrendUp },
   { titulo: 'Organize seus testes', texto: 'Acompanhe cada etapa da validação', to: '/esteira', icon: Flask },
 ]
@@ -513,9 +513,9 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
   // Os atalhos para a grade levam os mesmos filtros do painel.
   const grade = (extra: Record<string, string | number | boolean>) => `/criativos${qs({ ...extra, ...filtros })}`
   const atalho = (to: string, rotulo: string) => (
-    <Button asChild variant="ghost" size="sm">
+    <Button asChild variant="ghost" size="sm" className="font-semibold">
       <Link to={to}>
-        {rotulo} <ArrowUpRight weight="duotone" />
+        {rotulo} <ArrowUpRight weight="bold" />
       </Link>
     </Button>
   )
@@ -525,7 +525,7 @@ function Painel({ dados, mercado, filtros }: { dados: TodayData; mercado: string
       chave: 'em-alta',
       titulo: 'Em alta agora',
       descricao: `Anúncios novos que mais ganharam variações entre uma coleta e outra. Mercado: ${mercado}.`,
-      icon: RocketLaunch,
+      icon: Fire,
       vazio: `Nenhum criativo em alta${comFiltro}. O crescimento só aparece depois de duas coletas do mesmo anúncio.`,
       temDados: emAlta.length > 0,
       acao: atalho(grade({ growing: true, min_ads: 3, max_days: 14, sort: 'growth' }), 'Ver todos em alta'),

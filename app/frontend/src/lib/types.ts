@@ -416,6 +416,8 @@ export interface CreativeDetail {
   collections: CollectionRef[] | null
   ads: AdItem[] | null
   reach?: ReachInfo | null
+  /** Plano v5: classificação de nicho sensível (null = ainda não classificado). */
+  sensitive?: CreativeSensitiveBlock | null
 }
 
 /** Produto do próprio usuário, usado para modelar o roteiro. */
@@ -548,6 +550,7 @@ export type SettingGroup =
   | 'midia'
   | 'precificacao'
   | 'oportunidade'
+  | 'sensiveis'
   | 'ia'
   | 'operacao'
 /** `list`: lista de textos, editada separada por vírgula. */
@@ -650,7 +653,13 @@ export interface HealthStatus {
 export type AiProviderId = 'deepseek' | 'muapi' | 'openai_compat' | 'ollama'
 
 /** Tarefas de IA que podem ir para fornecedores diferentes (roteamento). */
-export type AiTaskId = 'anatomy' | 'translate_adapt' | 'opportunity_verdict' | 'executive_summary'
+export type AiTaskId =
+  | 'anatomy'
+  | 'translate_adapt'
+  | 'opportunity_verdict'
+  | 'executive_summary'
+  /** Plano v5: roteiro em conformidade para criativo de nicho sensível. */
+  | 'compliant_script'
 
 /** Motivo de um erro de IA devolvido pela API (`ai_error` no corpo do erro). */
 export type AiErrorKind = 'chave' | 'saldo' | 'teto' | 'desligada' | 'rede' | 'outro'
@@ -780,6 +789,8 @@ export interface AiResult<T = Record<string, unknown>> {
   created_at: string
   /** Feito com os dados e a versão do pedido de agora (false = desatualizado, vale refazer) */
   current: boolean
+  /** Plano v5: resultado escondido (tradução de criativo "não modelar" vem com `output: null`). */
+  hidden?: boolean
 }
 
 export interface AiJob {
@@ -801,6 +812,8 @@ export interface AiResultsOut {
   items: AiResult[]
   /** Pedidos na fila, rodando ou que falharam por último */
   jobs: AiJob[]
+  /** Plano v5: criativo "não modelar" (não pode copiar nem traduzir). */
+  blocked?: AiBlocked | null
 }
 
 export interface AiProviderInfo {
@@ -1467,4 +1480,470 @@ export interface CampaignResultList {
   total: number
   page: number
   page_size: number
+}
+
+// ------------------------------------------------------------------ plano v5: nichos sensíveis
+// Formatos de `wiki/plano/v5-nichos-sensiveis/contrato-api.md` (N5a). Campos que o contrato marca
+// como sempre presentes ficam obrigatórios; o resto é opcional para a tela não quebrar se faltar.
+
+export type SensitiveStatus = 'sensivel' | 'duvidoso' | 'fora'
+export type SensitiveRegRisk = 'baixo' | 'medio' | 'alto'
+export type SensitiveVerdict = 'certo' | 'nicho_errado' | 'nao_sensivel'
+export type SensitiveTab = 'desempenho_masculino' | 'calvicie' | 'emagrecimento' | 'outros' | 'todos'
+export type SensitiveMarket = 'br' | 'exterior' | 'tudo'
+
+/** Bandeira de risco com o motivo (`RiskFlag`). */
+export interface SensitiveRiskFlag {
+  flag: string
+  /** Texto em português. */
+  label: string
+  level: SensitiveRegRisk
+  /** Bandeira grave: liga o "não modelar". */
+  blocks: boolean
+  /** Termos que acenderam a bandeira (pode vir vazio). */
+  terms: string[]
+}
+
+/** Um termo do dicionário que bateu no anúncio ("por que caiu aqui", `MatchedTerm`). */
+export interface SensitiveMatch {
+  term: string
+  /** Onde bateu: `ad`, `link_description`, `page_name`, `page_category`, `ocr`, `landing`, `domain` ou `ia`. */
+  field: string
+  weight: number
+  kind: string | null
+  dimension: string | null
+  niche: string | null
+  key: string | null
+  concept: string | null
+  /** Bateu depois de desfazer a escrita disfarçada (números no lugar de letras). */
+  via_deobfuscation: boolean
+  /** Bandeiras sugeridas pela IA (só quando `field = ia`). */
+  flags?: string[]
+}
+
+/** Classificação sensível de um criativo (`SensitiveInfo`, igual na lista e no dossiê). */
+export interface CreativeSensitiveBlock {
+  status: SensitiveStatus
+  /** Confiança de 0 a 1. */
+  score: number
+  niches: string[]
+  subniches: string[]
+  primary_niche: string | null
+  primary_subniche: string | null
+  scores?: Record<string, number>
+  funnel_type: string | null
+  formats: string[]
+  ingredients: string[]
+  concepts: string[]
+  hooks: string[]
+  offer_flags: string[]
+  audience: string[]
+  risk_flags: SensitiveRiskFlag[]
+  reg_risk: SensitiveRegRisk | null
+  do_not_model: boolean
+  /** Motivos em português (vazio quando pode modelar). */
+  do_not_model_reasons: string[]
+  obfuscated: boolean
+  matched: SensitiveMatch[]
+  /** `regra`, `ia` ou `manual` (corrigido pelo usuário). */
+  method: string
+  user_verdict: SensitiveVerdict | null
+  lexicon_version?: number
+  classified_at: string | null
+  /** Já tem texto lido da imagem. */
+  has_ocr?: boolean
+}
+
+/** Item de `GET /sensitive/creatives` (`SensitiveCard`): o cartão de sempre mais o bloco sensível. */
+export interface SensitiveCreativeItem extends CreativeListItem {
+  sensitive: CreativeSensitiveBlock
+  /** Anúncios sensíveis do anunciante. */
+  page_sens_ads?: number
+  page_tracking?: Tracking
+}
+
+export interface SensitiveFacetValue {
+  value: string
+  count: number
+}
+
+/** `GET /sensitive/facets`. Cada grupo vem em ordem de contagem; a contagem ignora o próprio grupo. */
+export interface SensitiveFacetsOut {
+  total: number
+  market: Partial<Record<SensitiveMarket, number>>
+  tabs: Partial<Record<SensitiveTab, number>>
+  groups: Record<string, SensitiveFacetValue[]>
+  toggles: Partial<Record<'do_not_model' | 'obfuscated' | 'cloaker' | 'has_vsl' | 'growing', number>>
+  cached?: boolean
+  generated_at?: string
+}
+
+export interface SensitiveOfferLanding {
+  id: number
+  domain: string | null
+  final_url: string | null
+  title: string | null
+  checkout: string | null
+  store_platform: string | null
+  vsl_player: string | null
+  funnel_type: string | null
+  cloaker_suspect: boolean
+}
+
+/** `GET /sensitive/offers`: criativos agrupados por produto (ou pela página de venda). */
+export interface SensitiveOffer {
+  /** `p:<product_id>` ou `l:<landing_page_id>`. */
+  key: string
+  product: ProductRef | null
+  landing: SensitiveOfferLanding | null
+  creatives: number
+  advertisers: number
+  active_ads: number
+  countries: string[]
+  niches: string[]
+  funnel_types: string[]
+  first_seen: string | null
+  last_seen: string | null
+  price_brl: number | null
+  checkout: string | null
+  top_creative_id: number | null
+  thumb_url: string | null
+  do_not_model: boolean
+}
+
+export type SensitiveOfferSort = 'criativos' | 'anunciantes' | 'ativos' | 'recentes'
+
+/** `GET /sensitive/advertisers`: anunciantes com criativo que passa nos filtros. */
+export interface SensitiveAdvertiser {
+  page: PageRef
+  /** Anúncios sensíveis do anunciante (todos). */
+  sens_ads: number
+  sens_niches: string[]
+  creatives: number
+  active_ads: number
+  countries: string[]
+  last_seen: string | null
+  tracking: Tracking
+  /** Quando virou "acompanhado" sozinho por ser sensível. */
+  sens_promoted_at: string | null
+  competitor_id: number | null
+  next_collect_at: string | null
+  top_creative_id: number | null
+  thumb_url: string | null
+}
+
+export type SensitiveAdvertiserSort = 'sens_ads' | 'criativos' | 'ativos' | 'recentes'
+
+/** `GET /sensitive/angles`: ranking de conceitos (truque, produto...) por nicho. */
+export interface SensitiveAngle {
+  concept: string
+  label: string | null
+  /** `truque`, `produto`, `remedio` ou `ingrediente`. */
+  kind: string | null
+  niche: string | null
+  creatives: number
+  active_ads: number
+  pages: number
+  new_7d: number
+  prev_7d: number
+  /** null quando não havia nenhum na semana anterior. */
+  growth_7d_pct: number | null
+  countries: { country: string; creatives: number }[]
+}
+
+export interface SensitiveAnglesOut {
+  items: SensitiveAngle[]
+  total: number
+}
+
+export type SensitiveAngleSort = 'criativos' | 'ativos' | 'crescimento' | 'novos'
+
+export type SensitiveGapStatus = 'so_fora' | 'chegando' | 'presente' | 'saturado_br'
+
+export interface SensitiveGapCountry {
+  country: string
+  ads_active: number
+  creatives: number
+  pages: number
+  first_seen: string | null
+  last_seen: string | null
+}
+
+export interface SensitiveGapExample {
+  id: number
+  thumb_url: string | null
+  title: string | null
+  body_text: string | null
+  page_name: string | null
+  countries: string[]
+}
+
+/** Item de `GET /sensitive/gaps` ("Lá fora × Brasil"). */
+export interface SensitiveGap {
+  concept: string
+  label?: string | null
+  niche: string | null
+  status: SensitiveGapStatus
+  opportunity: number | null
+  /** Dias entre a primeira vez lá fora e no Brasil (negativo: o Brasil saiu na frente). */
+  gap_days: number | null
+  home: string
+  home_ads_active: number
+  home_creatives: number
+  home_pages: number
+  home_first_seen: string | null
+  home_last_seen: string | null
+  abroad_ads_active: number
+  abroad_creatives: number
+  abroad_pages: number
+  abroad_first_seen: string | null
+  abroad_last_seen: string | null
+  abroad_countries: string[]
+  countries: SensitiveGapCountry[]
+  examples: number[]
+  example_cards?: SensitiveGapExample[]
+  members?: string[]
+}
+
+export interface SensitiveGapsOut {
+  items: SensitiveGap[]
+  total: number
+  /** null = `concept_markets` ainda vazia ("ainda sem dados"). */
+  updated_at: string | null
+}
+
+/** Célula nicho × país de `GET /sensitive/coverage`. */
+export interface SensitiveCoverageCell {
+  niche: string
+  country: string
+  keywords_active: number
+  keywords_paused: number
+  /** Coletas na janela (padrão 24 horas). */
+  runs: number
+  ads_seen: number
+  sensitive_new: number
+  last_error: string | null
+  last_error_at: string | null
+}
+
+export interface SensitiveCoverageOut {
+  since: string
+  niches: string[]
+  countries: string[]
+  cells: SensitiveCoverageCell[]
+}
+
+/** `POST /sensitive/creatives/{id}/feedback`. */
+export interface SensitiveFeedbackIn {
+  verdict: SensitiveVerdict
+  niche?: string | null
+  subniche?: string | null
+}
+
+export interface LexiconTreeSub {
+  /** null = termos do nicho sem subnicho. */
+  key: string | null
+  terms: number
+  ads: number
+}
+
+export interface LexiconTreeNiche {
+  niche: string
+  group: string
+  priority: boolean
+  terms: number
+  inactive: number
+  ads: number
+  subniches: LexiconTreeSub[]
+}
+
+export interface LexiconTreeDimension {
+  dimension: string
+  terms: number
+  keys: { key: string | null; terms: number; ads: number }[]
+}
+
+/** `GET /lexicon/tree`. */
+export interface LexiconTreeOut {
+  version: number
+  groups: string[]
+  niches: LexiconTreeNiche[]
+  dimensions: LexiconTreeDimension[]
+}
+
+export interface LexiconTerm {
+  id: number
+  concept: string | null
+  dimension: string
+  niche: string | null
+  key: string | null
+  lang: string
+  term: string
+  display: string | null
+  kind: string
+  weight: number
+  is_prefix: boolean
+  short_guard: boolean
+  /** Também vira palavra de coleta na Biblioteca de Anúncios. */
+  collect: boolean
+  exact_phrase: boolean
+  verified: boolean
+  source: string
+  active: boolean
+  hits_7d: number
+  last_hit_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface LexiconTermIn {
+  dimension?: string
+  niche?: string | null
+  key?: string | null
+  lang: string
+  term: string
+  display?: string | null
+  kind: string
+  weight?: number | null
+  is_prefix?: boolean
+  collect?: boolean
+  exact_phrase?: boolean
+  verified?: boolean
+  concept?: string | null
+}
+
+export interface LexiconTermPatch {
+  term?: string
+  display?: string | null
+  kind?: string
+  weight?: number | null
+  key?: string | null
+  niche?: string | null
+  concept?: string | null
+  is_prefix?: boolean
+  short_guard?: boolean
+  collect?: boolean
+  exact_phrase?: boolean
+  verified?: boolean
+  active?: boolean
+}
+
+export interface LexiconTermSaved {
+  term: LexiconTerm
+  lexicon_version: number
+}
+
+export interface LexiconTermDeleted {
+  id: number
+  deleted: boolean
+  /** Termo da semente: só foi desligado. */
+  deactivated: boolean
+  lexicon_version: number
+}
+
+export type LexiconSuggestionStatus = 'pendente' | 'aceita' | 'recusada'
+
+export interface LexiconSuggestion {
+  id: number
+  term: string
+  display: string | null
+  lang: string | null
+  niche_guess: string | null
+  key_guess: string | null
+  kind_guess: string | null
+  support: number
+  pages: number
+  lift: number | null
+  countries: string[]
+  examples: number[]
+  /** `mineracao`, `feedback` ou `produto`. */
+  origin: string
+  status: LexiconSuggestionStatus
+  created_at: string
+  decided_at: string | null
+}
+
+export interface LexiconAcceptIn {
+  niche?: string | null
+  key?: string | null
+  kind?: string | null
+  collect?: boolean
+  display?: string | null
+  dimension?: string | null
+  lang?: string | null
+}
+
+export interface LexiconAcceptOut {
+  suggestion: LexiconSuggestion
+  term: LexiconTerm | null
+  lexicon_version: number
+}
+
+export interface LexiconTestIn {
+  text: string
+  url?: string | null
+  lang?: string | null
+  page_name?: string | null
+  link_description?: string | null
+}
+
+/** `POST /lexicon/test`: o que o classificador acharia do texto (nada é gravado). */
+export interface LexiconTestOut {
+  status: SensitiveStatus
+  score: number
+  primary_niche: string | null
+  primary_subniche: string | null
+  niches: { niche: string; score: number; subniches: string[] }[]
+  matched: SensitiveMatch[]
+  funnel_type: string | null
+  funnel_signals?: string[]
+  risk_flags: SensitiveRiskFlag[]
+  reg_risk: SensitiveRegRisk | null
+  do_not_model: boolean
+  reasons: string[]
+  formats: string[]
+  ingredients: string[]
+  concepts: string[]
+  hooks: string[]
+  offer_flags: string[]
+  audience: string[]
+  obfuscated: boolean
+  lexicon_version?: number
+}
+
+export interface LexiconReclassifyOut {
+  /** false = já havia uma reclassificação na fila (o `job_id` é o dela). */
+  queued: boolean
+  job_id: number | null
+}
+
+/** Bloqueio "não modelar" (corpo do 409 e `AiResultsOut.blocked`). */
+export interface AiBlocked {
+  detail: string
+  blocked: 'do_not_model' | (string & {})
+  reasons: string[]
+}
+
+/** Roteiro em conformidade (`task = compliant_script`). */
+export interface AiCompliantScene {
+  tempo?: string
+  visual?: string
+  fala?: string
+  texto_tela?: string
+}
+
+export interface AiCompliantScriptOutput {
+  titulo?: string
+  angulo?: string
+  gancho?: string
+  cenas?: AiCompliantScene[]
+  texto_anuncio?: string
+  titulo_anuncio?: string
+  cta?: string
+  publico?: string
+  cuidados?: string[]
+  aviso_saude?: string
+  alertas?: string[]
+  conforme?: boolean
+  nao_modelar?: string[]
 }

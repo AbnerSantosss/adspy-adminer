@@ -63,6 +63,12 @@ def jobs_enrich(s) -> int:
     return s.scalar(select(func.count()).select_from(Job).where(Job.kind == "enrich_landing"))
 
 
+def jobs_sens(s) -> int:
+    return s.scalar(
+        select(func.count()).select_from(Job).where(Job.kind == "classify_sensitive")
+    )
+
+
 # --------------------------------------------------------------------------- upsert
 
 
@@ -129,9 +135,12 @@ def test_funil_e_miniaturas_so_para_qualificados(db_session, raws_br):
     assert qualificados > 0 and sem_funil == 0 and nao_qualificado_com_funil == 0
     c = contagens(db_session)
     assert 0 < c["products"] <= c["landing_pages"] <= qualificados
-    # miniatura: só de criativos qualificados, com a origem preenchida e à espera de download
+    # miniatura: só de criativos qualificados (ou acompanhados por nicho sensível, plano v5),
+    # com a origem preenchida e à espera de download
     assets = db_session.execute(
-        select(MediaAsset, Creative.qualified).join(Creative, MediaAsset.creative_id == Creative.id)
+        select(MediaAsset, Creative.qualified | Creative.sens_tracked).join(
+            Creative, MediaAsset.creative_id == Creative.id
+        )
     ).all()
     assert assets and all(q for _, q in assets)
     assert all(
@@ -152,16 +161,21 @@ def test_funil_e_miniaturas_so_para_qualificados(db_session, raws_br):
 def test_idempotencia_rodar_duas_vezes_nao_muda_nada(db_session, raws_br):
     ingest_ads(db_session, raws_br, country="BR", now=HOJE)
     antes = contagens(db_session)
-    # além das miniaturas, uma enrich_landing por página de destino pendente (F3-01)
+    # além das miniaturas, uma enrich_landing por página de destino pendente (F3-01) e uma
+    # classify_sensitive por lote com criativo novo (plano v5)
     assert jobs_thumb(db_session) > 0
     assert jobs_enrich(db_session) == antes["landing_pages"]
-    assert antes["jobs"] == jobs_thumb(db_session) + jobs_enrich(db_session)
+    assert jobs_sens(db_session) > 0
+    assert antes["jobs"] == (
+        jobs_thumb(db_session) + jobs_enrich(db_session) + jobs_sens(db_session)
+    )
 
     segunda = ingest_ads(db_session, raws_br, country="BR", now=HOJE + timedelta(hours=1))
     assert contagens(db_session) == antes
     assert segunda.ads_seen == 501
     assert segunda.ads_new == 0 and segunda.creatives_new == 0 and segunda.pages_new == 0
     assert segunda.thumbs_enqueued == 0
+    assert segunda.sens_enqueued == 0
 
 
 def test_miniatura_baixada_nao_e_enfileirada_de_novo_mas_expirada_sim(db_session, raws_br):

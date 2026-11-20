@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" preserveAspectRatio="xMaxYMid slice">
+  <defs>
+    <linearGradient id="a" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#00e5f0" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#00c6d4" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#3ff6ff"/>
+    </linearGradient>
+    <linearGradient id="b" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#00e5f0" stop-opacity="0"/>
+      <stop offset="1" stop-color="#00e5f0" stop-opacity=".35"/>
+    </linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e6feff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#e6feff" stop-opacity=".85"/>
+    </linearGradient>
+    <filter id="f" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <path d="M60 160C190 150 250 120 330 82S470 18 560 6V58C480 66 420 98 350 128S220 160 160 160Z" fill="url(#a)" filter="url(#f)" opacity=".8"/>
+  <path d="M60 160C190 150 250 120 330 82S470 18 560 6V58C480 66 420 98 350 128S220 160 160 160Z" fill="url(#a)"/>
+  <path d="M200 160C290 150 360 120 430 96S520 70 560 66V160Z" fill="url(#b)"/>
+  <path d="M120 158C230 146 280 118 340 88S470 28 560 14" stroke="url(#c)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+</svg>

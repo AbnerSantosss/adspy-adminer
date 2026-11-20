@@ -9,7 +9,7 @@ tags: [plano-v4, ux, frontend, movimento, hyperframes, especificacao]
 Etapa 1 do pedido "usar o hyperframes para animar e deixar o projeto mais moderno". Esta página é só estudo e especificação: nada em `app/` foi alterado. Ela continua [[t3-ux-base]], que criou `lib/motion.tsx` e os tokens. Também segue a seção 4-5 de [[auditoria-ux]] e faz parte de [[plano-v4-inteligencia-de-oportunidades]].
 
 Fontes:
-- a wiki especialista `Especialistas/18 - Hyperframes/wiki/` (links com o nome da página);
+- a wiki especialista `Especialistas/18 - Hyperframes/wiki/`, que fica fora deste cofre. As páginas dela aparecem pelo nome, em `código`; todas estão em `04-animacao/`, menos `regras-e-anti-padroes`, que está em `06-workflows-e-prompting/`;
 - o app Dubra Frame (`Dubra Frame - Gerador de video/app/web/front/src`).
 
 O Hyperframes é um framework de **vídeo**: uma timeline GSAP pausada e seek-safe. Para a interface web aproveitamos o gosto e os números, não o contrato do renderizador. GSAP não entra no Adminer; a decisão de [[auditoria-ux]] continua valendo: `motion/react` com LazyMotion, mais CSS com tokens.
@@ -18,27 +18,27 @@ O Hyperframes é um framework de **vídeo**: uma timeline GSAP pausada e seek-sa
 
 | # | Regra | Fonte |
 |---|---|---|
-| P1 | Todo movimento tem uma função: dirigir a atenção, mostrar uma mudança de estado ou mostrar progresso. Sem função, é decoração e fica barato. | [[animacao-visao-geral]] |
-| P2 | Só `transform` e `opacity`. Nada de `width`, `height`, `top`, `left` nem `box-shadow` animado. As exceções estão documentadas na seção 5. | [[animacao-visao-geral]], [[regras-atomicas-de-movimento]] (`anchored-layout-expand`) |
-| P3 | A entrada usa curva *out* (desacelera). A saída usa curva *in* (acelera). O que se move dentro da tela usa *inOut*. | [[animacao-visao-geral]], [[gsap-no-hyperframes]] |
-| P4 | A saída dura cerca de 75% da entrada. O que sai termina antes de o que entra ocupar o espaço. | [[direcao-criativa-frame-md]], [[colecao-awesome-opus-videos-padroes]] |
-| P5 | Stagger total ≤ 0,5 s: `min(0.06, 0.5/N)`, no máximo 12 itens. Usar um único stagger, não N delays escritos à mão. | [[regras-atomicas-de-movimento]] (`spring-pop-entrance`), [[gsap-no-hyperframes]] |
-| P6 | Ação sobreposta: dois elementos não começam nem terminam juntos. Atrasa-se o secundário, nunca o elemento em foco. | [[animacao-visao-geral]] |
-| P7 | Juntar propriedades só quando contam a mesma história. Subir + aparecer é uma chegada. Subir + girar + escalar + desfocar é ruído. | [[animacao-visao-geral]] |
-| P8 | "Smooth beats bouncy". `bounce` e `elastic` são proibidos. A mola pode ter no máximo ~1-2% de overshoot (ζ ≥ 0,8). | [[gsap-no-hyperframes]], [[direcao-criativa-frame-md]], [[colecao-awesome-opus-videos-padroes]] |
-| P9 | Cerca de 3 curvas por tela: uma de entrada, uma de saída e uma de troca. | [[gsap-no-hyperframes]] |
-| P10 | Número e barra contam a verdade. O contador não passa do valor final. Barras crescem em `scaleX` em 0,4-0,6 s (no vídeo, 0,8-1,2 s). Números usam `tabular-nums`. | [[regras-atomicas-de-movimento]] (`counting-dynamic-scale`, `stat-bars-and-fills`), [[animacao-visao-geral]] |
-| P11 | Expandir em 0,35-0,6 s e fechar em 0,2-0,35 s. | [[regras-atomicas-de-movimento]] (`anchored-layout-expand`) |
-| P12 | Controle e alvo mudam no mesmo beat: a aba ativa e o conteúdo, o filtro e a lista. | [[regras-atomicas-de-movimento]] (`control-target-sync`), [[blueprints-de-cena]] (`panel-edit-live-sync`) |
-| P13 | Trabalho da máquina em "teatro": um gatilho, uma frase de status que troca, etapas que viram check e um "recibo" no fim. O pulso para quando o resultado chega. | [[blueprints-de-cena]] (`agent-progress-theater`) |
-| P14 | Nada de idle wobble. Loop infinito só enquanto existe trabalho real. Parado, o elemento fica quieto (≥ 400 ms de quietude). | [[direcao-criativa-frame-md]], [[colecao-awesome-opus-videos-padroes]] |
-| P15 | Um tipo de transição primária em 60-70% dos casos e no máximo 2-3 tipos no app. Energia calma: crossfade só com opacidade, ~0,3 s. | [[transicoes-entre-cenas]], [[regras-atomicas-de-movimento]] (`theme-crossfade-morph`) |
-| P16 | Indicador "líquido" em abas: as duas bordas andam em molas diferentes, a borda da frente chega primeiro. | [[colecao-awesome-opus-videos-padroes]] |
-| P17 | Brilho/halo com opacidade de pico ≤ 0,45. | [[regras-atomicas-de-movimento]] (`ambient-glow-bloom`) |
-| P18 | Pressionar: escala curta e volta em mola. No vídeo usa-se 0,9-0,95; na web, 0,97-0,98. | [[regras-atomicas-de-movimento]] (`press-release-spring`) |
-| P19 | Nunca medir o DOM dentro de `onUpdate`/`onFrame`: mede-se uma vez antes. | [[regras-atomicas-de-movimento]] |
-| P20 | Padrões de "cara de IA" proibidos: texto em gradiente, faixa de acento na borda esquerda, roxo-azul, neon, grade de cards idênticos sem hierarquia. | [[direcao-criativa-frame-md]] |
-| P21 | Tudo o que aparece tem entrada; algo que surge sem animação parece quebrado. Mas a entrada é uma só e contida. | [[regras-e-anti-padroes]], [[blueprints-de-cena]] (`titlecard-reveal`) |
+| P1 | Todo movimento tem uma função: dirigir a atenção, mostrar uma mudança de estado ou mostrar progresso. Sem função, é decoração e fica barato. | `animacao-visao-geral` |
+| P2 | Só `transform` e `opacity`. Nada de `width`, `height`, `top`, `left` nem `box-shadow` animado. As exceções estão documentadas na seção 5. | `animacao-visao-geral`, `regras-atomicas-de-movimento` (`anchored-layout-expand`) |
+| P3 | A entrada usa curva *out* (desacelera). A saída usa curva *in* (acelera). O que se move dentro da tela usa *inOut*. | `animacao-visao-geral`, `gsap-no-hyperframes` |
+| P4 | A saída dura cerca de 75% da entrada. O que sai termina antes de o que entra ocupar o espaço. | `direcao-criativa-frame-md`, `colecao-awesome-opus-videos-padroes` |
+| P5 | Stagger total ≤ 0,5 s: `min(0.06, 0.5/N)`, no máximo 12 itens. Usar um único stagger, não N delays escritos à mão. | `regras-atomicas-de-movimento` (`spring-pop-entrance`), `gsap-no-hyperframes` |
+| P6 | Ação sobreposta: dois elementos não começam nem terminam juntos. Atrasa-se o secundário, nunca o elemento em foco. | `animacao-visao-geral` |
+| P7 | Juntar propriedades só quando contam a mesma história. Subir + aparecer é uma chegada. Subir + girar + escalar + desfocar é ruído. | `animacao-visao-geral` |
+| P8 | "Smooth beats bouncy". `bounce` e `elastic` são proibidos. A mola pode ter no máximo ~1-2% de overshoot (ζ ≥ 0,8). | `gsap-no-hyperframes`, `direcao-criativa-frame-md`, `colecao-awesome-opus-videos-padroes` |
+| P9 | Cerca de 3 curvas por tela: uma de entrada, uma de saída e uma de troca. | `gsap-no-hyperframes` |
+| P10 | Número e barra contam a verdade. O contador não passa do valor final. Barras crescem em `scaleX` em 0,4-0,6 s (no vídeo, 0,8-1,2 s). Números usam `tabular-nums`. | `regras-atomicas-de-movimento` (`counting-dynamic-scale`, `stat-bars-and-fills`), `animacao-visao-geral` |
+| P11 | Expandir em 0,35-0,6 s e fechar em 0,2-0,35 s. | `regras-atomicas-de-movimento` (`anchored-layout-expand`) |
+| P12 | Controle e alvo mudam no mesmo beat: a aba ativa e o conteúdo, o filtro e a lista. | `regras-atomicas-de-movimento` (`control-target-sync`), `blueprints-de-cena` (`panel-edit-live-sync`) |
+| P13 | Trabalho da máquina em "teatro": um gatilho, uma frase de status que troca, etapas que viram check e um "recibo" no fim. O pulso para quando o resultado chega. | `blueprints-de-cena` (`agent-progress-theater`) |
+| P14 | Nada de idle wobble. Loop infinito só enquanto existe trabalho real. Parado, o elemento fica quieto (≥ 400 ms de quietude). | `direcao-criativa-frame-md`, `colecao-awesome-opus-videos-padroes` |
+| P15 | Um tipo de transição primária em 60-70% dos casos e no máximo 2-3 tipos no app. Energia calma: crossfade só com opacidade, ~0,3 s. | `transicoes-entre-cenas`, `regras-atomicas-de-movimento` (`theme-crossfade-morph`) |
+| P16 | Indicador "líquido" em abas: as duas bordas andam em molas diferentes, a borda da frente chega primeiro. | `colecao-awesome-opus-videos-padroes` |
+| P17 | Brilho/halo com opacidade de pico ≤ 0,45. | `regras-atomicas-de-movimento` (`ambient-glow-bloom`) |
+| P18 | Pressionar: escala curta e volta em mola. No vídeo usa-se 0,9-0,95; na web, 0,97-0,98. | `regras-atomicas-de-movimento` (`press-release-spring`) |
+| P19 | Nunca medir o DOM dentro de `onUpdate`/`onFrame`: mede-se uma vez antes. | `regras-atomicas-de-movimento` |
+| P20 | Padrões de "cara de IA" proibidos: texto em gradiente, faixa de acento na borda esquerda, roxo-azul, neon, grade de cards idênticos sem hierarquia. | `direcao-criativa-frame-md` |
+| P21 | Tudo o que aparece tem entrada; algo que surge sem animação parece quebrado. Mas a entrada é uma só e contida. | `regras-e-anti-padroes`, `blueprints-de-cena` (`titlecard-reveal`) |
 
 **Lacuna:** a wiki do Hyperframes **não fala de `prefers-reduced-motion`**, porque é vídeo renderizado. A regra de acessibilidade vem de [[auditoria-ux]] e [[t3-ux-base]]: reduced-motion **reduz, não zera**. As durações caem para 80/120/160 ms, o deslocamento vai a 0 e os loops decorativos param. Indicadores de progresso real continuam visíveis e andando.
 
@@ -257,6 +257,6 @@ Prioridade: **A** = maior ganho visível com pouco risco; **B** = bom; **C** = a
   - os números não passam do valor final;
   - os gráficos só animam ao entrar na tela;
   - os loops param quando o job termina;
-  - conferência visual em "contact sheet": capturas a 0, 100, 250 e 500 ms de cada tela, como em [[colecao-awesome-opus-videos-padroes]].
+  - conferência visual em "contact sheet": capturas a 0, 100, 250 e 500 ms de cada tela, como em `colecao-awesome-opus-videos-padroes`.
 
 Ao implementar cada lote, registrar em `wiki/log.md` e atualizar [[t3-ux-base]] com a nova API de `@/lib/motion`.

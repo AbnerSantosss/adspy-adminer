@@ -12,7 +12,10 @@ Regras que não dependem da IA:
   nunca da resposta da IA;
 - risco regulatório alto nunca sai como "Recomendado para modelar": cai para "validar" com o risco
   escrito, ou fica "descartar";
-- frases de garantia ("lucro garantido", "com certeza", "sem risco"...) são suavizadas.
+- frases de garantia ("lucro garantido", "com certeza", "sem risco"...) são suavizadas;
+- criativo marcado "não modelar" (`creative_sensitive.do_not_model`, plano v5) não é traduzido:
+  `run_task` levanta `ModelingBlocked` antes de olhar o cache ou chamar a IA (ver
+  `adspy.modeling.compliance`); o caminho é o roteiro em conformidade.
 
 Fila `analyze`, tipo `ai_task`, payload `{"subject_type", "subject_id", "task", "force"?}`, chave de
 dedupe `ai:<subject_type>:<id>:<task>`. IA desligada, teto atingido, chave recusada ou sem saldo
@@ -37,6 +40,7 @@ from sqlalchemy.orm import Session
 from adspy.jobs.handlers import register
 from adspy.jobs.scheduler import get_setting, utcnow
 from adspy.modeling import llm
+from adspy.modeling.compliance import ModelingBlocked, ensure_can_model
 from adspy.models import AiResult, Creative, CreativeAnalysis, Job, Product
 from adspy.pricing import calc
 
@@ -530,9 +534,14 @@ def run_task(
     client: Any = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Roda a tarefa (ou devolve o resultado guardado). Devolve `{id, cached, cost_usd}`."""
+    """Roda a tarefa (ou devolve o resultado guardado). Devolve `{id, cached, cost_usd}`.
+
+    Tradução de criativo marcado "não modelar": levanta `ModelingBlocked` sem chamar a IA.
+    """
     task = normalize_task(task)
     insumo = build_input(session, subject_type, subject_id, task)
+    if subject_type == "creative" and task == TASK_TRANSLATE:
+        ensure_can_model(session, subject_id)
     hash_ = input_hash(task, insumo)
     linha = _find(session, subject_type, subject_id, task, hash_)
     if linha is not None and linha.status == "ok" and not force:
@@ -605,6 +614,9 @@ def ai_task(session: Session, payload: dict) -> None:
     except SubjectNotFound as exc:
         log.warning("ai_task %s: %s", key, exc)
         return  # sumiu: nada a fazer, sem repetir
+    except ModelingBlocked as exc:
+        log.warning("ai_task %s bloqueada: %s", key, exc)
+        return  # "não modelar": repetir não muda nada
     except llm.NO_RETRY_ERRORS as exc:
         log.warning("ai_task %s não executada: %s", key, exc)
         _no_retry(session, key)  # confirma também a linha de erro

@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from adspy.modeling import llm
+from adspy.modeling.compliance import ensure_can_model
 from adspy.models import Creative, CreativeAnalysis, LandingPage, ModelingBrief
 
 log = logging.getLogger(__name__)
@@ -307,8 +308,11 @@ def generate_brief(
     """Gera e grava o roteiro modelado. Não faz commit (quem chama decide).
 
     Levanta `LLMDisabledError`/`LLMBudgetError` (IA indisponível) e `ValueError` com mensagem em
-    português quando faltam dados (criativo, anatomia ou nome do produto).
+    português quando faltam dados (criativo, anatomia ou nome do produto) ou quando o criativo
+    está marcado "não modelar" (`ModelingBlocked`, plano v5: o caminho é o roteiro em
+    conformidade de `adspy.modeling.sensitive_ai`).
     """
+    ensure_can_model(session, creative_id)  # antes da IA: bloqueado não gasta nada
     llm.check_available(session, now)
 
     creative = session.get(Creative, creative_id)

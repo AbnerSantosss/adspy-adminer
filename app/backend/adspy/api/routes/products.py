@@ -20,6 +20,7 @@ from adspy.api.routes._shared import (
 from adspy.api.routes.creatives import _card, _card_select, _flatten, _like_escape, today
 from adspy.db import get_db
 from adspy.enrich.brazil_terms import brazil_terms
+from adspy.lexicon.static import subject_terms
 from adspy.models import (
     Creative,
     LandingPage,
@@ -167,7 +168,7 @@ def _niche_condition(valores: list[str] | None):
         return None
     termos: list[str] = []
     for chave in chaves:
-        termos.extend(NICHES.get(chave, {}).get("terms", []))
+        termos.extend(subject_terms(NICHES.get(chave, {})))
     conds = [func.lower(Product.niche).in_(chaves)]
     if termos:
         padroes = [f"%{_like_escape(t.lower())}%" for t in dict.fromkeys(termos)]

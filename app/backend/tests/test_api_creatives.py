@@ -303,7 +303,9 @@ def test_dossie_traz_todos_os_blocos(client, db_session):
     assert resp.status_code == 200, resp.text
     d = resp.json()
     assert set(d) == {"creative", "page", "product", "landing_page", "media", "snapshots",
-                      "analysis", "siblings", "replicas", "collections", "ads", "reach"}
+                      "analysis", "siblings", "replicas", "collections", "ads", "reach",
+                      "sensitive"}
+    assert d["sensitive"] is None  # plano v5: sem classificação dos nichos sensíveis
     assert d["creative"]["id"] == c.id
     assert d["creative"]["score_breakdown"] == {"longevity": 20}
     assert d["creative"]["caption"] == "d.com" and d["creative"]["platforms"] == ["FACEBOOK"]

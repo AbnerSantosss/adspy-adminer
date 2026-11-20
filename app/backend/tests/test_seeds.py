@@ -2,10 +2,17 @@ from __future__ import annotations
 
 from sqlalchemy import func, select
 
-from adspy.models import DomainRule, Keyword, SavedFilter, Setting, TechSignature
+from adspy.models import (
+    DomainRule,
+    Keyword,
+    LexiconTerm,
+    SavedFilter,
+    Setting,
+    TechSignature,
+)
 from adspy.seeds import run_seeds
 
-MODELOS = [DomainRule, TechSignature, Setting, SavedFilter, Keyword]
+MODELOS = [DomainRule, TechSignature, Setting, SavedFilter, Keyword, LexiconTerm]
 
 
 def _contagens(session):

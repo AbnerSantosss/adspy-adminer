@@ -61,6 +61,12 @@ const GRUPOS: { value: SettingGroup; titulo: string; descricao: string }[] = [
       'Quanto cada sinal vale na nota de oportunidade do produto, as notas de corte do veredito (Modelar, Validar, Descartar) e as categorias que você quer achar primeiro.',
   },
   {
+    value: 'sensiveis',
+    titulo: 'Nichos sensíveis',
+    descricao:
+      'Quanto da coleta vai para impotência, calvície, emagrecimento e afins, em quais países, e a partir de que nota um criativo entra em nicho sensível.',
+  },
+  {
     value: 'ia',
     titulo: 'Inteligência artificial',
     descricao: 'A IA monta a anatomia do anúncio, traduz e adapta para o Brasil, dá o veredito e o resumo do produto e escreve roteiros. Escolha o fornecedor e cole a chave; cada uso pago conta no teto mensal.',

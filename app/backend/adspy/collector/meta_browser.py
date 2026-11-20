@@ -132,8 +132,19 @@ EMPTY_RESULT_TEXT = (
 # --------------------------------------------------------------------------- funções puras
 
 
-def build_url(country: str, *, term: str | None = None, page_id: str | None = None) -> str:
-    """URL da Biblioteca de Anúncios, igual à do spike (por página tem prioridade sobre termo)."""
+def build_url(
+    country: str,
+    *,
+    term: str | None = None,
+    page_id: str | None = None,
+    exact_phrase: bool = False,
+) -> str:
+    """URL da Biblioteca de Anúncios, igual à do spike (por página tem prioridade sobre termo).
+
+    `exact_phrase=True` (plano v5, coleta sensível) busca a frase exata
+    (`search_type=keyword_exact_phrase`, termo entre aspas, como a própria Biblioteca faz);
+    sem ele, as palavras em qualquer ordem (`keyword_unordered`).
+    """
     params: dict[str, str] = {
         "active_status": "active",
         "ad_type": "all",
@@ -142,6 +153,9 @@ def build_url(country: str, *, term: str | None = None, page_id: str | None = No
     }
     if page_id:
         params.update({"view_all_page_id": str(page_id), "search_type": "page"})
+    elif term and exact_phrase:
+        frase = term.strip().strip('"').strip()
+        params.update({"q": f'"{frase}"', "search_type": "keyword_exact_phrase"})
     elif term:
         params.update({"q": term, "search_type": "keyword_unordered"})
     else:
@@ -355,8 +369,13 @@ class MetaBrowserCollector:
 
     # API pública (Protocol Collector)
 
-    def collect_keyword(self, term: str, country: str, max_ads: int = 3000) -> CollectResult:
-        return self._collect(build_url(country, term=term), country, max_ads, f"termo '{term}'")
+    def collect_keyword(
+        self, term: str, country: str, max_ads: int = 3000, *, exact_phrase: bool = False
+    ) -> CollectResult:
+        rotulo = f"frase exata '{term}'" if exact_phrase else f"termo '{term}'"
+        return self._collect(
+            build_url(country, term=term, exact_phrase=exact_phrase), country, max_ads, rotulo
+        )
 
     def collect_page(self, page_id: str, country: str, max_ads: int = 3000) -> CollectResult:
         return self._collect(
@@ -676,6 +695,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--term", help="termo de busca")
     p.add_argument("--page-id", help="page_id de um anunciante (em vez do termo)")
+    p.add_argument("--exact", action="store_true", help="busca a frase exata (entre aspas)")
     p.add_argument("--country", default="BR")
     p.add_argument("--max-ads", type=int, default=100)
     p.add_argument("--max-minutes", type=float, default=MAX_MINUTES)
@@ -699,7 +719,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.page_id:
         result = collector.collect_page(args.page_id, args.country, args.max_ads)
     else:
-        result = collector.collect_keyword(args.term, args.country, args.max_ads)
+        result = collector.collect_keyword(
+            args.term, args.country, args.max_ads, exact_phrase=args.exact
+        )
 
     if args.out:
         out = Path(args.out)

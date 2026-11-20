@@ -3,9 +3,12 @@
 - `POST /products/{id}/ai/{task}` (`opportunity_verdict` | `executive_summary`, aceita `-`) e
   `POST /creatives/{id}/ai/translate-adapt`: corpo opcional `{force?}`. Com resultado guardado
   para os dados de agora devolve `{status: "pronto"}` sem enfileirar; senão enfileira
-  (`na_fila` ou `ja_na_fila`). IA desligada ou teto atingido: 409 com `ai_error`.
+  (`na_fila` ou `ja_na_fila`). IA desligada ou teto atingido: 409 com `ai_error`. Criativo
+  marcado "não modelar" (plano v5): 409 com `blocked: "do_not_model"` e `reasons`, sem chamar a IA.
 - `GET /ai/results?subject_type=&subject_id=&task=`: o resultado mais recente de cada tarefa
   (`current` diz se ainda vale para os dados de agora) e os pedidos em andamento ou que falharam.
+  Criativo "não modelar" (plano v5): `blocked` preenchido e a tradução guardada volta com
+  `hidden: true` e `output: null`.
 - `GET /ai/providers`: fornecedores e roteamento, sem nenhuma informação de chave.
 """
 
@@ -15,12 +18,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from adspy.api.routes._ai_http import BLOCKING_ERRORS, ai_http_error
+from adspy.api.routes._ai_http import BLOCKING_ERRORS, AiHTTPException, ai_http_error
 from adspy.api.routes._shared import MANUAL_PRIORITY
 from adspy.db import get_db
 from adspy.jobs import queue
 from adspy.modeling import llm
 from adspy.modeling import opportunity_ai as oai
+from adspy.modeling.compliance import block_info, blocked_message
 from adspy.models import AiResult, Creative, Job, Product
 from adspy.schemas.ai import (
     AiJobOut,
@@ -91,6 +95,9 @@ def run_translate_adapt(
 ):
     if db.get(Creative, creative_id) is None:
         raise HTTPException(status_code=404, detail=CREATIVE_NOT_FOUND)
+    bloqueio = block_info(db, creative_id)
+    if bloqueio is not None:  # "não modelar": nem o resultado guardado volta
+        raise AiHTTPException(409, blocked_message(bloqueio["reasons"]), bloqueio)
     return _run(db, "creative", creative_id, oai.TASK_TRANSLATE, bool(body and body.force))
 
 
@@ -125,6 +132,10 @@ def list_ai_results(
         nao_achou = PRODUCT_NOT_FOUND if subject_type == "product" else CREATIVE_NOT_FOUND
         raise HTTPException(status_code=404, detail=nao_achou)
 
+    bloqueio = block_info(db, subject_id) if subject_type == "creative" else None
+    if bloqueio is not None:
+        bloqueio = {"detail": blocked_message(bloqueio["reasons"]), **bloqueio}
+
     itens: list[AiResultOut] = []
     ultimos: dict[str, AiResult] = {}
     for tarefa in tarefas:
@@ -142,6 +153,8 @@ def list_ai_results(
             continue
         ultimos[tarefa] = linha
         hash_atual = oai.input_hash(tarefa, oai.build_input(db, subject_type, subject_id, tarefa))
+        # "não modelar": a tradução guardada não volta (nem como cópia do texto do concorrente)
+        escondido = bloqueio is not None and tarefa == oai.TASK_TRANSLATE
         itens.append(
             AiResultOut(
                 id=linha.id,
@@ -153,11 +166,12 @@ def list_ai_results(
                 provider=linha.provider,
                 model=linha.model,
                 status=linha.status,
-                output=linha.output,
+                output=None if escondido else linha.output,
                 error=llm.redact(linha.error) if linha.error else None,
                 cost_usd=float(linha.cost_usd or 0),
                 created_at=linha.created_at,
                 current=linha.input_hash == hash_atual,
+                hidden=escondido,
             )
         )
 
@@ -198,6 +212,7 @@ def list_ai_results(
         enabled=llm.is_enabled(),
         items=itens,
         jobs=trabalhos,
+        blocked=bloqueio,
     )
 
 

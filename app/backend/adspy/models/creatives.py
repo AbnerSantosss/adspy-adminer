@@ -64,6 +64,12 @@ class LandingPage(Base):
     last_checked_at: Mapped[datetime | None] = mapped_column(TSTZ)
     last_error: Mapped[str | None] = mapped_column(Text)  # motivo da última leitura que falhou
     price_note: Mapped[str | None] = mapped_column(Text)  # "catálogo": vários preços na página
+    # --- nichos sensíveis (plano v5, migração 0006) ---
+    funnel_type: Mapped[str | None] = mapped_column(Text)  # whatsapp | cod_form | vsl | loja...
+    funnel_signals: Mapped[dict | None] = mapped_column(JSONB)
+    sens_niches: Mapped[list[str]] = mapped_column(
+        TEXT_ARRAY, nullable=False, server_default=EMPTY_TEXT_ARRAY
+    )
 
 
 class Product(Base):
@@ -72,6 +78,7 @@ class Product(Base):
         Index("ix_products_landing", "landing_page_id"),
         Index("ix_products_category", "category"),
         Index("ix_products_niche_tags", "niche_tags", postgresql_using="gin"),
+        Index("ix_products_sens_niches", "sens_niches", postgresql_using="gin"),
     )
 
     id: Mapped[int] = pk_col()
@@ -120,6 +127,11 @@ class Product(Base):
     # custos informados pelo usuário (o que faltar vem de `settings.pricing_defaults`)
     pricing_input: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=EMPTY_JSONB)
     pricing: Mapped[dict | None] = mapped_column(JSONB)  # último `adspy.pricing.calc.compute`
+    # --- nichos sensíveis (plano v5, migração 0006) ---
+    sens_niches: Mapped[list[str]] = mapped_column(
+        TEXT_ARRAY, nullable=False, server_default=EMPTY_TEXT_ARRAY
+    )
+    sens_primary: Mapped[str | None] = mapped_column(Text)
     first_seen_at: Mapped[datetime] = mapped_column(TSTZ, nullable=False, server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(TSTZ, nullable=False, server_default=NOW)
 
@@ -139,6 +151,7 @@ class Creative(Base):
         Index("ix_creatives_cluster", "media_cluster_id"),
         Index("ix_creatives_landing", "landing_page_id"),
         Index("ix_creatives_category", "category"),
+        Index("ix_creatives_sens_tracked", "sens_tracked", postgresql_where=text("sens_tracked")),
         Index(
             "ix_creatives_search",
             "search_text",
@@ -206,6 +219,8 @@ class Creative(Base):
     # ruído para dropshipping (catálogo `{{product.`, serviço local, imóveis...): some por padrão
     is_noise: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=FALSE)
     noise_reason: Mapped[str | None] = mapped_column(Text)
+    # nichos sensíveis (plano v5, migração 0006): veio da coleta sensível e é acompanhado
+    sens_tracked: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=FALSE)
     search_text: Mapped[str] = mapped_column(
         Text,
         Computed(

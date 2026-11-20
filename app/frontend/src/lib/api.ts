@@ -8,12 +8,35 @@ import type {
   CampaignResultIn,
   CampaignResultList,
   CampaignResultPatch,
+  LexiconAcceptIn,
+  LexiconAcceptOut,
+  LexiconReclassifyOut,
+  LexiconSuggestion,
+  LexiconSuggestionStatus,
+  LexiconTerm,
+  LexiconTermDeleted,
+  LexiconTermIn,
+  LexiconTermPatch,
+  LexiconTermSaved,
+  LexiconTestIn,
+  LexiconTestOut,
+  LexiconTreeOut,
   OpportunityDetail,
+  Paginated,
   PricingIn,
   PricingOut,
   ProductAiTask,
   RecommendedList,
   RecommendedSortKey,
+  SensitiveAdvertiser,
+  SensitiveAnglesOut,
+  SensitiveCoverageOut,
+  SensitiveCreativeItem,
+  SensitiveFacetsOut,
+  SensitiveFeedbackIn,
+  SensitiveGapStatus,
+  SensitiveGapsOut,
+  SensitiveOffer,
   SimulateIn,
   SimulateOut,
 } from '@/lib/types'
@@ -25,14 +48,30 @@ export class ApiError extends Error {
   detail: string
   /** Motivo do erro de IA (`ai_error` no corpo), quando a API informa. */
   aiError?: AiErrorKind
+  /** Bloqueio da ação (`blocked` no corpo do 409), por exemplo `do_not_model`. */
+  blocked?: string
+  /** Motivos do bloqueio, em português. */
+  reasons?: string[]
 
-  constructor(status: number, detail: string, aiError?: AiErrorKind) {
+  constructor(
+    status: number,
+    detail: string,
+    aiError?: AiErrorKind,
+    extra?: { blocked?: string; reasons?: string[] },
+  ) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
     this.aiError = aiError
+    this.blocked = extra?.blocked
+    this.reasons = extra?.reasons
   }
+}
+
+/** O pedido foi barrado porque o criativo é "não modelar" (nicho sensível com risco grave). */
+export function ehNaoModelar(err: unknown): err is ApiError {
+  return err instanceof ApiError && err.status === 409 && err.blocked === 'do_not_model'
 }
 
 type Primitive = string | number | boolean | null | undefined
@@ -79,15 +118,24 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (!resp.ok) {
     let detail = mensagemPadrao(resp.status)
     let aiError: AiErrorKind | undefined
+    let blocked: string | undefined
+    let reasons: string[] | undefined
     try {
-      const body = (await resp.json()) as { detail?: unknown; ai_error?: unknown }
+      const body = (await resp.json()) as {
+        detail?: unknown
+        ai_error?: unknown
+        blocked?: unknown
+        reasons?: unknown
+      }
       if (AI_ERRORS.includes(body.ai_error as AiErrorKind)) aiError = body.ai_error as AiErrorKind
+      if (typeof body.blocked === 'string' && body.blocked) blocked = body.blocked
+      if (Array.isArray(body.reasons)) reasons = body.reasons.filter((r): r is string => typeof r === 'string')
       if (typeof body.detail === 'string' && body.detail) detail = body.detail
       else if (Array.isArray(body.detail)) detail = mensagemPadrao(422)
     } catch {
       /* corpo sem JSON: usa a mensagem padrão */
     }
-    throw new ApiError(resp.status, detail, aiError)
+    throw new ApiError(resp.status, detail, aiError, { blocked, reasons })
   }
 
   if (resp.status === 204) return undefined as T
@@ -182,3 +230,96 @@ export const updateCampaignResult = (id: number, body: CampaignResultPatch) =>
   apiJson.patch<CampaignResult>(`/campaign-results/${id}`, body)
 
 export const deleteCampaignResult = (id: number) => apiJson.del(`/campaign-results/${id}`)
+
+// ------------------------------------------------------------------ nichos sensíveis (plano v5)
+// Formatos em `wiki/plano/v5-nichos-sensiveis/contrato-api.md`. Os filtros comuns já chegam com os
+// nomes da API (ver `filtrosParaApi` em `@/lib/sensitive`).
+
+type ParamsApi = Record<string, Primitive | Primitive[]>
+
+export const getSensitiveCreatives = (params: ParamsApi) =>
+  api<Paginated<SensitiveCreativeItem>>(`/sensitive/creatives${qs(params)}`)
+
+export const getSensitiveFacets = (params: ParamsApi) =>
+  api<SensitiveFacetsOut>(`/sensitive/facets${qs(params)}`)
+
+export const getSensitiveOffers = (params: ParamsApi) =>
+  api<Paginated<SensitiveOffer>>(`/sensitive/offers${qs(params)}`)
+
+export const getSensitiveAdvertisers = (params: ParamsApi) =>
+  api<Paginated<SensitiveAdvertiser>>(`/sensitive/advertisers${qs(params)}`)
+
+export const getSensitiveAngles = (params: ParamsApi) =>
+  api<SensitiveAnglesOut>(`/sensitive/angles${qs(params)}`)
+
+export const getSensitiveGaps = (params: {
+  status?: SensitiveGapStatus[]
+  niche?: string
+  limit?: number
+  examples?: number
+}) => api<SensitiveGapsOut>(`/sensitive/gaps${qs(params)}`)
+
+export const getSensitiveCoverage = (hours = 24) =>
+  api<SensitiveCoverageOut>(`/sensitive/coverage${qs({ hours })}`)
+
+/** Correção do usuário (certo / nicho errado / não é sensível). Devolve o cartão já atualizado. */
+export const postSensitiveFeedback = (creativeId: number, body: SensitiveFeedbackIn) =>
+  apiJson.post<SensitiveCreativeItem>(`/sensitive/creatives/${creativeId}/feedback`, body)
+
+/** Roteiro em conformidade (a "modelagem" possível para criativo "não modelar"). */
+export const runCompliantScript = (creativeId: number, force = false) =>
+  apiJson.post<AiRunOut>(`/creatives/${creativeId}/compliant-script`, { force })
+
+export const getCompliantScript = (creativeId: number) =>
+  api<AiResultsOut>(`/creatives/${creativeId}/compliant-script`)
+
+// ------------------------------------------------------------------ dicionário (léxico)
+
+export const getLexiconTree = () => api<LexiconTreeOut>('/lexicon/tree')
+
+export type LexiconTermsParams = {
+  dimension?: string
+  niche?: string
+  key?: string
+  lang?: string
+  kind?: string
+  source?: string
+  verified?: boolean
+  active?: boolean
+  collect?: boolean
+  q?: string
+  page?: number
+  page_size?: number
+}
+
+export const getLexiconTerms = (params: LexiconTermsParams) =>
+  api<Paginated<LexiconTerm>>(`/lexicon/terms${qs(params)}`)
+
+export const createLexiconTerm = (body: LexiconTermIn) => apiJson.post<LexiconTermSaved>('/lexicon/terms', body)
+
+export const updateLexiconTerm = (id: number, body: LexiconTermPatch) =>
+  apiJson.patch<LexiconTermSaved>(`/lexicon/terms/${id}`, body)
+
+export const deleteLexiconTerm = (id: number) => apiJson.del<LexiconTermDeleted>(`/lexicon/terms/${id}`)
+
+export type LexiconSuggestionsParams = {
+  status?: LexiconSuggestionStatus | 'todas'
+  niche?: string
+  lang?: string
+  origin?: string
+  page?: number
+  page_size?: number
+}
+
+export const getLexiconSuggestions = (params: LexiconSuggestionsParams) =>
+  api<Paginated<LexiconSuggestion>>(`/lexicon/suggestions${qs(params)}`)
+
+export const acceptLexiconSuggestion = (id: number, body: LexiconAcceptIn = {}) =>
+  apiJson.post<LexiconAcceptOut>(`/lexicon/suggestions/${id}/accept`, body)
+
+export const rejectLexiconSuggestion = (id: number) =>
+  apiJson.post<{ suggestion: LexiconSuggestion }>(`/lexicon/suggestions/${id}/reject`)
+
+export const testLexicon = (body: LexiconTestIn) => apiJson.post<LexiconTestOut>('/lexicon/test', body)
+
+export const reclassifyLexicon = () => apiJson.post<LexiconReclassifyOut>('/lexicon/reclassify')

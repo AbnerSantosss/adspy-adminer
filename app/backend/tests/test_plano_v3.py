@@ -495,7 +495,9 @@ def test_filtro_nicho_black_saude(client, db_session):
     azucar = make_creative(db_session, body_text="Controla el azúcar en la sangre en 7 días")
     joelho = make_creative(db_session, body_text="End joint pain and knee pain for good")
     zumbido = make_creative(db_session, body_text="Acabe com o zumbido no ouvido")
-    verruga = make_creative(db_session, body_text="Remova verrugas em casa")  # não é "rugas"
+    verruga = make_creative(db_session, body_text="Remova verrugas em casa")
+    # "rugas" dentro de "tartarugas" não casa (plano v5: verruga agora é do nicho pele)
+    tartaruga = make_creative(db_session, body_text="Tartarugas de pelúcia para presente")
     cadeira = make_creative(db_session, body_text="The best office chair, free shipping")
     db_session.commit()
 
@@ -505,17 +507,17 @@ def test_filtro_nicho_black_saude(client, db_session):
     assert lista("emagrecer") == {peso.id}
     assert lista("diabetes") == {azucar.id}
     assert lista("articulacoes", "audicao") == {joelho.id, zumbido.id}
-    assert lista("pele_antiidade") == set()
-    assert lista("todos") == {peso.id, azucar.id, joelho.id, zumbido.id}
-    assert verruga.id not in lista("todos")
+    assert lista("pele_antiidade") == {verruga.id}
+    assert lista("todos") == {peso.id, azucar.id, joelho.id, zumbido.id, verruga.id}
+    assert tartaruga.id not in lista("todos")
     # assunto desconhecido é ignorado, não esvazia a lista
-    assert cadeira.id in lista("nao_existe") and len(lista("nao_existe")) == 6
+    assert cadeira.id in lista("nao_existe") and len(lista("nao_existe")) == 7
     # combina com o nicho adulto (E)
     assert set(ids(client.get(
         "/api/creatives", params={"health_niche": "todos", "adult_niche": "todos"}
     ))) == set()
     contagem = client.get("/api/creatives/counts", params={"health_niche": "todos"}).json()
-    assert contagem["counts"]["todos"] == 4
+    assert contagem["counts"]["todos"] == 5
 
     opcoes = [o["value"] for o in client.get("/api/meta/options").json()["health_niches"]]
     assert opcoes[0] == "todos"

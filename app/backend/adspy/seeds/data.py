@@ -209,6 +209,48 @@ SETTINGS_DEFAULTS_STATIC: dict[str, object] = {
     "backup_keep": 14,
     "cleanup_done_days": 30,
     "cleanup_failed_days": 90,
+    # Nichos sensíveis (plano v5 §2.2, grupo `sensiveis` da tela de Configurações)
+    "sensitive_collect": {
+        "enabled": True,
+        "daily_share_pct": 35,
+        # fatia da cota sensível por grupo de mercado (mesmos grupos de `markets.GROUPS`)
+        "market_weights": {"br": 40, "us": 20, "latam": 20, "europe": 15, "others": 5},
+        "floor_by_niche_countries": ["BR", "US"],
+        "floor_rotating": True,
+        "floor_max_ads": 80,
+        "default_max_ads": 100,
+        "yield_intervals_days": {"alto": 2, "medio": 4, "baixo": 7},
+        "exact_phrase_multiword": False,
+        "max_auto_pages": 300,
+        "promote_min_sensitive_ads": 3,
+        "page_interval_h": 48,
+        "max_auto_keywords_day": 20,
+        "prune_after_runs": 3,
+        "prune_min_sensitive": 2,
+        "prune_retry_days": 14,
+        "track_whatsapp": True,
+        "footprint_keywords": False,
+    },
+    "sensitive_classify": {
+        "min_score": 0.7,
+        "ai_low": 0.35,
+        "ai_enabled": False,
+        "ai_daily_max": 200,
+        "ocr_enabled": False,
+        "ocr_daily_max": 3000,
+        "ocr_band": [0.2, 0.7],
+        "field_weights": {
+            "ad": 1.0, "link_description": 0.9, "page_name": 0.8, "ocr": 0.8, "landing": 0.7,
+            "domain": 0.6, "page_category": 0.5,
+        },
+        "negative_penalty": 0.5,
+        "hide_do_not_model": False,
+    },
+    "sensitive_countries": [
+        "BR", "US", "CA", "GB", "AU", "MX", "CO", "CL", "PE", "AR", "ES", "PT", "IT", "FR", "DE",
+    ],
+    # interno, sem tela: sobe a cada mudança no léxico (`adspy.lexicon.store`)
+    "lexicon_version": 0,
     "schedule": {
         "rollup_day": {"next_run_at": None},
         "send_digest": {"next_run_at": None},
@@ -388,10 +430,13 @@ TRIGGERS: dict[str, dict] = {
 # qualquer um dos termos em `creatives.search_text`. Os termos são trechos de texto, sem limite
 # de palavra; por isso nada de termo curto que apareça dentro de outra palavra ("hair" casaria
 # "chair"). O valor `todos` liga todos os assuntos de uma vez.
+# `lexicon` (plano v5): {nicho do léxico: [subnichos] ou None = todos}. Os filtros somam aos
+# `terms` os termos fortes do léxico ligado (`adspy.lexicon.static.subject_terms`).
 ADULT_NICHE_ALL = "todos"
 ADULT_NICHES: dict[str, dict] = {
     "impotencia": {
         "label": "Impotência e desempenho masculino",
+        "lexicon": {"desempenho_masculino": ["disfuncao_eretil", "ejaculacao_precoce"]},
         "terms": [
             "impotência", "impotencia", "disfunção erétil", "disfuncao eretil", "ereção",
             "erecao", "ereções", "erecoes", "desempenho masculino", "potência masculina",
@@ -405,6 +450,7 @@ ADULT_NICHES: dict[str, dict] = {
     },
     "libido": {
         "label": "Libido e testosterona",
+        "lexicon": {"desempenho_masculino": ["libido_testosterona"]},
         "terms": [
             "libido", "líbido", "testosterona", "testosterone", "apetite sexual",
             "desejo sexual", "deseo sexual", "sex drive", "vida sexual", "vida íntima",
@@ -413,10 +459,12 @@ ADULT_NICHES: dict[str, dict] = {
     },
     "prostata": {
         "label": "Próstata",
+        "lexicon": {"prostata": None},
         "terms": ["próstata", "prostata", "prostate"],
     },
     "calvicie": {
         "label": "Calvície e queda de cabelo",
+        "lexicon": {"calvicie": ["calvicie_masculina", "queda_feminina", "transplante_protese"]},
         "terms": [
             "calvície", "calvicie", "calvo", "careca", "queda de cabelo", "queda capilar",
             "cabelo ralo", "entradas no cabelo", "crescimento capilar", "tônico capilar",
@@ -428,6 +476,7 @@ ADULT_NICHES: dict[str, dict] = {
     },
     "cabelo_barba": {
         "label": "Cabelo e barba",
+        "lexicon": {"calvicie": ["barba"]},
         "terms": [
             "cabelo", "cabello", "capilar", "barba", "beard", "haircare", "hair care",
             "hair serum", "hair oil", "hair treatment", "your hair", "healthy hair",
@@ -436,6 +485,7 @@ ADULT_NICHES: dict[str, dict] = {
     },
     "intimo": {
         "label": "Sex shop e bem-estar íntimo",
+        "lexicon": {"produtos_eroticos": None},
         "terms": [
             "sex shop", "sexshop", "vibrador", "lubrificante íntimo", "lubrificante intimo",
             "brinquedo erótico", "brinquedo erotico", "produtos eróticos",
@@ -454,6 +504,7 @@ HEALTH_NICHE_ALL = "todos"
 HEALTH_NICHES: dict[str, dict] = {
     "emagrecer": {
         "label": "Emagrecimento e gordura abdominal",
+        "lexicon": {"emagrecimento": None},
         "terms": [
             "emagrec", "perder peso", "perda de peso", "gordura abdominal", "gordura localizada",
             "seca barriga", "barriga chapada", "queimar gordura", "queima de gordura",
@@ -465,6 +516,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "diabetes": {
         "label": "Diabetes e glicose",
+        "lexicon": {"diabetes_glicemia": None},
         "terms": [
             "diabetes", "diabétic", "diabetic", "glicose", "glicemia", "açúcar no sangue",
             "acucar no sangue", "azúcar en la sangre", "azucar en la sangre", "glucosa",
@@ -473,6 +525,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "articulacoes": {
         "label": "Dores e articulações",
+        "lexicon": {"dor_articulacoes": None, "neuropatia": None},
         "terms": [
             "dor no joelho", "dor nos joelhos", "dor nas articulações", "dor nas articulacoes",
             "dores nas articulações", "dores nas articulacoes", "artrose", "artrite",
@@ -484,6 +537,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "visao": {
         "label": "Visão",
+        "lexicon": {"visao": None},
         "terms": [
             "visão embaçada", "visao embacada", "vista cansada", "enxergar melhor",
             "perda de visão", "perda de visao", "catarata", "glaucoma", "degeneração macular",
@@ -493,6 +547,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "audicao": {
         "label": "Audição e zumbido",
+        "lexicon": {"audicao_zumbido": None},
         "terms": [
             "zumbido no ouvido", "zumbido nos ouvidos", "zumbido en los oídos",
             "zumbido en los oidos", "zumbido en el oído", "zumbido en el oido", "tinnitus",
@@ -502,6 +557,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "pressao": {
         "label": "Pressão alta e colesterol",
+        "lexicon": {"cardio": ["pressao", "colesterol"]},
         "terms": [
             "pressão alta", "pressao alta", "hipertensão", "hipertensao", "presión arterial",
             "presion arterial", "presión alta", "presion alta", "hipertensión",
@@ -511,6 +567,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "memoria": {
         "label": "Memória e cérebro",
+        "lexicon": {"memoria_cognicao": None},
         "terms": [
             "perda de memória", "perda de memoria", "memória fraca", "memoria fraca",
             "esquecimento", "neblina mental", "nootrópico", "nootropico",
@@ -520,6 +577,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "sono_ansiedade": {
         "label": "Sono e ansiedade",
+        "lexicon": {"sono_ansiedade": None},
         "terms": [
             "insônia", "insonia", "insomnio", "insomnia", "dormir melhor", "dormir mejor",
             "sleep better", "fall asleep", "deep sleep", "ansiedade", "ansiedad", "anxiety",
@@ -528,6 +586,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "intestino": {
         "label": "Intestino e detox",
+        "lexicon": {"intestino_digestao": None},
         "terms": [
             "intestino preso", "prisão de ventre", "prisao de ventre", "inchaço abdominal",
             "inchaco abdominal", "barriga inchada", "flora intestinal", "probiótico",
@@ -539,6 +598,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "unhas_fungos": {
         "label": "Fungos nas unhas e nos pés",
+        "lexicon": {"unhas_fungos": None},
         "terms": [
             "fungo nas unhas", "fungos nas unhas", "micose de unha", "micose nas unhas",
             "onicomicose", "frieira", "pé de atleta", "hongos en las uñas",
@@ -547,7 +607,8 @@ HEALTH_NICHES: dict[str, dict] = {
         ],
     },
     "pele_antiidade": {
-        "label": "Pele, rugas e colágeno",
+        "label": "Pele: rugas, manchas, acne e verrugas",
+        "lexicon": {"pele": None},
         "terms": [
             "colágeno", "colageno", "collagen", "flacidez", "anti-idade", "antiidade",
             "anti idade", "rugas no rosto", "contra rugas", "linhas de expressão",
@@ -559,6 +620,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "dentes_halito": {
         "label": "Dentes, gengiva e hálito",
+        "lexicon": {"dentes_halito": None},
         "terms": [
             "mau hálito", "mau halito", "halitose", "gengiva", "clareamento dental",
             "dentes amarelados", "mal aliento", "halitosis", "encías",
@@ -568,6 +630,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "varizes": {
         "label": "Varizes e circulação",
+        "lexicon": {"varizes_circulacao": None},
         "terms": [
             "varizes", "vasinhos", "pernas pesadas", "má circulação", "ma circulacao",
             "várices", "varices", "arañitas vasculares", "piernas cansadas",
@@ -577,6 +640,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "hemorroidas": {
         "label": "Hemorroidas",
+        "lexicon": {"hemorroidas": None},
         "terms": [
             "hemorroida", "hemorróida", "hemorroide", "hemorróide", "fissura anal",
             "almorrana", "fisura anal", "hemorrhoid",
@@ -584,6 +648,7 @@ HEALTH_NICHES: dict[str, dict] = {
     },
     "menopausa": {
         "label": "Menopausa",
+        "lexicon": {"menopausa": None},
         "terms": [
             "menopausa", "climatério", "climaterio", "calorões", "caloroes", "ondas de calor",
             "menopausia", "bochornos", "sofocos", "menopause", "hot flashes",
@@ -689,11 +754,13 @@ NICHES: dict[str, dict] = {
         "label": "Cabelo e barba",
         "group": "Beleza",
         "terms": ADULT_NICHES["cabelo_barba"]["terms"],
+        "lexicon": ADULT_NICHES["cabelo_barba"]["lexicon"],
     },
     "calvicie": {
         "label": "Calvície e queda de cabelo",
         "group": "Beleza",
         "terms": ADULT_NICHES["calvicie"]["terms"],
+        "lexicon": ADULT_NICHES["calvicie"]["lexicon"],
     },
     "pet": {
         "label": "Pet (cães e gatos)",
@@ -823,21 +890,25 @@ NICHES: dict[str, dict] = {
         "label": "Impotência e desempenho masculino",
         "group": "Nicho adulto",
         "terms": ADULT_NICHES["impotencia"]["terms"],
+        "lexicon": ADULT_NICHES["impotencia"]["lexicon"],
     },
     "libido": {
         "label": "Libido e testosterona",
         "group": "Nicho adulto",
         "terms": ADULT_NICHES["libido"]["terms"],
+        "lexicon": ADULT_NICHES["libido"]["lexicon"],
     },
     "prostata": {
         "label": "Próstata",
         "group": "Nicho adulto",
         "terms": ADULT_NICHES["prostata"]["terms"],
+        "lexicon": ADULT_NICHES["prostata"]["lexicon"],
     },
     "intimo": {
         "label": "Sex shop e bem-estar íntimo",
         "group": "Nicho adulto",
         "terms": ADULT_NICHES["intimo"]["terms"],
+        "lexicon": ADULT_NICHES["intimo"]["lexicon"],
     },
 }
 HEALTH_NICHE_GROUP = "Saúde e bem-estar (black)"
@@ -847,6 +918,7 @@ for _chave, _assunto in HEALTH_NICHES.items():
         "label": _assunto["label"],
         "group": HEALTH_NICHE_GROUP,
         "terms": _assunto["terms"],
+        "lexicon": _assunto["lexicon"],
     }
 
 # palavras-chave de coleta do nicho adulto: (termo, país, idioma, ativa), gravadas com

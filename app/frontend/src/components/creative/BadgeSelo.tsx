@@ -2,10 +2,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { SELOS } from '@/lib/selos'
 import type { Badge } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { Archive, Flask, Rocket, SealCheck, Trophy } from '@phosphor-icons/react'
+import { Archive, Flask, SealCheck, TrendUp, Trophy } from '@phosphor-icons/react'
 
 /** Ícone de cada selo (use no lugar do emoji de `SELOS[...].emoji`). */
-export const SELO_ICONES = { campeao: Trophy, ascensao: Rocket, validado: SealCheck, teste: Flask, ex_campeao: Archive }
+export const SELO_ICONES = { campeao: Trophy, ascensao: TrendUp, validado: SealCheck, teste: Flask, ex_campeao: Archive }
 const ICONES = SELO_ICONES
 
 interface BadgeSeloProps {
@@ -32,7 +32,7 @@ export function BadgeSelo({ badge, days, variations, rule, className }: BadgeSel
       <TooltipTrigger asChild>
         <span
           className={cn(
-            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold',
+            'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold',
             info.className,
             className,
           )}

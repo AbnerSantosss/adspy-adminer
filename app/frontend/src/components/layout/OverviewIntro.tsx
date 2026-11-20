@@ -1,50 +1,60 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowUpRight,
+  ArrowRight,
   CaretLeft,
   CaretRight,
+  MagnifyingGlass,
   Pause,
   Play,
 } from '@phosphor-icons/react'
 import { SwapText } from '@/lib/motion'
 
+/** Cada destaque tem a sua arte (identidade Minerus Ads), em 1920 e 960 px de largura. */
+const ARTES = '/images/brand/'
+const TAMANHOS_ARTE = '(max-width: 639px) 100vw, 66vw'
+const fontesDaArte = (arte: string) => `${ARTES}${arte}-960.webp 960w, ${ARTES}${arte}.webp 1920w`
+
 const DESTAQUES = [
   {
     rotulo: 'CENTRAL DE CRIATIVOS',
-    titulo: 'O próximo criativo começa aqui.',
-    texto: 'Encontre anúncios que já chamaram atenção e leve boas referências para a sua próxima campanha.',
+    titulo: 'Descubra os anúncios que',
+    destaque: 'estão escalando.',
+    texto: 'Encontre criativos validados, campanhas ativas e referências para as suas próximas campanhas.',
     acao: 'Explorar a biblioteca',
     link: '/criativos',
-    imagem: '/images/banners/radar-ideias.svg',
-    alt: 'Colagem ilustrada com quatro produtos em cenas de anúncio: cuidados pessoais, casa, tecnologia e conteúdo digital.',
+    arte: 'hero-minerus',
+    arteAlt: 'Notebook com o painel Minerus Ads aberto, uma onda neon azul-turquesa e um gráfico de barras subindo.',
   },
   {
     rotulo: 'SINAIS DE CRESCIMENTO',
-    titulo: 'Veja o que ganhou força.',
+    titulo: 'Veja o que',
+    destaque: 'ganhou força.',
     texto: 'Acompanhe criativos em ascensão, variações novas e produtos que estão esquentando.',
     acao: 'Ver anúncios em alta',
     link: '/criativos?badge=ascensao',
-    imagem: '/images/banners/radar-crescimento.svg',
-    alt: 'Quatro cenas ilustradas de campanhas crescendo: gráfico desenhado, produtos repetidos, comentários e uma etiqueta de destaque.',
+    arte: 'hero-crescimento',
+    arteAlt: 'Celular com um anúncio em vídeo, cartões de anúncio ao redor e uma linha de crescimento neon subindo.',
   },
   {
     rotulo: 'MOVIMENTO DOS CONCORRENTES',
-    titulo: 'Descubra o que mudou no mercado.',
+    titulo: 'Descubra o que mudou',
+    destaque: 'no mercado.',
     texto: 'Veja quem lançou novidades, quais anúncios continuam no ar e onde aparecem novos sinais.',
     acao: 'Acompanhar concorrentes',
     link: '/concorrentes',
-    imagem: '/images/banners/radar-concorrentes.svg',
-    alt: 'Painel editorial com quatro cenas ilustradas de lojas, anúncios, rastreamento e novos lançamentos.',
+    arte: 'hero-concorrentes',
+    arteAlt: 'Radar neon azul-turquesa com cartões de lojas e anúncios flutuando e uma lupa sobre um deles.',
   },
   {
     rotulo: 'PRODUTOS EM ALTA',
-    titulo: 'Da boa referência ao próximo teste.',
+    titulo: 'Da boa referência',
+    destaque: 'ao próximo teste.',
     texto: 'Cruze criativos, ofertas e sinais do produto para decidir o que vale estudar melhor.',
     acao: 'Explorar produtos quentes',
     link: '/produtos',
-    imagem: '/images/banners/radar-produtos.svg',
-    alt: 'Quatro cenas ilustradas de produtos, roteiro, teste de oferta e uma ideia pronta para ser modelada.',
+    arte: 'hero-produtos',
+    arteAlt: 'Frasco de sérum, pote de suplemento e fone de ouvido sobre pedestais iluminados em neon azul-turquesa.',
   },
 ] as const
 
@@ -60,6 +70,17 @@ export function OverviewIntro() {
   const [movimentoReduzido, setMovimentoReduzido] = useState(false)
   const [retomadaSolicitada, setRetomadaSolicitada] = useState(false)
   const destaque = DESTAQUES[indice]
+
+  useEffect(() => {
+    const espera = window.setTimeout(() => {
+      for (const item of DESTAQUES) {
+        const imagem = new Image()
+        imagem.sizes = TAMANHOS_ARTE
+        imagem.srcset = fontesDaArte(item.arte)
+      }
+    }, 1500)
+    return () => window.clearTimeout(espera)
+  }, [])
 
   useEffect(() => {
     const consulta = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -95,17 +116,24 @@ export function OverviewIntro() {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEmFoco(false)
       }}
     >
-      <img key={destaque.imagem} className="overview-carousel-art" src={destaque.imagem} alt={destaque.alt} />
+      <img
+        key={destaque.arte}
+        className="overview-carousel-art"
+        src={`${ARTES}${destaque.arte}.webp`}
+        srcSet={fontesDaArte(destaque.arte)}
+        sizes={TAMANHOS_ARTE}
+        alt={destaque.arteAlt}
+      />
       <div className="overview-carousel-copy" aria-live="off">
-        <p className="overview-carousel-kicker"><span />Seu radar de oportunidades<b className="overview-carousel-category">{destaque.rotulo}</b></p>
-        <h1 key={destaque.titulo}>{destaque.titulo}</h1>
+        <p className="overview-carousel-kicker"><span className="sr-only">Seu radar de oportunidades: </span><SwapText value={indice}>{destaque.rotulo}</SwapText></p>
+        <h1 key={destaque.titulo}>{destaque.titulo} <em>{destaque.destaque}</em></h1>
         <p className="overview-carousel-description">{destaque.texto}</p>
         <Link className="overview-carousel-cta" to={destaque.link}>
-          {destaque.acao}<ArrowUpRight size={17} weight="duotone" aria-hidden="true" />
+          <MagnifyingGlass size={20} weight="bold" aria-hidden="true" />{destaque.acao}<ArrowRight size={19} weight="bold" aria-hidden="true" />
         </Link>
       </div>
       <div className="overview-carousel-controls" aria-label="Controles dos destaques">
-        {/* O número do destaque troca junto com a arte (a arte e o título já entram pelo CSS). */}
+        {/* O número do destaque troca junto com a arte (a arte e o título entram pelo CSS a cada troca). */}
         <span className="overview-carousel-count" aria-hidden="true"><SwapText value={indice}>{String(indice + 1).padStart(2, '0')}</SwapText> <i>/</i> 04</span>
         <div className="overview-carousel-dots" role="group" aria-label="Escolher destaque">
           {DESTAQUES.map((item, itemIndex) => (

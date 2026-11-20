@@ -37,6 +37,7 @@ class AiResultOut(BaseModel):
     cost_usd: float
     created_at: datetime
     current: bool  # feito com os dados e a versão do pedido de agora
+    hidden: bool = False  # plano v5: tradução de criativo "não modelar" (output vem nulo)
 
 
 class AiJobOut(BaseModel):
@@ -55,6 +56,8 @@ class AiResultsOut(BaseModel):
     enabled: bool  # IA ligada e com chave no fornecedor padrão
     items: list[AiResultOut]  # o resultado mais recente de cada tarefa
     jobs: list[AiJobOut]  # pedidos na fila, rodando ou que falharam por último
+    # plano v5: criativo "não modelar": {detail, blocked: "do_not_model", reasons}
+    blocked: dict[str, Any] | None = None
 
 
 class AiProviderInfo(BaseModel):

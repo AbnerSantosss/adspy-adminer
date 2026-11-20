@@ -31,6 +31,10 @@ dev = [
     "pytest>=8",
     "ruff>=0.5",
 ]
+# OCR das miniaturas (plano v5): só o worker-geral precisa; sem ele, `ocr_thumb` só registra o motivo
+ocr = [
+    "rapidocr-onnxruntime>=1.3,<2",
+]
 
 [tool.setuptools.packages.find]
 include = ["adspy*"]

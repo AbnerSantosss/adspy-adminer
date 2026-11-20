@@ -1,6 +1,6 @@
 ---
 tipo: guia
-atualizado: 2026-10-11
+atualizado: 2026-11-19
 tags: [layout, interface, ux, analise, frontend]
 ---
 
@@ -10,7 +10,9 @@ Retrato do layout que está no ar depois da correção de 11/10/2026. A primeira
 
 Como foi medido: Playwright em 13 telas, nas larguras 1536, 1366, 1180 e 390 px, tema escuro, e também tema claro em 1536 px (65 capturas). As medidas abaixo são dessa rodada, com dados reais do banco.
 
-Páginas relacionadas: [[app-construido-guia-e-arquitetura]] (o que cada tela faz), [[plano-frontend]] (especificação original), [[aba-para-modelar]], [[estado-atual]].
+> **Atualização de 19/11/2026:** o app passou a se chamar **Minerus Ads**. Marca, cores (preto azulado + neon teal), letras (Montserrat nos títulos), menu lateral, topo, banner e cartões mudaram; o que esta página diz sobre "AdSpy.", grafite, cobre e laranja é o visual anterior. O visual atual está em [[identidade-visual-minerus]]. Medidas, telas e comportamento continuam valendo.
+
+Páginas relacionadas: [[identidade-visual-minerus]] (visual atual), [[app-construido-guia-e-arquitetura]] (o que cada tela faz), [[plano-frontend]] (especificação original), [[aba-para-modelar]], [[estado-atual]].
 
 ---
 
@@ -118,7 +120,7 @@ Entre 1280 e 1535 px os números do centro ficam em 2 colunas. As abas (Evidênc
 | 1 | Tela inicial demorava a mostrar anúncio | Resolvido: primeiro criativo a 489 px do topo |
 | 2 | Seletor de Mercado sumia abaixo de 1440 px | Resolvido: visível a partir de 640 px |
 | 3 | Arte do banner quase invisível | Resolvido: um degradê quase opaco cobria a arte |
-| 4 | Dois nomes para o app ("AdSpy." e "Adminer Abner") | **Aberto: decisão do usuário** |
+| 4 | Dois nomes para o app ("AdSpy." e "Adminer Abner") | Resolvido em 19/11/2026: **Minerus Ads** na interface ([[identidade-visual-minerus]]); e-mails, atalho e instalador ainda dizem "Adminer Abner" |
 | 5 | Cartão de criativo carregado | Resolvido: três níveis de informação |
 | 6 | Texto abaixo de 11 px | Resolvido |
 | 7 | Duas paletas escuras juntas | Resolvido: banner na paleta grafite e cobre |

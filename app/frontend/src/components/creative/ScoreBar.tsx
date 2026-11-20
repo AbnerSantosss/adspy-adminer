@@ -1,7 +1,6 @@
 import { ScoreHover } from './ScoreBreakdown'
 import { SEM_DADO } from '@/lib/format'
 import { GrowBar } from '@/lib/motion'
-import { corDaNota } from '@/lib/selos'
 import type { Confidence, ScoreBreakdownData } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -32,8 +31,8 @@ export function ScoreBar({ score, creativeId, breakdown, confidence, size = 'sm'
     <div className={cn('flex items-center gap-2', grande && 'min-h-7', className)}>
       {grande ? (
         <span className="flex items-baseline gap-1 whitespace-nowrap">
-          <span className="text-xs font-medium text-muted-foreground">Nota</span>
-          <span className="text-xl font-bold leading-7 tabular-nums">{n}</span>
+          <span className="text-sm font-medium text-foreground/80">Nota</span>
+          <span className="font-display text-2xl font-bold leading-7 tabular-nums">{n}</span>
         </span>
       ) : (
         <span className="whitespace-nowrap text-xs font-semibold">Nota {n}</span>
@@ -47,7 +46,7 @@ export function ScoreBar({ score, creativeId, breakdown, confidence, size = 'sm'
         aria-label="Nota do criativo"
       >
         {/* Enche da esquerda ao aparecer na tela (uma vez por cartão). */}
-        <GrowBar className={cn('rounded-full', corDaNota(n))} value={n / 100} />
+        <GrowBar className="rounded-full bg-primary shadow-[0_0_10px_hsl(var(--primary)/.45)]" value={n / 100} />
       </div>
     </div>
   )

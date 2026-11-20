@@ -6,6 +6,7 @@
 - `promote_media`: decide quem merece mídia completa (selo, favorito e, se ligado, página `watch`);
 - `cleanup_media`: respeita a cota de disco apagando primeiro os vídeos de menor selo e nota;
 - `phash_backfill`: pHash das miniaturas já baixadas, sem rede.
+- `ocr_thumb`: texto gravado na miniatura (OCR, plano v5), para a classificação de nicho sensível.
 
 Contrato de `media_assets.kind` (position, caminho relativo ao `MEDIA_DIR`):
 `thumb` (0, `thumbs/<id>.webp`), `video` (0, `<id%1000>/<id>/video-0.mp4`), `image` (0..n,
@@ -30,7 +31,8 @@ from adspy.collector.parse import parse_ad
 from adspy.config import settings
 from adspy.jobs import queue
 from adspy.jobs.handlers import register
-from adspy.jobs.scheduler import get_setting, utcnow
+from adspy.jobs.scheduler import get_setting, get_tz, local_day, utcnow
+from adspy.media import ocr
 from adspy.media.download import (
     MediaTooLargeError,
     ProbeError,
@@ -51,7 +53,7 @@ from adspy.media.thumbs import (
     store_thumb,
 )
 from adspy.modeling.transcribe import already_transcribed, enqueue_transcribe
-from adspy.models import Ad, Creative, MediaAsset, Page
+from adspy.models import Ad, Creative, CreativeSensitive, MediaAsset, Page
 from adspy.models.modeling import CollectionItem
 from adspy.settings_meta import BADGE_OPTIONS
 
@@ -886,3 +888,117 @@ def cleanup_media_files(
 def cleanup_media(session: Session, payload: dict) -> None:
     """Handler da fila `media`: payload `{}` (ou `{"dry_run": true}` para só simular)."""
     run_media_cleanup(session, dry_run=bool(payload.get("dry_run")))
+
+
+# ---------------------------------------------------------------- OCR (plano v5, N3)
+
+OCR_KIND = "ocr_thumb"
+QUEUE_COMPUTE = "compute"
+CLASSIFY_SENSITIVE_KIND = "classify_sensitive"
+SENSITIVE_SETTING = "sensitive_classify"
+DEFAULT_OCR_DAILY_MAX = 3000
+
+
+def _sensitive_config(session: Session) -> dict:
+    cfg = get_setting(session, SENSITIVE_SETTING, {}) or {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def ocr_done_today(session: Session, now: datetime | None = None) -> int:
+    """Miniaturas lidas hoje (dia civil do fuso do sistema): `ocr_at` dentro do dia."""
+    tz = get_tz()
+    inicio = datetime.combine(local_day(now, tz), datetime.min.time(), tzinfo=tz)
+    total = session.scalar(
+        select(func.count())
+        .select_from(CreativeSensitive)
+        .where(
+            CreativeSensitive.ocr_at >= inicio,
+            CreativeSensitive.ocr_at < inicio + timedelta(days=1),
+        )
+    )
+    return int(total or 0)
+
+
+def _thumb_file(session: Session, creative_id: int, media_dir: Path | str | None) -> Path | None:
+    asset = session.scalar(
+        select(MediaAsset)
+        .where(
+            MediaAsset.creative_id == creative_id,
+            MediaAsset.kind == "thumb",
+            MediaAsset.status == "ok",
+            MediaAsset.path.is_not(None),
+        )
+        .order_by(MediaAsset.position, MediaAsset.id)
+        .limit(1)
+    )
+    if asset is None:
+        return None
+    caminho = media_base(media_dir) / asset.path
+    return caminho if caminho.is_file() else None
+
+
+def ocr_thumb_creative(
+    session: Session,
+    creative_id: int,
+    *,
+    now: datetime | None = None,
+    media_dir: Path | str | None = None,
+) -> str:
+    """Lê o texto da miniatura e grava em `creative_sensitive.ocr_text`/`ocr_at`.
+
+    Devolve o que aconteceu: `desligado` (`sensitive_classify.ocr_enabled` falso),
+    `sem_criativo`, `teto` (`ocr_daily_max` do dia atingido), `sem_miniatura`, `sem_lib`
+    (extra `ocr` não instalado), `erro_imagem` (grava texto vazio para não tentar de novo) ou
+    `ok`. Nos dois últimos, enfileira `classify_sensitive` `{"creative_ids": [id]}` (fila
+    `compute`) para a regra reclassificar com o texto da imagem. Sem linha em
+    `creative_sensitive`, cria uma `fora`/`regra` só com o OCR (a regra completa depois).
+    """
+    agora = now or utcnow()
+    cfg = _sensitive_config(session)
+    if not cfg.get("ocr_enabled"):
+        log.info("ocr_thumb %s: OCR desligado (sensitive_classify.ocr_enabled)", creative_id)
+        return "desligado"
+    if session.get(Creative, creative_id) is None:
+        log.info("ocr_thumb %s: criativo não existe mais", creative_id)
+        return "sem_criativo"
+    try:
+        teto = int(cfg.get("ocr_daily_max", DEFAULT_OCR_DAILY_MAX))
+    except (TypeError, ValueError):
+        teto = DEFAULT_OCR_DAILY_MAX
+    feitos = ocr_done_today(session, agora)
+    if feitos >= teto:
+        log.info("ocr_thumb %s: teto do dia atingido (%s de %s)", creative_id, feitos, teto)
+        return "teto"
+    caminho = _thumb_file(session, creative_id, media_dir)
+    if caminho is None:
+        log.info("ocr_thumb %s: sem miniatura no disco", creative_id)
+        return "sem_miniatura"
+    try:
+        texto = ocr.ocr_image(caminho)
+        codigo = "ok"
+    except ocr.OcrUnavailable as exc:
+        log.warning("ocr_thumb %s: %s", creative_id, exc)
+        return "sem_lib"
+    except ocr.OcrImageError as exc:
+        log.warning("ocr_thumb %s: %s", creative_id, exc)
+        texto, codigo = "", "erro_imagem"
+
+    linha = session.get(CreativeSensitive, creative_id)
+    if linha is None:
+        linha = CreativeSensitive(creative_id=creative_id, status="fora", method="regra")
+        session.add(linha)
+    linha.ocr_text = texto
+    linha.ocr_at = agora
+    session.flush()
+    queue.enqueue(
+        session, QUEUE_COMPUTE, CLASSIFY_SENSITIVE_KIND, {"creative_ids": [creative_id]},
+        dedupe_key=f"{CLASSIFY_SENSITIVE_KIND}:{creative_id}",
+    )
+    log.info("ocr_thumb %s: %s (%s caracteres)", creative_id, codigo, len(texto))
+    return codigo
+
+
+@register(OCR_KIND)
+def ocr_thumb(session: Session, payload: dict) -> None:
+    """Handler da fila `media`: payload `{"creative_id": int}`."""
+    ocr_thumb_creative(session, int(payload["creative_id"]))

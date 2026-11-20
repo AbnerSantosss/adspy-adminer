@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from adspy.markets import MARKET_CODES
 from adspy.seeds.data import SETTINGS_DEFAULTS_STATIC
 
 GROUPS: list[tuple[str, str]] = [
@@ -23,6 +24,7 @@ GROUPS: list[tuple[str, str]] = [
     ("midia", "Mídia"),
     ("precificacao", "Precificação"),
     ("oportunidade", "Opportunity Score"),
+    ("sensiveis", "Nichos sensíveis"),
     ("ia", "IA"),
     ("operacao", "Operação"),
 ]
@@ -41,6 +43,10 @@ _WINDOW_RE = re.compile(r"^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$")
 _TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
 TIME_KEYS = frozenset({"digest_time", "backup_time"})
 _SLUG_RE = re.compile(r"^[a-z0-9_]+$")
+# listas de países (códigos de `adspy.markets`, em maiúsculas) em vez de lista de nomes
+COUNTRY_LIST_KEYS = frozenset(
+    {"sensitive_countries", "sensitive_collect.floor_by_niche_countries"}
+)
 
 
 @dataclass(frozen=True)
@@ -282,6 +288,145 @@ SETTINGS_META: list[SettingMeta] = [
         "por vírgula, em minúsculas e sem acento (ex.: desempenho_masculino, calvicie, "
         "emagrecimento).", "oportunidade", "list",
     ),
+    # ---------------------------------------------------------------- nichos sensíveis
+    SettingMeta(
+        "sensitive_collect.enabled", "Coletar nichos sensíveis",
+        "Ligado, parte da coleta diária vai para as palavras dos nichos sensíveis (impotência, "
+        "calvície, emagrecimento e afins). Desligado, essas palavras param de rodar.",
+        "sensiveis", "bool",
+    ),
+    _n("sensitive_collect.daily_share_pct", "Fatia da coleta para nichos sensíveis",
+       "Quanto do orçamento diário de anúncios vai para as palavras dos nichos sensíveis.",
+       "sensiveis", "%", 0, 100),
+    *(
+        _n(f"sensitive_collect.market_weights.{grupo}", f"Nichos sensíveis: fatia {nome}",
+           texto + " As fatias são proporcionais: não precisam somar 100. Zero desliga o "
+           "grupo.", "sensiveis", "peso", 0, 1000)
+        for grupo, nome, texto in (
+            ("br", "Brasil", "Parte da coleta sensível reservada ao Brasil."),
+            ("us", "Estados Unidos", "Parte da coleta sensível reservada aos Estados Unidos."),
+            ("latam", "América Latina",
+             "Parte da coleta sensível para México, Colômbia, Chile, Peru e Argentina."),
+            ("europe", "Europa",
+             "Parte da coleta sensível para Portugal, Espanha, Itália, Alemanha e França."),
+            ("others", "Canadá, Reino Unido e Austrália",
+             "Parte da coleta sensível para os outros países de língua inglesa."),
+        )
+    ),
+    SettingMeta(
+        "sensitive_collect.floor_by_niche_countries", "Países com piso por nicho",
+        "Em cada um destes países, todo nicho sensível tem pelo menos uma coleta garantida por "
+        "ciclo. Use os códigos de país separados por vírgula (ex.: BR, US).",
+        "sensiveis", "list",
+    ),
+    SettingMeta(
+        "sensitive_collect.floor_rotating", "Piso rotativo nos outros países",
+        "Ligado, os outros países também recebem o piso, um nicho por vez, em rodízio.",
+        "sensiveis", "bool",
+    ),
+    _n("sensitive_collect.floor_max_ads", "Anúncios por coleta do piso",
+       "Máximo de anúncios lidos em cada coleta garantida pelo piso.", "sensiveis", "anúncios",
+       1, 5000),
+    _n("sensitive_collect.default_max_ads", "Anúncios por palavra sensível",
+       "Máximo de anúncios lidos por coleta de uma palavra dos nichos sensíveis.", "sensiveis",
+       "anúncios", 1, 5000),
+    *(
+        _n(f"sensitive_collect.yield_intervals_days.{faixa}", f"Intervalo: rendimento {nome}",
+           f"De quantos em quantos dias roda uma palavra sensível de rendimento {nome} (quanto "
+           "dos anúncios dela caem num nicho sensível).", "sensiveis", "dias", 1, 90)
+        for faixa, nome in (("alto", "alto"), ("medio", "médio"), ("baixo", "baixo"))
+    ),
+    SettingMeta(
+        "sensitive_collect.exact_phrase_multiword", "Busca de frase exata",
+        "Ligado, as palavras de duas ou mais palavras são buscadas como frase exata na "
+        "Biblioteca de Anúncios (menos ruído, menos resultados).", "sensiveis", "bool",
+    ),
+    _n("sensitive_collect.max_auto_pages", "Teto de páginas sensíveis automáticas",
+       "Quantas páginas de nichos sensíveis o sistema pode acompanhar sozinho.", "sensiveis",
+       "páginas", 0, 10000),
+    _n("sensitive_collect.promote_min_sensitive_ads", "Anúncios para acompanhar a página",
+       "Uma página passa a ser acompanhada quando tem pelo menos este número de anúncios de "
+       "nicho sensível.", "sensiveis", "anúncios", 1, 1000),
+    _n("sensitive_collect.page_interval_h", "Intervalo das páginas sensíveis",
+       "De quantas em quantas horas uma página sensível acompanhada é coletada.", "sensiveis",
+       "horas", 1, 720),
+    _n("sensitive_collect.max_auto_keywords_day", "Palavras novas por dia",
+       "Quantas palavras sensíveis novas o sistema pode criar sozinho por dia.", "sensiveis",
+       "palavras", 0, 1000),
+    _n("sensitive_collect.prune_after_runs", "Avaliar a palavra depois de",
+       "Depois de quantas coletas uma palavra sensível automática é avaliada (e desligada se "
+       "rendeu pouco).", "sensiveis", "coletas", 1, 100),
+    _n("sensitive_collect.prune_min_sensitive", "Mínimo de anúncios sensíveis da palavra",
+       "Na avaliação, a palavra que trouxe menos que isto de anúncios sensíveis é desligada.",
+       "sensiveis", "anúncios", 0, 1000),
+    _n("sensitive_collect.prune_retry_days", "Tentar de novo depois de",
+       "Uma palavra desligada por render pouco volta a ser tentada depois deste número de dias.",
+       "sensiveis", "dias", 1, 365),
+    SettingMeta(
+        "sensitive_collect.track_whatsapp", "Acompanhar anúncios que levam ao WhatsApp",
+        "Ligado, anúncio de nicho sensível com link de WhatsApp conta para acompanhar a página.",
+        "sensiveis", "bool",
+    ),
+    SettingMeta(
+        "sensitive_collect.footprint_keywords", "Coletar por pegadas de venda",
+        "Ligado, também roda palavras de pegada de venda (“pague na entrega”, “chama no zap”...), "
+        "que trazem muito anúncio fora dos nichos.", "sensiveis", "bool",
+    ),
+    _n("sensitive_classify.min_score", "Nota mínima para nicho sensível",
+       "De 0 a 1: a partir desta nota o criativo entra em nicho sensível. 0,7 quer dizer 70%.",
+       "sensiveis", "fração", 0, 1, decimal=True),
+    _n("sensitive_classify.ai_low", "Nota mínima para a IA olhar",
+       "De 0 a 1: criativo com nota entre esta e a nota mínima fica como duvidoso (e vai para a "
+       "IA, se ligada). Precisa ser menor ou igual à nota mínima.", "sensiveis", "fração", 0, 1,
+       decimal=True),
+    SettingMeta(
+        "sensitive_classify.ai_enabled", "Usar a IA nos duvidosos",
+        "Ligado, a IA classifica os criativos duvidosos. Entra no teto mensal de gasto com IA.",
+        "sensiveis", "bool",
+    ),
+    _n("sensitive_classify.ai_daily_max", "Criativos por dia para a IA",
+       "Máximo de criativos duvidosos mandados para a IA por dia.", "sensiveis", "criativos",
+       0, 100000),
+    SettingMeta(
+        "sensitive_classify.ocr_enabled", "Ler o texto das imagens (OCR)",
+        "Ligado, o sistema lê o texto escrito nas imagens dos criativos na faixa de nota abaixo.",
+        "sensiveis", "bool",
+    ),
+    _n("sensitive_classify.ocr_daily_max", "Imagens lidas por dia (OCR)",
+       "Máximo de imagens lidas por dia.", "sensiveis", "imagens", 0, 1_000_000),
+    _n("sensitive_classify.ocr_band.0", "OCR: nota a partir de",
+       "De 0 a 1: só lê a imagem de criativo com nota a partir deste valor.", "sensiveis",
+       "fração", 0, 1, decimal=True),
+    _n("sensitive_classify.ocr_band.1", "OCR: nota até",
+       "De 0 a 1: só lê a imagem de criativo com nota até este valor (acima, já é sensível).",
+       "sensiveis", "fração", 0, 1, decimal=True),
+    *(
+        _n(f"sensitive_classify.field_weights.{campo}", f"Peso do campo: {nome}",
+           f"Quanto um termo achado {onde} vale na nota (1 = vale inteiro).", "sensiveis",
+           "peso", 0, 5, decimal=True)
+        for campo, nome, onde in (
+            ("ad", "texto do anúncio", "no texto do anúncio"),
+            ("link_description", "descrição do link", "na descrição do link"),
+            ("page_name", "nome da página", "no nome da página"),
+            ("ocr", "texto da imagem", "no texto lido da imagem"),
+            ("landing", "página de venda", "na página de venda"),
+            ("domain", "domínio", "no domínio do link"),
+            ("page_category", "categoria da página", "na categoria da página"),
+        )
+    ),
+    _n("sensitive_classify.negative_penalty", "Desconto dos termos negativos",
+       "De 0 a 1: quanto um termo negativo (ex.: “vibrador de concreto”) tira da nota do "
+       "nicho.", "sensiveis", "fração", 0, 1, decimal=True),
+    SettingMeta(
+        "sensitive_classify.hide_do_not_model", "Esconder o que não deve ser modelado",
+        "Ligado, os criativos marcados como “não modelar” (remédio controlado, falsa notícia, "
+        "celebridade) somem das listas sensíveis.", "sensiveis", "bool",
+    ),
+    SettingMeta(
+        "sensitive_countries", "Países dos nichos sensíveis",
+        "Países onde as palavras dos nichos sensíveis são coletadas. Use os códigos de país "
+        "separados por vírgula (ex.: BR, US, MX).", "sensiveis", "list",
+    ),
     # ---------------------------------------------------------------- IA
     SettingMeta(
         "ai_on", "Usar a IA",
@@ -415,6 +560,17 @@ def coerce(meta: SettingMeta, value: Any) -> Any:
             value = value.split(",")
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
             raise ValueError("informe uma lista de textos separados por vírgula.")
+        if meta.key in COUNTRY_LIST_KEYS:
+            paises = list(dict.fromkeys(v.strip().upper() for v in value if v.strip()))
+            ruins = [v for v in paises if v not in MARKET_CODES]
+            if ruins:
+                raise ValueError(
+                    "país desconhecido (" + ", ".join(ruins) + "). Use: "
+                    + ", ".join(MARKET_CODES) + "."
+                )
+            if not paises and meta.key == "sensitive_countries":
+                raise ValueError("informe pelo menos um país.")
+            return paises
         itens = list(dict.fromkeys(v.strip().lower() for v in value if v.strip()))
         ruins = [v for v in itens if not _SLUG_RE.match(v)]
         if ruins:
@@ -423,3 +579,33 @@ def coerce(meta: SettingMeta, value: Any) -> Any:
             )
         return itens
     return value  # json: qualquer valor
+
+
+def cross_errors(root: str, value: Any) -> list[str]:
+    """Regras entre itens da mesma chave, conferidas com o valor já juntado às mudanças.
+    Devolve as mensagens de erro em pt-BR (lista vazia = ok)."""
+    erros: list[str] = []
+    if not isinstance(value, dict):
+        return erros
+    if root == "sensitive_classify":
+        lo, hi = value.get("ai_low"), value.get("min_score")
+        if isinstance(lo, (int, float)) and isinstance(hi, (int, float)) and lo > hi:
+            erros.append(
+                "A nota mínima para a IA olhar precisa ser menor ou igual à nota mínima para "
+                "nicho sensível."
+            )
+        faixa = value.get("ocr_band")
+        if (
+            isinstance(faixa, list)
+            and len(faixa) == 2
+            and all(isinstance(v, (int, float)) for v in faixa)
+            and faixa[0] > faixa[1]
+        ):
+            erros.append("No OCR, a nota “a partir de” precisa ser menor ou igual à nota “até”.")
+    if root == "sensitive_collect":
+        pesos = value.get("market_weights")
+        if isinstance(pesos, dict) and sum(float(v or 0) for v in pesos.values()) <= 0:
+            erros.append(
+                "Pelo menos uma fatia de mercado dos nichos sensíveis precisa ser maior que zero."
+            )
+    return erros

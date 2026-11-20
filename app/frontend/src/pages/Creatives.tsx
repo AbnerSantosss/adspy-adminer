@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FilmSlate, FunnelX } from '@phosphor-icons/react'
+import { FunnelX, Stack } from '@phosphor-icons/react'
 import { BatchBar } from '@/components/creative/BatchBar'
 import { CreativeCard, CreativeCardSkeletonGrid } from '@/components/creative/CreativeCard'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -215,7 +215,7 @@ export default function Creatives() {
               />
             ) : (
               <EmptyState
-                icon={FilmSlate}
+                icon={Stack}
                 title={mercado.length ? `Ainda não há criativos de ${nomeDoMercado}` : 'Ainda não há criativos por aqui'}
                 description={
                   mercado.length

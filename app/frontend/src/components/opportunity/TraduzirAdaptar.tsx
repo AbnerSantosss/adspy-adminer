@@ -3,11 +3,14 @@ import { CheckCircle, CircleNotch, Translate, WarningCircle } from '@phosphor-ic
 import { CopyButton } from '@/components/common/CopyButton'
 import { ErrorState } from '@/components/common/ErrorState'
 import { BlocoIa } from '@/components/opportunity/BlocoIa'
+import { AvisoNaoModelar } from '@/components/sensitive/RoteiroConforme'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAiResults, useRunTranslateAdapt } from '@/hooks/useAiTasks'
 import { situacaoDaTarefaIa } from '@/lib/aiTaskState'
+import { ehNaoModelar } from '@/lib/api'
 import { languageName } from '@/lib/format'
+import { capitalizar } from '@/lib/sensitive'
 import type { AiTranslateOutput } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -84,13 +87,32 @@ function Saida({ o }: { o: AiTranslateOutput }) {
  * Botão "Traduzir e adaptar para o Brasil" do painel de ações do criativo. Abre uma janela com o
  * pedido à IA, o progresso e o resultado (transcrição, copy, gancho e CTA em português, adaptação
  * cultural, se dá para modelar no Brasil, ajustes e riscos).
+ * Criativo "não modelar" (plano v5) não é traduzido: a janela mostra o aviso e o roteiro em
+ * conformidade. O bloqueio vem do dossiê (`naoModelar`), de `blocked` nos resultados ou do 409.
  */
-export function TraduzirAdaptar({ creativeId, className }: { creativeId: number; className?: string }) {
+export function TraduzirAdaptar({
+  creativeId,
+  naoModelar,
+  className,
+}: {
+  creativeId: number
+  /** Motivos do "não modelar" já conhecidos pelo dossiê (null: livre). */
+  naoModelar?: string[] | null
+  className?: string
+}) {
   const [aberto, setAberto] = useState(false)
   const ai = useAiResults('creative', creativeId, 'translate_adapt')
   const run = useRunTranslateAdapt(creativeId)
   const situacao = situacaoDaTarefaIa<AiTranslateOutput>(ai.data, 'translate_adapt')
   const andamento = situacao.estado === 'fila' || situacao.estado === 'rodando'
+  const erroDoPedido = run.error
+  const motivosBloqueio =
+    naoModelar ??
+    (ai.data?.blocked
+      ? ai.data.blocked.reasons.map(capitalizar)
+      : ehNaoModelar(erroDoPedido)
+        ? (erroDoPedido.reasons ?? []).map(capitalizar)
+        : null)
 
   const rotulo = andamento
     ? 'Traduzindo…'
@@ -116,7 +138,9 @@ export function TraduzirAdaptar({ creativeId, className }: { creativeId: number;
               A IA traduz a fala e o texto do anúncio e diz o que mudar para funcionar aqui.
             </DialogDescription>
           </DialogHeader>
-          {ai.isPending ? (
+          {motivosBloqueio ? (
+            <AvisoNaoModelar creativeId={creativeId} motivos={motivosBloqueio} />
+          ) : ai.isPending ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : ai.isError ? (
             <ErrorState compact error={ai.error} onRetry={() => void ai.refetch()} />

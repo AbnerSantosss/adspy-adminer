@@ -70,7 +70,10 @@ class FixtureCollector:
             pages_info={"file": path.name, "total_in_file": total},
         )
 
-    def collect_keyword(self, term: str, country: str, max_ads: int) -> CollectResult:
+    def collect_keyword(
+        self, term: str, country: str, max_ads: int, *, exact_phrase: bool = False
+    ) -> CollectResult:
+        # `exact_phrase` só muda a busca real; a fixture lê o mesmo arquivo do país
         arquivo = self.keyword_files.get((country or "").upper())
         if arquivo is None:
             return CollectResult(

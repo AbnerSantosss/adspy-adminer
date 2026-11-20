@@ -21,6 +21,12 @@ from adspy.models.modeling import (
 )
 from adspy.models.opportunity import AiResult, CampaignResult
 from adspy.models.pages import CollectRun, Competitor, Keyword, Page
+from adspy.models.sensitive import (
+    ConceptMarket,
+    CreativeSensitive,
+    LexiconSuggestion,
+    LexiconTerm,
+)
 from adspy.models.system import DomainRule, Job, SavedFilter, Setting, TechSignature
 
 __all__ = [
@@ -32,13 +38,17 @@ __all__ = [
     "CollectionItem",
     "CollectRun",
     "Competitor",
+    "ConceptMarket",
     "Creative",
     "CreativeAnalysis",
+    "CreativeSensitive",
     "CreativeSnapshot",
     "DomainRule",
     "Job",
     "Keyword",
     "LandingPage",
+    "LexiconSuggestion",
+    "LexiconTerm",
     "MediaAsset",
     "ModelingBrief",
     "MyProduct",

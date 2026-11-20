@@ -34,7 +34,7 @@ def _fechar(s):
 def test_enfileira_rollup_de_ontem_e_hoje(db_session):
     r = scheduler.tick(db_session, DIA1, daily=True)
     db_session.commit()
-    assert r.daily == 5 and r.total == 0
+    assert r.daily == 7 and r.total == 0
     jobs = _rollups(db_session)
     assert {j.payload["day"] for j in jobs} == {"2026-10-04", "2026-10-05"}
     assert {j.queue for j in jobs} == {"compute"}
@@ -78,7 +78,7 @@ def test_uma_vez_por_dia(db_session):
     # no dia seguinte, roda de novo (o rollup horário de hoje ainda pendente segura o dedupe)
     r = scheduler.tick(db_session, DIA1 + timedelta(days=1), daily=True)
     db_session.commit()
-    assert r.daily == 4
+    assert r.daily == 6
 
 
 def test_atraso_de_varios_dias_gera_uma_rodada(db_session):
@@ -87,7 +87,7 @@ def test_atraso_de_varios_dias_gera_uma_rodada(db_session):
     _fechar(db_session)
     r = scheduler.tick(db_session, DIA1 + timedelta(days=4), daily=True)
     db_session.commit()
-    assert r.daily == 5
+    assert r.daily == 7
 
 
 def test_roda_fora_da_janela_de_coleta(db_session):
@@ -95,7 +95,7 @@ def test_roda_fora_da_janela_de_coleta(db_session):
     r = scheduler.tick(db_session, madrugada, daily=True)
     db_session.commit()
     assert r.skipped is not None  # a coleta está fora da janela...
-    assert r.daily == 5  # ...mas o rollup é só cálculo local e não espera
+    assert r.daily == 7  # ...mas o rollup é só cálculo local e não espera
 
 
 def test_nao_ha_mais_limpeza_de_tarefas_de_7_dias_no_agendador(db_session):
@@ -113,7 +113,7 @@ def test_dedupe_com_tarefa_pendente(db_session):
     db_session.commit()
     scheduler.set_setting(db_session, scheduler.DAILY_LAST_RUN_KEY, "2026-10-01")
     db_session.commit()
-    r = scheduler.tick(db_session, DIA1, daily=True)  # as cinco ainda pendentes
+    r = scheduler.tick(db_session, DIA1, daily=True)  # as sete ainda pendentes
     assert r.daily == 0
     assert len(_rollups(db_session)) == 2
 
@@ -126,7 +126,7 @@ def test_tick_com_now_explicito_nao_liga_diarias_por_padrao(db_session):
 def test_tick_sem_now_liga_diarias(db_session):
     r = scheduler.tick(db_session)
     db_session.commit()
-    assert r.daily == 5
+    assert r.daily == 7
 
 
 # ------------------------------------------------------------------ rollup horário

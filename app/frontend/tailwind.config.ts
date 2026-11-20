@@ -102,6 +102,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: ['Inter Variable', 'Inter', 'ui-sans-serif', 'system-ui', '-apple-system', "'Segoe UI'", 'Roboto', "'Helvetica Neue'", 'Arial', 'sans-serif'],
+        display: ['Montserrat Variable', 'Inter Variable', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       fontSize: {
         // 11px: o menor tamanho permitido para texto. Troca os text-[10px]/text-[11px] soltos.

@@ -6,6 +6,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from adspy.schemas.sensitive_block import SensitiveInfo
+
 
 class PageRef(BaseModel):
     id: int
@@ -254,6 +256,7 @@ class CreativeDetail(BaseModel):
     collections: list[CollectionRef] = []
     ads: list[AdOut] = []
     reach: ReachInfo | None = None
+    sensitive: SensitiveInfo | None = None  # nicho sensível (plano v5); None = não classificado
 
 
 class TabCounts(BaseModel):
