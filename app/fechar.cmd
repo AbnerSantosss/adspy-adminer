@@ -1,9 +1,9 @@
 @echo off
-rem Fecha o Adminer Abner e libera a memoria: para os conteineres do app e desliga o WSL.
+rem Fecha o Minerus Ads e libera a memoria: para os conteineres do app e desliga o WSL.
 rem O banco (volume adspy_pgdata) e a pasta app\data continuam no disco; nada e apagado.
 setlocal
 cd /d "%~dp0"
-title Fechar Adminer Abner
+title Fechar Minerus Ads
 
 echo Parando o app...
 call docker compose down

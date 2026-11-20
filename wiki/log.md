@@ -806,3 +806,20 @@ Gravado em: 2026-10-11 10:05
   - Enviado o registro `registro/sessoes/2026-11-19_2106_7501b202.md`, que tinha ficado fora do commit anterior. Ele contém a chave da muapi.
 - **Pendente:** se o repositório for aberto, gerar antes uma chave nova na muapi. Ver [[estado-atual]].
 - **Entregue:** commit no `main`, enviado ao GitHub.
+
+## [2026-11-20] app | Nome Minerus Ads em e-mails, atalhos, instalador, scripts e ícone
+- **Pedido:** "isso troque tudo que tiver "Adminer Abner"".
+- **Feito:**
+  - E-mails (`ops/digest.py`): remetente "Minerus Ads" e assunto `[Minerus Ads] <notificação>`; os testes de e-mail e de operações foram atualizados.
+  - Ícone novo em `app/icone/`: `minerus-ads.svg`, `.png` e `.ico` (9 tamanhos), com o "M" neon. Os `adminer-abner.*` foram apagados.
+  - `abrir.cmd`, `fechar.cmd` e `app/README.md` com o nome novo. Atalhos da área de trabalho recriados como **Minerus Ads** e **Fechar Minerus Ads**, com o ícone novo; os antigos foram apagados.
+  - Instalador ([[instalador-executavel]]): gera `MinerusAds.exe` e instala em `%USERPROFILE%\MinerusAds`. Quem instalou com o nome antigo continua em `AdminerAbner`, onde estão o `.env` (senha do banco) e os dados. O `.exe` novo também apaga a cópia, o atalho e a entrada do RunOnce com o nome antigo.
+  - Wiki: [[identidade-visual-minerus]] (seção 8, o que mudou e o que ficou), [[instalador-executavel]], [[layout-atual]], [[index]] e [[estado-atual]].
+- **Mantido de propósito:** a pasta do projeto (`26 - Adminer Abner`), o Docker `adspy`, as chaves do navegador `adspy-*`, o nome do repositório e o histórico com data no log, no estado atual e em `registro/`.
+- **Banco de testes:** o `adspy_test` não existia neste Docker e foi recriado (`CREATE DATABASE adspy_test OWNER adspy`, como em `app/db/init/01-test-db.sql`). O banco real seguiu intacto, com 120.391 criativos.
+- **Entregue:**
+  - lint ok;
+  - suíte completa: 1.676 testes ok e 11 pulados (4 min 50 s);
+  - `MinerusAds.exe` com 8,3 MB, testado numa pasta temporária, e a escolha da pasta conferida em 4 casos;
+  - wiki com 0 links quebrados e 0 páginas órfãs.
+  - Sem commit.

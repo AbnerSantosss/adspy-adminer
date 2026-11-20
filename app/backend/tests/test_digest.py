@@ -260,8 +260,8 @@ def test_com_smtp_envia_e_guarda_marcadores(db_session, com_smtp):
     assert SMTPFalso.logins == [("avisos@exemplo.test", "senha-de-teste")]
     msg = SMTPFalso.enviados[0]
     assert msg["To"] == "bia@hotmail.com"
-    assert msg["From"] == "Adminer Abner <avisos@exemplo.test>"
-    assert msg["Subject"] == "[Adminer Abner] Resumo de 05/10/2026"
+    assert msg["From"] == "Minerus Ads <avisos@exemplo.test>"
+    assert msg["Subject"] == "[Minerus Ads] Resumo de 05/10/2026"
     corpo = msg.get_body(preferencelist=("html",)).get_content()
     assert "Campeão do dia" in corpo
     assert get_setting(db_session, digest.SENT_KEY) == AGORA.isoformat()
@@ -281,7 +281,7 @@ def test_varios_destinatarios_e_remetente_sem_arroba(db_session, com_smtp, monke
     digest.send_digest(db_session, now=AGORA)
     msg = SMTPFalso.enviados[0]
     assert msg["To"] == "a@x.com, b@y.com"
-    assert msg["From"] == "Adminer Abner <a@x.com>"
+    assert msg["From"] == "Minerus Ads <a@x.com>"
 
 
 def test_falha_de_envio_nao_levanta_grava_arquivo_e_nao_marca_como_enviado(
@@ -303,14 +303,14 @@ def test_teste_envia_mas_nao_atualiza_ultimo_envio_nem_campeoes(db_session, com_
     db_session.commit()
     r = digest.send_digest(db_session, now=AGORA, test=True)
     assert r["sent"] is True
-    assert SMTPFalso.enviados[0]["Subject"] == "[Adminer Abner] [Teste] Resumo de 05/10/2026"
+    assert SMTPFalso.enviados[0]["Subject"] == "[Minerus Ads] [Teste] Resumo de 05/10/2026"
     assert get_setting(db_session, digest.SENT_KEY) is None
     assert get_setting(db_session, digest.KNOWN_KEY) is None
 
 
 def test_assunto_padrao_de_todo_email():
-    assert digest.assunto_email("Resumo de 05/10/2026") == "[Adminer Abner] Resumo de 05/10/2026"
-    assert digest.assunto_email("  Aviso  ", test=True) == "[Adminer Abner] [Teste] Aviso"
+    assert digest.assunto_email("Resumo de 05/10/2026") == "[Minerus Ads] Resumo de 05/10/2026"
+    assert digest.assunto_email("  Aviso  ", test=True) == "[Minerus Ads] [Teste] Aviso"
 
 
 def test_segundo_resumo_so_traz_o_que_apareceu_depois(db_session, com_smtp):

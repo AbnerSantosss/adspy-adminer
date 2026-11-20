@@ -1,4 +1,4 @@
-# Gera o executável AdminerAbner.exe (instalador + abridor) em app/installer/dist/.
+# Gera o executável MinerusAds.exe (instalador + abridor) em app/installer/dist/.
 # Uso (PowerShell, em qualquer pasta):  .\app\installer\build.ps1 [-PularFrontend]
 #   -PularFrontend  usa o frontend/dist que já existe em vez de rodar npm run build
 param([switch]$PularFrontend)
@@ -41,9 +41,9 @@ $versao = "{0} ({1})" -f (Get-Date -Format "yyyy-MM-dd HH:mm"), $hash
 if ($LASTEXITCODE -ne 0) { throw "empacotar.py falhou" }
 
 Write-Host "== 4/4 PyInstaller =="
-$icone = Join-Path $app "icone\adminer-abner.ico"
+$icone = Join-Path $app "icone\minerus-ads.ico"
 & $py -m PyInstaller --noconfirm --clean --onefile --console `
-    --name AdminerAbner `
+    --name MinerusAds `
     --icon $icone `
     --add-data "$(Join-Path $build 'app_bundle.zip');." `
     --distpath $dist `
@@ -52,7 +52,7 @@ $icone = Join-Path $app "icone\adminer-abner.ico"
     (Join-Path $aqui "instalador.py")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou" }
 
-$exe = Join-Path $dist "AdminerAbner.exe"
+$exe = Join-Path $dist "MinerusAds.exe"
 $mb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
 Write-Host ""
 Write-Host "PRONTO: $exe ($mb MB, versão $versao)"

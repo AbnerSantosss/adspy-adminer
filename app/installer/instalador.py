@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Adminer Abner — instalador e abridor para Windows.
+"""Minerus Ads — instalador e abridor para Windows.
 
 Um único executável que:
   1. confere o Windows (64 bits, versão, memória, disco);
   2. confere a virtualização e o WSL 2 (instala se faltar; pode pedir reinício);
   3. confere o Docker Desktop (baixa e instala se faltar) e o liga;
-  4. copia o app embutido para %USERPROFILE%\\AdminerAbner\\app (mantém .env e dados);
+  4. copia o app embutido para %USERPROFILE%\\MinerusAds\\app (mantém .env e dados);
   5. cria o .env com senha gerada, confere as portas;
   6. sobe os contêineres, cria as tabelas (alembic) e a carga inicial (seeds);
   7. cria o atalho na área de trabalho, liga o Docker junto com o Windows e abre o navegador.
@@ -18,7 +18,9 @@ Opções:
   --sem-abrir      não abre o navegador no fim
   --admin-tarefa X uso interno: parte que roda elevada (X = wsl | docker)
 
-Variável de ambiente ADMINER_ABNER_DIR troca a pasta de instalação (padrão: %USERPROFILE%\\AdminerAbner).
+Variável de ambiente MINERUS_ADS_DIR (ou a antiga ADMINER_ABNER_DIR) troca a pasta de instalação
+(padrão: %USERPROFILE%\\MinerusAds). Quem instalou quando o app se chamava Adminer Abner continua em
+%USERPROFILE%\\AdminerAbner, onde estão o .env (senha do banco) e os dados.
 """
 
 from __future__ import annotations
@@ -40,9 +42,29 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-NOME = "Adminer Abner"
-NOME_EXE = "AdminerAbner.exe"
-PASTA_RAIZ = Path(os.environ.get("ADMINER_ABNER_DIR") or (Path.home() / "AdminerAbner"))
+NOME = "Minerus Ads"
+NOME_EXE = "MinerusAds.exe"
+# Nome antigo do app (até 19/11/2026). Uma instalação feita com ele continua na pasta antiga,
+# porque lá estão o .env (senha do banco) e os dados; trocar de pasta criaria um banco novo e vazio.
+NOME_ANTIGO = "Adminer Abner"
+NOME_EXE_ANTIGO = "AdminerAbner.exe"
+PASTA_ANTIGA = Path.home() / "AdminerAbner"
+PASTA_NOVA = Path.home() / "MinerusAds"
+RUNONCE_VALOR = "MinerusAdsInstalador"
+RUNONCE_VALOR_ANTIGO = "AdminerAbnerInstalador"
+
+
+def _pasta_raiz() -> Path:
+    """Pasta de instalação: a variável de ambiente, senão a pasta antiga (se já existe), senão a nova."""
+    escolhida = os.environ.get("MINERUS_ADS_DIR") or os.environ.get("ADMINER_ABNER_DIR")
+    if escolhida:
+        return Path(escolhida)
+    if PASTA_ANTIGA.exists() and not PASTA_NOVA.exists():
+        return PASTA_ANTIGA
+    return PASTA_NOVA
+
+
+PASTA_RAIZ = _pasta_raiz()
 PASTA_APP = PASTA_RAIZ / "app"
 PASTA_FICHAS = PASTA_RAIZ / "fichas"
 ARQ_LOG = PASTA_RAIZ / "instalacao.log"
@@ -260,14 +282,15 @@ def registrar_runonce(limpar: bool = False) -> None:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUNONCE_KEY, 0, winreg.KEY_SET_VALUE) as k:
             if limpar:
-                try:
-                    winreg.DeleteValue(k, "AdminerAbnerInstalador")
-                except FileNotFoundError:
-                    pass
+                for valor in (RUNONCE_VALOR, RUNONCE_VALOR_ANTIGO):
+                    try:
+                        winreg.DeleteValue(k, valor)
+                    except FileNotFoundError:
+                        pass
             else:
                 exe = PASTA_RAIZ / NOME_EXE
                 alvo = exe if exe.exists() else caminho_proprio()
-                winreg.SetValueEx(k, "AdminerAbnerInstalador", 0, winreg.REG_SZ, f'"{alvo}"')
+                winreg.SetValueEx(k, RUNONCE_VALOR, 0, winreg.REG_SZ, f'"{alvo}"')
     except OSError as e:
         tela.aviso(f"Não consegui registrar a continuação automática ({e}). "
                    f"Depois do reinício, abra o {NOME_EXE} de novo.")
@@ -283,6 +306,12 @@ def copiar_exe_para_pasta() -> Path | None:
         PASTA_RAIZ.mkdir(parents=True, exist_ok=True)
         if origem != destino:
             shutil.copy2(origem, destino)
+        antigo = PASTA_RAIZ / NOME_EXE_ANTIGO
+        try:
+            if antigo.exists() and antigo.resolve() != origem.resolve():
+                antigo.unlink()  # cópia do executável com o nome antigo do app
+        except OSError:
+            pass
         return destino
     except OSError as e:
         tela.aviso(f"Não consegui copiar o executável para {PASTA_RAIZ} ({e}).")
@@ -668,7 +697,7 @@ def pasta_conhecida(guid: str) -> Path | None:
 def criar_atalho(exe: Path) -> None:
     desktop = pasta_conhecida("{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}") or (Path.home() / "Desktop")
     lnk = desktop / f"{NOME}.lnk"
-    icone = PASTA_APP / "icone" / "adminer-abner.ico"
+    icone = PASTA_APP / "icone" / "minerus-ads.ico"
     script = (
         f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}'); "
         f"$s.TargetPath='{exe}'; $s.WorkingDirectory='{PASTA_RAIZ}'; "
@@ -679,6 +708,13 @@ def criar_atalho(exe: Path) -> None:
     p = powershell(script)
     if p.returncode == 0 and lnk.exists():
         tela.ok(f"Atalho criado na área de trabalho: {lnk.name}")
+        antigo = desktop / f"{NOME_ANTIGO}.lnk"
+        try:
+            if antigo.exists():
+                antigo.unlink()
+                tela.ok(f"Atalho com o nome antigo removido: {antigo.name}")
+        except OSError:
+            pass
     else:
         tela.aviso(f"Não consegui criar o atalho ({(p.stderr or '').strip()[:120]}). Abra pelo {exe}.")
 

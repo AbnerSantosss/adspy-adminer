@@ -1,11 +1,11 @@
 @echo off
-rem Abre o Adminer Abner com o Docker Engine do WSL (Ubuntu), sem Docker Desktop. O "call" antes de docker e obrigatorio: docker e um .cmd no PATH.
+rem Abre o Minerus Ads com o Docker Engine do WSL (Ubuntu), sem Docker Desktop. O "call" antes de docker e obrigatorio: docker e um .cmd no PATH.
 rem liga o Docker dentro do WSL se precisar, mantem o WSL vivo, sobe os conteineres,
 rem cria/atualiza as tabelas, pede uma varredura nova (toda palavra-chave e pagina volta a
 rem fila; a analise segue sozinha) e abre o navegador. Para fechar e liberar memoria: fechar.cmd.
 setlocal
 cd /d "%~dp0"
-title Adminer Abner
+title Minerus Ads
 
 call docker info >nul 2>&1
 if errorlevel 1 (

@@ -1,6 +1,6 @@
 ---
 tipo: controle
-atualizado: 2026-11-19
+atualizado: 2026-11-20
 tags: [estado, retomada, checkpoint, pendencias]
 ---
 
@@ -28,6 +28,24 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ---
 
+## Onde parou (20/11/2026)
+
+**20/11/2026, 01:40 — CONCLUÍDO: o nome "Adminer Abner" foi trocado por "Minerus Ads" fora da interface também** ([[identidade-visual-minerus]], seção 8). O pedido foi: "troque tudo que tiver "Adminer Abner"".
+- **O que mudou:**
+  - e-mails: remetente "Minerus Ads" e assunto `[Minerus Ads] ...`;
+  - ícone novo `app/icone/minerus-ads.*`, com o "M" neon;
+  - atalhos **Minerus Ads** e **Fechar Minerus Ads** na área de trabalho;
+  - `abrir.cmd`, `fechar.cmd` e `app/README.md`;
+  - instalador `MinerusAds.exe` ([[instalador-executavel]]).
+- **Sem quebrar instalações:** quem instalou com o nome antigo continua na pasta `AdminerAbner`, onde estão a senha do banco e os dados. A pasta do projeto, o Docker (`adspy`) e o histórico ficaram como estavam.
+- **Verificado:**
+  - lint ok;
+  - suíte completa: 1.676 testes ok e 11 pulados;
+  - `MinerusAds.exe` gerado (8,3 MB) e testado numa pasta temporária;
+  - escolha da pasta conferida em 4 casos.
+- **Banco de testes:** o `adspy_test` não existia neste Docker e foi recriado com o comando de `app/db/init/01-test-db.sql`. O banco real está intacto, com 120.391 criativos. Sobraram `adspy_test_a` a `adspy_test_e`, de testes paralelos antigos; podem ser apagados quando você quiser.
+- **Sem commit** (commit e push só quando o usuário pedir).
+
 ## Onde parou (19/11/2026)
 
 **19/11/2026, 22:20 — CONCLUÍDO: o app virou Minerus Ads** ([[identidade-visual-minerus]]). O pedido foi: "vamos mudar o nome do produto vai ser exatamente como na imagem [...] não altere as funcionalidades, apenas o layout e rebrandi".
@@ -37,7 +55,7 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 - **Pendências:**
 - **Chave da muapi no registro da sessão:** o registro `registro/sessoes/2026-11-19_2106_7501b202.md` guarda a chave e subiu ao GitHub em 19/11/2026 com o aval do usuário, porque o repositório é privado (conferido: `PRIVATE`). Se o repositório for aberto um dia, ou alguém de fora ganhar acesso, gerar antes uma chave nova na muapi.
   - Imagens antigas sem uso (grafite com cobre) podem ser apagadas quando você quiser.
-  - E-mails, atalho e instalador ainda dizem "Adminer Abner".
+  - ~~E-mails, atalho e instalador ainda dizem "Adminer Abner"~~: trocados em 20/11/2026.
 - **Commit e push feitos** (19/11/2026): rebranding + Plano v5 no `main` e no GitHub. A wiki foi conferida: 0 links quebrados e 0 páginas órfãs. O registro desta sessão subiu num segundo commit, com o aval do usuário e com o repositório privado.
 
 ## Onde parou (23/10/2026)
@@ -228,7 +246,7 @@ Feito até agora:
 
 O usuário pediu em 11/10/2026: "assim que abrir novamente vc me lembra exatamente o que fica pra vc". Mostrar esta lista antes das demais pendências.
 
-1. ~~Nome do app~~ — **decidido em 19/11/2026: Minerus Ads** na interface ([[identidade-visual-minerus]]). E-mails, atalho e instalador ainda dizem "Adminer Abner".
+1. ~~Nome do app~~ — **decidido em 19/11/2026: Minerus Ads** na interface ([[identidade-visual-minerus]]); e-mails, atalhos e instalador trocados em 20/11/2026.
 2. **Selos no tema claro:** ficaram em tons mais escuros para dar leitura. É questão de gosto; se não agradar, são 5 linhas para trocar (`--selo-*` em `app/frontend/src/index.css`).
 3. ~~Sobra de teste~~ — as 3 fichas do criativo 37184 foram apagadas em 11/10/2026.
 4. **Olhar as telas novas** em http://127.0.0.1:8000 e dizer o que quer ajustar.
@@ -259,14 +277,15 @@ Commit e push: **feitos** em 11/10/2026 à tarde (trabalho da manhã + limpezas 
     - falta o botão no dossiê para marcar como sensível um criativo que ficou "fora";
     - ofertas do ClickFunnels aparecem com o título genérico da plataforma.
 10. **Nicho black de saúde e bem-estar (novo, 11/10/2026 tarde):** filtro "Nicho black (saúde)" em Criativos e Hoje, grupo "Saúde e bem-estar (black)" em Quentes, 84 palavras-chave de coleta (12 por país em BR, US, MX, CO, CL, PE, AR). Os anúncios antigos já entram no filtro; as palavras novas começam a trazer anúncios a partir da próxima coleta. Vale olhar o filtro e dizer se faltam assuntos. **Atualização 23/10/2026:** esse filtro vai ser substituído pela área de nichos sensíveis do [[plano-v5-nichos-sensiveis]] (15 países, subnichos, mais de 700 palavras de coleta); o filtro antigo continua funcionando e passa a ler o léxico novo.
-13. **Docker no WSL (18/10/2026):** o app só sobe pelo atalho **Adminer Abner** e fecha pelo **Fechar Adminer Abner**; não inicia com o Windows (decisão sua, por memória). (a) ~~apagar `app/data`~~ — feito 18/10 à tarde: vídeos, miniaturas órfãs e backups apagados (77 GB → 0,6 GB); vídeo completo só por clique (play/baixar); backup automático desligado; varredura nova a cada abertura. Faltam decidir: (b) se quer que o banco seja zerado a cada abertura do atalho (hoje ele acumula entre aberturas; você disse "pode criar um novo a cada sessão", mas não foi implementado nem confirmado); (c) recadastrar a chave do muapi.ai e as páginas de concorrente em Configurações. Atenção: `docker-compactar` apaga volumes e imagens parados (banco e 10 min de rebuild). O instalador `AdminerAbner.exe` ainda presume Docker Desktop no PC do amigo (lá tudo bem, é outro PC).
-12. **Instalador para o amigo (16/10/2026):** mandar `app/installer/dist/AdminerAbner.exe` e pedir que ele siga as mensagens da janela; se algo falhar, pedir o arquivo `C:\Users\<nome>\AdminerAbner\instalacao.log`. Detalhes em [[instalador-executavel]]. Decidir também se quer commit de `app/installer/` e da wiki.
+13. **Docker no WSL (18/10/2026):** o app só sobe pelo atalho **Minerus Ads** e fecha pelo **Fechar Minerus Ads** (nomes desde 20/11/2026); não inicia com o Windows (decisão sua, por memória). (a) ~~apagar `app/data`~~ — feito 18/10 à tarde: vídeos, miniaturas órfãs e backups apagados (77 GB → 0,6 GB); vídeo completo só por clique (play/baixar); backup automático desligado; varredura nova a cada abertura. Faltam decidir: (b) se quer que o banco seja zerado a cada abertura do atalho (hoje ele acumula entre aberturas; você disse "pode criar um novo a cada sessão", mas não foi implementado nem confirmado); (c) recadastrar a chave do muapi.ai e as páginas de concorrente em Configurações. Atenção: `docker-compactar` apaga volumes e imagens parados (banco e 10 min de rebuild). O instalador `MinerusAds.exe` ainda presume Docker Desktop no PC do amigo (lá tudo bem, é outro PC).
+12. **Instalador para o amigo (16/10/2026):** mandar `app/installer/dist/MinerusAds.exe` (gerado em 20/11/2026) e pedir que ele siga as mensagens da janela; se algo falhar, pedir o arquivo `instalacao.log`, que fica em `C:\Users\<nome>\MinerusAds\` (ou em `AdminerAbner\`, se ele já tinha instalado antes). Detalhes em [[instalador-executavel]]. Decidir também se quer commit de `app/installer/` e da wiki.
 11. **Observar Coleta → Execuções nos próximos dias:** no início da janela (08:00) deve aparecer 1 execução de cada país ativo antes das demais; nenhum país zerado; total do dia perto de 15.000. Se uma mesma palavra aparecer executada duas vezes pela mesma tarefa, é reenfileiramento após reinício do worker (`queue.requeue_stuck`), problema separado.
 
 15. **Minerus Ads (19/11/2026):** ver [[identidade-visual-minerus]].
     - **Chave da muapi no registro da sessão:** o registro `registro/sessoes/2026-11-19_2106_7501b202.md` guarda a chave e subiu ao GitHub em 19/11/2026 com o aval do usuário, porque o repositório é privado (conferido: `PRIVATE`). Se o repositório for aberto um dia, ou alguém de fora ganhar acesso, gerar antes uma chave nova na muapi.
     - Imagens antigas sem uso (grafite com cobre) podem ser apagadas quando você quiser.
-    - E-mails, atalho e instalador ainda dizem "Adminer Abner".
+    - ~~E-mails, atalho e instalador ainda dizem "Adminer Abner"~~: trocados em 20/11/2026 ([[identidade-visual-minerus]], seção 8).
+    - Bancos de teste `adspy_test_a` a `adspy_test_e` sobrando no Docker: podem ser apagados quando você quiser.
 
 ### Precisa do usuário
 1. ~~Decidir quem executa a Fase 1~~ — em execução pelo Claude (orquestrador + subagentes) desde 04/10/2026.
@@ -280,7 +299,7 @@ Commit e push: **feitos** em 11/10/2026 à tarde (trabalho da manhã + limpezas 
 9. ~~Ligar "Iniciar o Docker Desktop ao entrar"~~ — **feito em 11/10/2026** pelo Claude (AutoStart no `%APPDATA%\Docker\settings-store.json`, entrada em HKCU Run e aprovada em StartupApproved). Conferir no próximo reinício do PC se o Docker sobe sozinho. Em 08/10/2026 não houve coleta por isso.
 11. **Decidir se quer a extensão do Chrome (C-05)** para ler curtidas e comentários reais; a Meta não publica isso na biblioteca.
 12. ~~Git~~ — resolvido em 08/10/2026: repositório privado `https://github.com/AbnerSantosss/adspy-adminer` (ramo `main`, remoto `origin`). `.gitignore` deixa de fora `app/.env`, `app/data/`, `node_modules`, `dist` e arquivos locais do Obsidian e do Claude. Daqui em diante, commit e push só quando o usuário pedir (último push: 10/10/2026).
-14. ~~Escolher o nome único do app~~ — **Minerus Ads**, aplicado na interface em 19/11/2026 ([[identidade-visual-minerus]]). Texto antigo: o menu diz "AdSpy.", os e-mails e o atalho dizem "Adminer Abner". A troca (título, menu, e-mails, README) vira um pedido próprio.
+14. ~~Escolher o nome único do app~~ — **Minerus Ads**, aplicado na interface em 19/11/2026 ([[identidade-visual-minerus]]). E-mails, atalhos, ícone, README e instalador trocados em 20/11/2026.
 15. **Olhar as telas novas** (11/10/2026) e dizer o que quer ajustar; o que ficou aberto está em [[layout-atual]], seção 7. Inclui dizer se gostou dos tons dos selos no tema claro.
 10. **Copiar `app/data/backups/`** de vez em quando para um pen drive ou nuvem (os backups ficam no mesmo disco do banco).
 13. **Conta de afiliado da Shopee** (gratuita, em `affiliate.shopee.com.br`) e as credenciais da API de afiliados no `app/.env`, se quiser a aba "mais vendidos da Shopee" e o "Semelhante no Brasil" automático. Raspagem direta (Playwright ou Firecrawl) foi testada em 08/10/2026 e a Shopee bloqueia. Opcional: aplicativo no portal de desenvolvedores do Mercado Livre para ter token da API de busca (também dá 403 sem token).

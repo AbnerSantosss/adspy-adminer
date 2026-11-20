@@ -120,7 +120,7 @@ Entre 1280 e 1535 px os números do centro ficam em 2 colunas. As abas (Evidênc
 | 1 | Tela inicial demorava a mostrar anúncio | Resolvido: primeiro criativo a 489 px do topo |
 | 2 | Seletor de Mercado sumia abaixo de 1440 px | Resolvido: visível a partir de 640 px |
 | 3 | Arte do banner quase invisível | Resolvido: um degradê quase opaco cobria a arte |
-| 4 | Dois nomes para o app ("AdSpy." e "Adminer Abner") | Resolvido em 19/11/2026: **Minerus Ads** na interface ([[identidade-visual-minerus]]); e-mails, atalho e instalador ainda dizem "Adminer Abner" |
+| 4 | Dois nomes para o app ("AdSpy." e "Adminer Abner") | Resolvido: **Minerus Ads** na interface em 19/11/2026 ([[identidade-visual-minerus]]) e nos e-mails, atalhos e instalador em 20/11/2026 ([[instalador-executavel]]) |
 | 5 | Cartão de criativo carregado | Resolvido: três níveis de informação |
 | 6 | Texto abaixo de 11 px | Resolvido |
 | 7 | Duas paletas escuras juntas | Resolvido: banner na paleta grafite e cobre |

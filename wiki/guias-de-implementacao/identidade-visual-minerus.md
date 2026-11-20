@@ -1,6 +1,6 @@
 ---
 tipo: guia
-atualizado: 2026-11-19
+atualizado: 2026-11-20
 tags: [identidade-visual, marca, layout, interface, frontend, rebranding]
 ---
 
@@ -80,4 +80,33 @@ Total: **R$ 1,42 (US$ 0,24; dólar R$ 5,9351 em 19/11/2026 18:08)**. As artes 2 
 ## 7. O que ficou aberto
 
 - **Imagens antigas sem uso** (identidade grafite com cobre): `images/banners/radar-*.svg`, `images/design/graphite-copper-radar.webp`, `images/icons/radar-emblem.svg`. Nada as referencia; podem ser apagadas quando o usuário quiser.
-- O instalador ([[instalador-executavel]]) ainda gera `AdminerAbner.exe`. Fica fora deste escopo, que é só a interface.
+- ~~O instalador ainda gera `AdminerAbner.exe`~~: resolvido em 20/11/2026 (seção 8).
+
+## 8. O nome fora da interface (20/11/2026)
+
+**Pedido (20/11/2026):** "troque tudo que tiver "Adminer Abner"".
+
+| Onde | Como ficou |
+|---|---|
+| E-mails (`ops/digest.py`) | remetente "Minerus Ads" e assunto `[Minerus Ads] <notificação>`, como em `[Minerus Ads] Resumo de 20/11/2026` |
+| Ícone (`app/icone/`) | `minerus-ads.svg`, `.png` e `.ico` com o mesmo "M" neon do `favicon.svg`; o `.ico` tem 9 tamanhos, de 16 a 256 px. Os arquivos `adminer-abner.*` foram apagados |
+| Atalhos deste PC | **Minerus Ads** (`abrir.cmd`) e **Fechar Minerus Ads** (`fechar.cmd`), com o ícone novo |
+| `abrir.cmd` e `fechar.cmd` | título da janela "Minerus Ads" e "Fechar Minerus Ads" |
+| Instalador ([[instalador-executavel]]) | gera `MinerusAds.exe` e instala em `%USERPROFILE%\MinerusAds`; quem já tinha instalado continua em `AdminerAbner` |
+| `app/README.md` | nome, atalhos, ícone e instalador |
+
+**O que manteve o nome antigo, e por quê:**
+
+- **Pasta do projeto** (`26 - Adminer Abner`): o cofre do Obsidian, a memória do Claude e os caminhos dos atalhos dependem dela.
+- **Docker:** o projeto se chama `adspy`, assim como o banco e o volume `adspy_pgdata`; nada disso usava "Adminer Abner".
+- **Chaves do navegador** (`adspy-tema`, `adspy.mercado`): a seção "Escopo" explica.
+- **Repositório no GitHub** (`adspy-adminer`).
+- **Instalações antigas:** a pasta `AdminerAbner`, a variável `ADMINER_ABNER_DIR` e a entrada `AdminerAbnerInstalador` do RunOnce continuam reconhecidas pelo instalador.
+- **Histórico:** entradas com data no [[log]], no [[estado-atual]] e em `registro/` contam o que aconteceu na época e não foram reescritas.
+
+**Verificação:**
+
+- Testes: os 38 de e-mail e de operações ok; suíte completa com 1.676 ok e 11 pulados; lint ok.
+- Instalador: compila, gera o `.exe` e passa no teste de cópia (detalhes na página dele).
+- Busca no app: o nome antigo só aparece nas linhas de compatibilidade do instalador e numa nota do README sobre instalações antigas.
+

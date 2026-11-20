@@ -33,34 +33,37 @@ memória da VM do WSL está em `%USERPROFILE%\.wslconfig` (8 GB).
 
 ## Atalho na área de trabalho
 
-O atalho **Adminer Abner** na área de trabalho roda `app\abrir.cmd`: liga o Docker dentro do WSL
+O atalho **Minerus Ads** na área de trabalho roda `app\abrir.cmd`: liga o Docker dentro do WSL
 se estiver desligado, sobe os cinco serviços (banco, API, coleta, worker geral e worker de
 páginas de venda), cria/atualiza as tabelas, espera a API responder,
 **pede uma varredura nova** (`POST /api/ops/collect-now`: toda palavra-chave ativa e página
 acompanhada volta à fila, mesmo fora da janela 08:00-23:00; a análise segue sozinha depois de cada
 coleta) e abre http://127.0.0.1:8000. A varredura respeita o orçamento diário de anúncios e a pausa
 por bloqueio.
-O ícone está em `app\icone\` (`adminer-abner.svg` é o desenho; o `.ico` é gerado a partir dele,
+O ícone está em `app\icone\` (`minerus-ads.svg` é o desenho; o `.ico` é gerado a partir dele,
 porque o Windows só aceita `.ico` em atalhos). Se o atalho sumir, crie outro apontando para
 `abrir.cmd` e escolha o `.ico` como ícone.
 
-## Instalador para outro computador (AdminerAbner.exe)
+## Instalador para outro computador (MinerusAds.exe)
 
 Para passar o app a outra pessoa, gere o executável com `.\installer\build.ps1` (dentro de `app`;
-use `-PularFrontend` para reaproveitar o `frontend/dist`). Sai em `installer\dist\AdminerAbner.exe`,
+use `-PularFrontend` para reaproveitar o `frontend/dist`). Sai em `installer\dist\MinerusAds.exe`,
 um arquivo só de ~7 MB com o app embutido. Quem recebe dá dois cliques: ele confere o Windows, a
 virtualização, o WSL 2 e o Docker Desktop, instala o que faltar (pede administrador e, se precisar,
-um reinício), copia o app para `C:\Users\<nome>\AdminerAbner\app`, cria o `.env` com senha gerada,
+um reinício), copia o app para `C:\Users\<nome>\MinerusAds\app`, cria o `.env` com senha gerada,
 sobe os contêineres, cria as tabelas e a carga inicial, cria o atalho e abre o navegador. Rodar de
-novo só confere e abre. Registro em `AdminerAbner\instalacao.log`. Detalhes na wiki, página
+novo só confere e abre. Registro em `instalacao.log`, na pasta de instalação. Detalhes na wiki, página
 `instalador-executavel`.
+
+Quem instalou quando o app se chamava Adminer Abner continua na pasta `C:\Users\<nome>\AdminerAbner`,
+onde estão o `.env` (senha do banco) e os dados: o instalador novo reconhece essa pasta e segue usando-a.
 
 ## Iniciar junto com o Windows
 
 **Desde 18/10/2026 o app não inicia com o Windows**, por decisão do usuário (economia de memória):
-ele só sobe quando o atalho **Adminer Abner** é clicado, e a coleta automática (08:00 às 23:00) só
-acontece enquanto ele estiver aberto. Para fechar e liberar a memória: atalho **Fechar Adminer
-Abner**. Se um dia quiser o contrário, basta colocar um atalho para `abrir.cmd` na pasta
+ele só sobe quando o atalho **Minerus Ads** é clicado, e a coleta automática (08:00 às 23:00) só
+acontece enquanto ele estiver aberto. Para fechar e liberar a memória: atalho **Fechar Minerus
+Ads**. Se um dia quiser o contrário, basta colocar um atalho para `abrir.cmd` na pasta
 `shell:startup`.
 
 **Cuidado com `docker-compactar`** (`%USERPROFILE%\.local\bin`): ele roda `docker system prune -a

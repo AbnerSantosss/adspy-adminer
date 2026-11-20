@@ -156,7 +156,7 @@ def test_digest_test_com_smtp_falso_envia_e_nao_marca_ultimo_envio(
     monkeypatch.setattr(settings, "digest_to", "bia@hotmail.com")
     d = client.post("/api/ops/digest/test").json()
     assert d == {"sent": True, "path": None, "message": "Resumo enviado para b***@hotmail.com."}
-    assert enviados[0]["Subject"].startswith("[Adminer Abner] [Teste] ")
+    assert enviados[0]["Subject"].startswith("[Minerus Ads] [Teste] ")
     db_session.expire_all()
     assert get_setting(db_session, "digest_last_sent_at") is None
 

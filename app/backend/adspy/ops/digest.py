@@ -30,8 +30,8 @@ from adspy.ops.alerts import current_alerts, mask_email
 
 log = logging.getLogger(__name__)
 
-# Padrão de todo e-mail do app: remetente "Adminer Abner" e assunto "[Adminer Abner] <notificação>".
-EMAIL_NOME = "Adminer Abner"
+# Padrão de todo e-mail do app: remetente "Minerus Ads" e assunto "[Minerus Ads] <notificação>".
+EMAIL_NOME = "Minerus Ads"
 EMAIL_PREFIXO = f"[{EMAIL_NOME}]"
 
 LIMITE_LISTA = 10
@@ -299,7 +299,7 @@ def _recipients() -> list[str]:
 
 
 def assunto_email(notificacao: str, *, test: bool = False) -> str:
-    """Padrão de todo e-mail do app: `[Adminer Abner] <notificação>`; teste ganha `[Teste]`."""
+    """Padrão de todo e-mail do app: `[Minerus Ads] <notificação>`; teste ganha `[Teste]`."""
     teste = "[Teste] " if test else ""
     return f"{EMAIL_PREFIXO} {teste}{notificacao.strip()}"
 
