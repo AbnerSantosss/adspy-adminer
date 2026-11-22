@@ -843,4 +843,4 @@ Gravado em: 2026-10-11 10:05
   - `tsc` ok e lint com 0 erros;
   - `npm run build` feito: a API já serve a versão nova em http://127.0.0.1:8000;
   - conferido no Chromium headless (desktop e celular, API atrasada) e o spinner do botão com o POST cancelado.
-  - Sem commit.
+  - Commit `51b16c3` enviado ao GitHub (repositório conferido como privado).

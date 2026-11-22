@@ -34,9 +34,9 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 - Pedido: "skeleton onde for preciso e o loading onde fizer sentido".
 - Botões de ação mostram spinner enquanto salvam.
 - Listas, contadores e seletores mostram esqueleto no formato do conteúdo.
-- Build feito, sem commit.
+- Build feito; commit `51b16c3` enviado ao GitHub.
 - Antes disso, no mesmo dia: o app demorava a abrir porque o WSL não repassava a porta 8000. Ver [[log]].
-- **Próximo passo sugerido:** o usuário olhar o app e, se aprovar, pedir o commit.
+- **Próximo passo sugerido:** testar no Chrome real quando a extensão conectar.
 
 ## Onde parou (20/11/2026)
 
