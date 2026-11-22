@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
+import { CircleNotch } from '@phosphor-icons/react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
@@ -31,21 +32,53 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean
+  /**
+   * Ação em andamento (ex.: `mutacao.isPending`): o botão fica desabilitado, anuncia `aria-busy` e o
+   * primeiro ícone vira um spinner (ou o spinner entra antes do texto, se não houver ícone). A
+   * largura não muda, então o layout não pula. Ignorado com `asChild`.
+   */
+  loading?: boolean
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, type, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button'
+  ({ className, variant, size, asChild = false, type, loading = false, disabled, children, ...props }, ref) => {
+    if (asChild) {
+      return (
+        <Slot className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props}>
+          {children}
+        </Slot>
+      )
+    }
     return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
+      <button
+        className={cn(buttonVariants({ variant, size, className }), loading && 'cursor-progress')}
         ref={ref}
-        {...(asChild ? {} : { type: type ?? 'button' })}
+        type={type ?? 'button'}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
         {...props}
-      />
+      >
+        {loading ? <ComSpinner>{children}</ComSpinner> : children}
+      </button>
     )
   },
 )
+
+/**
+ * Se o primeiro filho é um ícone (componente sem filhos, como os do Phosphor), ele vira o spinner;
+ * senão o spinner entra antes do texto. Componentes com filhos (ex.: SwapText) nunca são trocados.
+ */
+function ComSpinner({ children }: { children: React.ReactNode }) {
+  const itens = React.Children.toArray(children)
+  const spinner = <CircleNotch key="spinner" weight="bold" className="motion-safe:animate-spin" aria-hidden="true" />
+  const primeiro = itens[0]
+  const ehIcone =
+    React.isValidElement<{ children?: React.ReactNode }>(primeiro) &&
+    typeof primeiro.type !== 'string' &&
+    primeiro.type !== React.Fragment &&
+    primeiro.props.children === undefined
+  return <>{ehIcone ? [spinner, ...itens.slice(1)] : [spinner, ...itens]}</>
+}
 Button.displayName = 'Button'
 
 export { Button, buttonVariants }

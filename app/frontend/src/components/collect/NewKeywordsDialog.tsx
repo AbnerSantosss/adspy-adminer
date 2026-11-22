@@ -155,7 +155,7 @@ export function NewKeywordsDialog({ open, onOpenChange }: Props) {
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={enviando}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={!lista.length || enviando}>
+            <Button type="submit" loading={enviando} disabled={!lista.length || enviando}>
               {enviando ? 'Cadastrando…' : lista.length > 1 ? `Cadastrar ${lista.length} termos` : 'Cadastrar'}
             </Button>
           </DialogFooter>

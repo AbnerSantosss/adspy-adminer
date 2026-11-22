@@ -222,7 +222,7 @@ export function BrazilMatchPanel({
               <Button variant="outline" size="sm" disabled={salvando} onClick={comecarEdicao}>
                 Editar
               </Button>
-              <Button variant="ghost" size="sm" disabled={salvando} onClick={() => void onLimpar()}>
+              <Button variant="ghost" size="sm" loading={salvando} disabled={salvando} onClick={() => void onLimpar()}>
                 <Trash weight="duotone" />
                 Esquecer
               </Button>
@@ -258,7 +258,7 @@ export function BrazilMatchPanel({
               />
             </label>
             <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={salvando || !url.trim()}>
+              <Button type="submit" size="sm" loading={salvando} disabled={salvando || !url.trim()}>
                 {salvando ? 'Salvando…' : 'Salvar produto semelhante'}
               </Button>
               {salvo ? (

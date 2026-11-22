@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
-import { Skeleton } from '@/components/common/Skeleton'
+import { Skeleton, SkeletonInline } from '@/components/common/Skeleton'
 import { FilterPendingBar } from '@/components/feedback/FilterPending'
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
@@ -59,7 +59,7 @@ export function LinhaDoTotal({
               {total === 1 ? singular : plural}
             </>
           ) : (
-            'Carregando…'
+            <SkeletonInline className="w-28" />
           )}
         </p>
         <FilterPendingBar pending={!!pendente} />

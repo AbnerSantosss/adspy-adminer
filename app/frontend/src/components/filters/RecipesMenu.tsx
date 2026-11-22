@@ -148,7 +148,7 @@ export function RecipesMenu({ filters, onApply }: RecipesMenuProps) {
                 maxLength={80}
                 placeholder="Ex.: Vídeos longos nos EUA"
               />
-              <Button type="submit" disabled={!nomeLimpo || !temFiltro || criar.isPending}>
+              <Button type="submit" loading={criar.isPending} disabled={!nomeLimpo || !temFiltro || criar.isPending}>
                 <FloppyDisk weight="duotone" />
                 Salvar
               </Button>

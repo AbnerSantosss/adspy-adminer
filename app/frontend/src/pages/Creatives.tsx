@@ -35,6 +35,7 @@ import { ABAS_RAPIDAS, type AbaRapida } from '@/lib/selos'
 import type { SortKey } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { AnimatePresence, SkeletonSwap, Stagger } from '@/lib/motion'
+import { SkeletonInline } from '@/components/common/Skeleton'
 
 export default function Creatives() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -158,7 +159,7 @@ export default function Creatives() {
               {total === 1 ? 'criativo encontrado' : 'criativos encontrados'}
             </>
           ) : isPending ? (
-            'Carregando…'
+            <SkeletonInline className="w-40" label="Contando os criativos…" />
           ) : null}
         </p>
         {data && data.items.length > 0 ? (

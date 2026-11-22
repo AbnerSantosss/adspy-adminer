@@ -61,6 +61,9 @@ function BotoesDeAcompanhar({ a }: { a: SensitiveAdvertiser }) {
   const qc = useQueryClient()
   const mudar = useUpdatePage()
 
+  /** Só o botão que pediu este acompanhamento gira; o outro fica apenas desabilitado. */
+  const pedindo = (t: Tracking) => mudar.isPending && mudar.variables?.patch.tracking === t
+
   function gravar(tracking: Tracking) {
     mudar.mutate(
       { id: a.page.id, patch: { tracking } },
@@ -81,7 +84,7 @@ function BotoesDeAcompanhar({ a }: { a: SensitiveAdvertiser }) {
 
   if (a.tracking === 'watch') {
     return (
-      <Button variant="ghost" size="sm" disabled={mudar.isPending} onClick={() => gravar('none')}>
+      <Button variant="ghost" size="sm" loading={mudar.isPending} disabled={mudar.isPending} onClick={() => gravar('none')}>
         <EyeSlash weight="duotone" className="size-4" aria-hidden="true" />
         {mudar.isPending ? 'Salvando…' : 'Parar de acompanhar'}
       </Button>
@@ -90,14 +93,14 @@ function BotoesDeAcompanhar({ a }: { a: SensitiveAdvertiser }) {
   return (
     <>
       {a.tracking === 'auto' ? (
-        <Button variant="ghost" size="sm" disabled={mudar.isPending} onClick={() => gravar('none')}>
+        <Button variant="ghost" size="sm" loading={pedindo('none')} disabled={mudar.isPending} onClick={() => gravar('none')}>
           <EyeSlash weight="duotone" className="size-4" aria-hidden="true" />
           Parar
         </Button>
       ) : null}
-      <Button variant="outline" size="sm" disabled={mudar.isPending} onClick={() => gravar('watch')}>
+      <Button variant="outline" size="sm" loading={pedindo('watch')} disabled={mudar.isPending} onClick={() => gravar('watch')}>
         <Eye weight="duotone" className="size-4 text-primary" aria-hidden="true" />
-        {mudar.isPending ? 'Salvando…' : a.tracking === 'auto' ? 'Acompanhar de perto' : 'Acompanhar'}
+        {pedindo('watch') ? 'Salvando…' : a.tracking === 'auto' ? 'Acompanhar de perto' : 'Acompanhar'}
       </Button>
     </>
   )

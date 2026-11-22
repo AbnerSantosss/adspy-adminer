@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import { Skeleton } from '@/components/common/Skeleton'
+import { Skeleton, SkeletonBlock } from '@/components/common/Skeleton'
 import { AppLayout } from '@/components/layout/AppLayout'
 import Creatives from '@/pages/Creatives'
 import Today from '@/pages/Today'
@@ -23,11 +23,25 @@ const Sensitive = lazy(() => import('@/pages/Sensitive'))
 const Settings = lazy(() => import('@/pages/Settings'))
 const Stores = lazy(() => import('@/pages/Stores'))
 
+/**
+ * Enquanto o código da tela chega (rotas sob demanda): a mesma silhueta de uma página, com o título e
+ * a descrição do PageHeader, uma barra de filtros e a grade de cartões. Assim a troca de tela não pula.
+ */
 function Carregando() {
   return (
-    <div className="grid gap-4" role="status" aria-label="Carregando a tela">
-      <Skeleton className="h-10 w-64" />
-      <Skeleton className="h-64 w-full" />
+    <div role="status" aria-label="Carregando a tela">
+      <div className="mb-4 space-y-2">
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-4 w-full max-w-md" />
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {[28, 36, 24, 32].map((w, i) => (
+          <Skeleton key={i} className="h-9" style={{ width: `${w * 4}px` }} />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <SkeletonBlock variant="card" count={8} label="Carregando a tela" />
+      </div>
     </div>
   )
 }

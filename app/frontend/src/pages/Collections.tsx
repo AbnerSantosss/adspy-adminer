@@ -209,7 +209,7 @@ export default function Collections() {
               <Button type="button" variant="ghost" onClick={() => setNovaAberta(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={criar.isPending || nome.trim() === ''}>
+              <Button type="submit" loading={criar.isPending} disabled={criar.isPending || nome.trim() === ''}>
                 {criar.isPending ? 'Criando…' : 'Criar coleção'}
               </Button>
             </DialogFooter>
@@ -241,7 +241,7 @@ export default function Collections() {
               <Button type="button" variant="ghost" onClick={() => setEditando(null)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={renomear.isPending || nomeEditado.trim() === ''}>
+              <Button type="submit" loading={renomear.isPending} disabled={renomear.isPending || nomeEditado.trim() === ''}>
                 {renomear.isPending ? 'Salvando…' : 'Salvar nome'}
               </Button>
             </DialogFooter>

@@ -1,6 +1,6 @@
 ---
 tipo: controle
-atualizado: 2026-11-20
+atualizado: 2026-11-22
 tags: [estado, retomada, checkpoint, pendencias]
 ---
 
@@ -27,6 +27,16 @@ O app já existe em `app/`: veja [[app-construido-guia-e-arquitetura]] (como usa
 Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend]], [[plano-frontend]], [[criativos-campeoes-e-modelagem]], [[analise-critica-e-decisoes-v2]]. O [[prd-adspy-proprio]] continua como lista de requisitos; onde divergir, vale o plano v2.
 
 ---
+
+## Onde parou (22/11/2026)
+
+**22/11/2026 — CONCLUÍDO: carregamento com esqueletos e botões ocupados** ([[layout-atual]], seção 9).
+- Pedido: "skeleton onde for preciso e o loading onde fizer sentido".
+- Botões de ação mostram spinner enquanto salvam.
+- Listas, contadores e seletores mostram esqueleto no formato do conteúdo.
+- Build feito, sem commit.
+- Antes disso, no mesmo dia: o app demorava a abrir porque o WSL não repassava a porta 8000. Ver [[log]].
+- **Próximo passo sugerido:** o usuário olhar o app e, se aprovar, pedir o commit.
 
 ## Onde parou (20/11/2026)
 

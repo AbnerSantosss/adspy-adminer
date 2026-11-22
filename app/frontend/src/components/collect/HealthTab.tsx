@@ -187,7 +187,7 @@ export function HealthTab() {
               <span>
                 Coleta pausada até <strong>{formatDateTime(pausa)}</strong>.
               </span>
-              <Button size="sm" variant="outline" onClick={liberarColeta} disabled={liberar.isPending}>
+              <Button size="sm" variant="outline" onClick={liberarColeta} loading={liberar.isPending} disabled={liberar.isPending}>
                 <Play weight="duotone" />
                 Liberar agora
               </Button>
@@ -242,7 +242,7 @@ export function HealthTab() {
             variant="outline"
             size="sm"
             onClick={relerPaginas}
-            disabled={reler.isPending || !health.failed_landings}
+            loading={reler.isPending} disabled={reler.isPending || !health.failed_landings}
           >
             <ArrowClockwise weight="duotone" />
             {reler.isPending ? 'Pedindo…' : 'Reler páginas com erro'}
@@ -258,7 +258,7 @@ export function HealthTab() {
               <CardDescription>O que está esperando e o que falhou nas últimas 24 horas.</CardDescription>
             </div>
             {totalFalhas > 0 ? (
-              <Button size="sm" variant="outline" onClick={tentarTodas} disabled={repetirTodas.isPending}>
+              <Button size="sm" variant="outline" onClick={tentarTodas} loading={repetirTodas.isPending} disabled={repetirTodas.isPending}>
                 <ArrowClockwise weight="duotone" />
                 Repetir todas
               </Button>
@@ -368,7 +368,7 @@ export function HealthTab() {
             </div>
           ) : null}
           <div>
-            <Button size="sm" onClick={fazerBackup} disabled={backup.isPending}>
+            <Button size="sm" onClick={fazerBackup} loading={backup.isPending} disabled={backup.isPending}>
               <Database weight="duotone" />
               {backup.isPending ? 'Fazendo backup…' : 'Fazer backup agora'}
             </Button>

@@ -334,7 +334,7 @@ function Secao({
 
         {itens.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-          <Button onClick={aoSalvar} disabled={!mudou || temErro || salvar.isPending}>
+          <Button onClick={aoSalvar} loading={salvar.isPending} disabled={!mudou || temErro || salvar.isPending}>
             {salvar.isPending ? 'Salvando…' : 'Salvar'}
           </Button>
           <Button variant="ghost" onClick={() => setConfirmando(true)} disabled={restaurar.isPending}>
@@ -359,7 +359,7 @@ function Secao({
             <Button variant="ghost" onClick={() => setConfirmando(false)}>
               Cancelar
             </Button>
-            <Button variant="destructive" onClick={aoRestaurar} disabled={restaurar.isPending}>
+            <Button variant="destructive" onClick={aoRestaurar} loading={restaurar.isPending} disabled={restaurar.isPending}>
               {restaurar.isPending ? 'Restaurando…' : 'Restaurar padrão'}
             </Button>
           </DialogFooter>

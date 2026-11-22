@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatDateTime, formatUsd } from '@/lib/format'
 import type { Brief } from '@/lib/types'
+import { SkeletonBlock } from '@/components/common/Skeleton'
 
 interface BriefsTabProps {
   creativeId: number
@@ -96,7 +97,9 @@ export function BriefsTab({ creativeId, briefs, carregando, erro, onRetry, model
       {erro ? (
         <ErrorState message={erro.message} onRetry={onRetry} />
       ) : carregando ? (
-        <p className="text-sm text-muted-foreground">Carregando os roteiros…</p>
+        <div className="grid gap-3">
+          <SkeletonBlock variant="relatorio" count={2} label="Carregando os roteiros…" />
+        </div>
       ) : briefs.length === 0 ? (
         modelando ? null : (
           <EmptyState

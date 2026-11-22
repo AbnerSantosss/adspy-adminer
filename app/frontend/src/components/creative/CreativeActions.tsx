@@ -174,7 +174,7 @@ export function SendToPipelineButton({ creativeId, productId, className, label }
       variant="outline"
       size="sm"
       className={className}
-      disabled={pendente}
+      loading={pendente}
       onClick={() => void enviar({ creativeId, productId })}
     >
       <Flask weight="duotone" />

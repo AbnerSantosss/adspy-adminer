@@ -21,6 +21,7 @@ import {
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import { CheckPop } from '@/lib/motion'
+import { SkeletonList } from '@/components/common/Skeleton'
 
 /** Quanto tempo o check de "adicionado" fica ao lado da coleção. */
 const RECIBO_MS = 1600
@@ -121,7 +122,7 @@ export function CollectionPicker({ open, onOpenChange, creativeIds, mode, curren
 
         <div className="grid gap-3">
           {colecoes.isPending ? (
-            <p className="text-sm text-muted-foreground">Carregando as coleções…</p>
+            <SkeletonList count={4} leading label="Carregando as coleções…" />
           ) : colecoes.isError ? (
             <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
               Não consegui carregar as suas coleções. {colecoes.error.message}
@@ -183,7 +184,7 @@ export function CollectionPicker({ open, onOpenChange, creativeIds, mode, curren
               aria-label="Nome da nova coleção"
               maxLength={80}
             />
-            <Button type="submit" variant="outline" disabled={ocupado || nome.trim() === ''}>
+            <Button type="submit" variant="outline" loading={criar.isPending} disabled={ocupado || nome.trim() === ''}>
               <Plus weight="duotone" />
               Criar
             </Button>

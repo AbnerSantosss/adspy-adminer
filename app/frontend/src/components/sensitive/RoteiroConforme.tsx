@@ -10,6 +10,7 @@ import { situacaoDaTarefaIa } from '@/lib/aiTaskState'
 import { textoDoRoteiro } from '@/lib/sensitive'
 import type { AiCompliantScriptOutput } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { SkeletonBlock } from '@/components/common/Skeleton'
 
 /**
  * Roteiro em conformidade: para anúncio "não modelar", a IA escreve um anúncio novo para o mesmo
@@ -203,7 +204,7 @@ function ConteudoRoteiro({ creativeId, motivos }: { creativeId: number; motivos?
         </div>
       ) : null}
       {ai.isPending ? (
-        <p className="text-sm text-muted-foreground">Carregando…</p>
+        <SkeletonBlock variant="analise" label="Carregando o roteiro em conformidade…" />
       ) : ai.isError ? (
         <ErrorState compact error={ai.error} onRetry={() => void ai.refetch()} />
       ) : (

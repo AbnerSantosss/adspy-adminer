@@ -295,7 +295,7 @@ function FormularioDaAssinatura({
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={!pronto || salvar.isPending}>
+            <Button type="submit" loading={salvar.isPending} disabled={!pronto || salvar.isPending}>
               {salvar.isPending ? 'Salvando…' : 'Salvar'}
             </Button>
           </DialogFooter>

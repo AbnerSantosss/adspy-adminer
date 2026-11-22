@@ -259,6 +259,8 @@ function CampoNumero({
 export function PrecificacaoPanel({ productId, className }: { productId: number; className?: string }) {
   const { data, isPending, isError, error, refetch } = usePricing(productId)
   const salvar = useSavePricing(productId)
+  // "Voltar ao padrão" grava um corpo vazio: assim cada botão sabe se o pedido em andamento é dele.
+  const voltando = !!salvar.variables && Object.keys(salvar.variables).length === 0
   const simular = useSimulatePricing()
   const [form, setForm] = useState<Record<string, string>>({})
   const [erros, setErros] = useState<Record<string, string>>({})
@@ -382,14 +384,14 @@ export function PrecificacaoPanel({ productId, className }: { productId: number;
           </Collapse>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="sm" disabled={salvar.isPending || !sujo}>
+          <Button type="submit" size="sm" loading={salvar.isPending && !voltando} disabled={salvar.isPending || !sujo}>
             <FloppyDisk weight="duotone" />
-            {salvar.isPending ? 'Gravando…' : 'Gravar custos'}
+            {salvar.isPending && !voltando ? 'Gravando…' : 'Gravar custos'}
           </Button>
-          <Button type="button" variant="outline" size="sm" disabled={!sujo || simular.isPending} onClick={verSemGravar}>
+          <Button type="button" variant="outline" size="sm" loading={simular.isPending} disabled={!sujo || simular.isPending} onClick={verSemGravar}>
             {simular.isPending ? 'Calculando…' : 'Ver a conta sem gravar'}
           </Button>
-          <Button type="button" variant="ghost" size="sm" disabled={salvar.isPending || !temInformado} onClick={() => void voltarAoPadrao()}>
+          <Button type="button" variant="ghost" size="sm" loading={salvar.isPending && voltando} disabled={salvar.isPending || !temInformado} onClick={() => void voltarAoPadrao()}>
             <ArrowCounterClockwise weight="bold" />
             Voltar ao padrão
           </Button>

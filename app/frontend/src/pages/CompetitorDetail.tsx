@@ -251,7 +251,7 @@ export default function CompetitorDetail() {
             </Button>
             <Button
               variant="destructive"
-              disabled={excluir.isPending}
+              loading={excluir.isPending} disabled={excluir.isPending}
               onClick={async () => {
                 try {
                   await excluir.mutateAsync(c.id)
@@ -374,7 +374,7 @@ function PaginasDoConcorrente({ concorrenteId, paginas }: { concorrenteId: numbe
               className="min-w-[16rem] flex-1"
               aria-describedby="ajuda-nova-pagina"
             />
-            <Button type="submit" disabled={!texto.trim() || adicionar.isPending}>
+            <Button type="submit" loading={adicionar.isPending} disabled={!texto.trim() || adicionar.isPending}>
               <Plus weight="duotone" />
               {adicionar.isPending ? 'Adicionando…' : 'Adicionar'}
             </Button>
@@ -445,7 +445,7 @@ function PaginasDoConcorrente({ concorrenteId, paginas }: { concorrenteId: numbe
             </Button>
             <Button
               variant="destructive"
-              disabled={remover.isPending}
+              loading={remover.isPending} disabled={remover.isPending}
               onClick={async () => {
                 if (!paraRemover) return
                 try {

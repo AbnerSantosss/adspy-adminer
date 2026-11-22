@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react'
 import { CheckCircle, MinusCircle, Pause, WarningOctagon } from '@phosphor-icons/react'
 import { EmptyState } from '@/components/common/EmptyState'
-import { Skeleton } from '@/components/common/Skeleton'
+import { Skeleton, SkeletonInline } from '@/components/common/Skeleton'
 import { FilterPending, FilterPendingBar } from '@/components/feedback/FilterPending'
 import { ErroDaVisao, Numero } from '@/components/sensitive/Comuns'
 import { Button } from '@/components/ui/button'
@@ -170,7 +170,7 @@ export function CoberturaSensivel({ atualizar }: { atualizar: (patch: Partial<Fi
                 Coletas desde <span className="font-medium text-foreground">{formatDateTime(data.since)}</span>
               </>
             ) : (
-              'Carregando…'
+              <SkeletonInline className="w-48" />
             )}
           </p>
           <FilterPendingBar pending={isPlaceholderData} />

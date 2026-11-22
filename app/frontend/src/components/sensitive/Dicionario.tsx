@@ -316,7 +316,7 @@ function Topo({
         )}
       </div>
       <div className="grid justify-items-start gap-1 sm:justify-items-end">
-        <Button variant="outline" size="sm" onClick={() => setConfirmar(true)} disabled={reclassificar.isPending}>
+        <Button variant="outline" size="sm" onClick={() => setConfirmar(true)} loading={reclassificar.isPending} disabled={reclassificar.isPending}>
           <ArrowsClockwise weight="bold" className="size-4" aria-hidden="true" />
           Reclassificar tudo
         </Button>
@@ -715,7 +715,7 @@ function FormularioTermo({
         <Button type="button" variant="ghost" onClick={onFechar}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={mutacao.isPending}>
+        <Button type="submit" loading={mutacao.isPending} disabled={mutacao.isPending}>
           {mutacao.isPending ? 'Salvando…' : editando ? 'Salvar' : 'Criar termo'}
         </Button>
       </DialogFooter>
@@ -1131,7 +1131,7 @@ function FormularioAceite({
         <Button type="button" variant="ghost" onClick={onFechar}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={aceitar.isPending}>
+        <Button type="submit" loading={aceitar.isPending} disabled={aceitar.isPending}>
           {aceitar.isPending ? 'Aceitando…' : 'Aceitar'}
         </Button>
       </DialogFooter>
@@ -1328,7 +1328,7 @@ function AbaTestar() {
         </div>
         <ErroDoFormulario error={testar.error} padrao="Não consegui testar o texto. Tente de novo." />
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={!texto.trim() || testar.isPending}>
+          <Button type="submit" loading={testar.isPending} disabled={!texto.trim() || testar.isPending}>
             <Flask weight="bold" className="size-4" aria-hidden="true" />
             {testar.isPending ? 'Testando…' : 'Testar'}
           </Button>

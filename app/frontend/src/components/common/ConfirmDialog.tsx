@@ -42,7 +42,7 @@ export function ConfirmDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm} disabled={pending}>
+          <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm} loading={pending} disabled={pending}>
             {pending ? 'Aguarde…' : confirmLabel}
           </Button>
         </DialogFooter>

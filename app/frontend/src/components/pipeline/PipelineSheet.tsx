@@ -161,6 +161,7 @@ function Conteudo({ card, onClose }: { card: PipelineCard; onClose: () => void }
         <div className="flex items-center gap-2">
           <Button
             size="sm"
+            loading={atualizar.isPending && atualizar.variables?.patch.notes !== undefined}
             disabled={!notaMudou || atualizar.isPending}
             onClick={() => void gravar({ notes: nota.trim() }, 'Anotação salva.')}
           >

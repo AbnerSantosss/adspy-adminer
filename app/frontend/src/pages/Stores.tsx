@@ -125,7 +125,7 @@ function Linha({ loja, aoSeguir, seguindo }: { loja: StoreItem; aoSeguir: () => 
             </Link>
           </Button>
         ) : (
-          <Button variant="outline" size="sm" onClick={aoSeguir} disabled={seguindo}>
+          <Button variant="outline" size="sm" onClick={aoSeguir} loading={seguindo} disabled={seguindo}>
             <Eye weight="duotone" />
             {seguindo ? 'Salvando…' : 'Acompanhar'}
           </Button>

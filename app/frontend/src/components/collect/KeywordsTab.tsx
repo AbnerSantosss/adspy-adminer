@@ -205,7 +205,7 @@ export function KeywordsTab() {
             <Button variant="ghost" onClick={() => setParaExcluir(null)}>
               Cancelar
             </Button>
-            <Button variant="destructive" onClick={confirmarExclusao} disabled={excluir.isPending}>
+            <Button variant="destructive" onClick={confirmarExclusao} loading={excluir.isPending} disabled={excluir.isPending}>
               {excluir.isPending ? 'Excluindo…' : 'Excluir'}
             </Button>
           </DialogFooter>

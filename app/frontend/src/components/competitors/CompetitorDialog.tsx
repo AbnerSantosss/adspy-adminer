@@ -75,7 +75,7 @@ function Formulario({ title, confirmLabel, initial, pending, onSubmit, onOpenCha
         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={!valido || pending}>
+        <Button type="submit" loading={pending} disabled={!valido || pending}>
           {pending ? 'Salvando…' : confirmLabel}
         </Button>
       </DialogFooter>

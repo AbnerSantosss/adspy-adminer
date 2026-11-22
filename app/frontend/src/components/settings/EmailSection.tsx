@@ -78,7 +78,7 @@ export function EmailSection() {
           {ligado ? '' : ' Enquanto o envio estiver desligado, o resumo é salvo em um arquivo no seu computador.'}
         </p>
         <div>
-          <Button variant="outline" onClick={enviarTeste} disabled={teste.isPending}>
+          <Button variant="outline" onClick={enviarTeste} loading={teste.isPending} disabled={teste.isPending}>
             <PaperPlaneTilt weight="duotone" />
             {teste.isPending ? 'Enviando…' : 'Enviar teste'}
           </Button>

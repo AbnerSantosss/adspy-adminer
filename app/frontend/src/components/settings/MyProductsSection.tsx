@@ -24,6 +24,7 @@ import {
 import { ApiError } from '@/lib/api'
 import { limparProduto, PRODUTO_VAZIO, produtoParaFormulario } from '@/lib/myProducts'
 import type { MyProduct, MyProductInput } from '@/lib/types'
+import { SkeletonList } from '@/components/common/Skeleton'
 
 function mensagem(err: unknown) {
   return err instanceof ApiError ? err.detail : 'Não consegui salvar a mudança. Tente de novo.'
@@ -100,7 +101,7 @@ export function MyProductsSection() {
         {isError ? (
           <ErrorState message={error.message} onRetry={() => refetch()} />
         ) : isPending ? (
-          <p className="text-sm text-muted-foreground">Carregando os produtos…</p>
+          <SkeletonList count={3} twoLines trailing className="gap-0 divide-y rounded-lg border" label="Carregando os produtos…" />
         ) : lista.length === 0 ? (
           <EmptyState
             icon={Package}
@@ -150,7 +151,7 @@ export function MyProductsSection() {
             <Button variant="ghost" onClick={() => setEditando(null)}>
               Cancelar
             </Button>
-            <Button onClick={salvar} disabled={salvando || !limpo.name}>
+            <Button onClick={salvar} loading={salvando} disabled={salvando || !limpo.name}>
               {salvando ? 'Salvando…' : 'Salvar produto'}
             </Button>
           </DialogFooter>

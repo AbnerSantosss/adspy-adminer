@@ -313,7 +313,7 @@ export default function CreativeDetail() {
           </Link>
         ))}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Button variant="outline" size="sm" onClick={exportarFicha} disabled={exportar.isPending}>
+          <Button variant="outline" size="sm" onClick={exportarFicha} loading={exportar.isPending} disabled={exportar.isPending}>
             <Export weight="duotone" />
             {exportar.isPending ? 'Exportando…' : 'Exportar ficha'}
           </Button>

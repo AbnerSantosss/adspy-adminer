@@ -6,6 +6,7 @@ import { GrowBar, staggerDelay } from '@/lib/motion'
 import { CONFIANCA, temDecomposicao } from '@/lib/selos'
 import type { Confidence, ScoreBreakdownData } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { Skeleton } from '@/components/common/Skeleton'
 
 interface ScoreBreakdownProps {
   breakdown: ScoreBreakdownData | null | undefined
@@ -189,7 +190,18 @@ function JanelaDaNota({ creativeId, breakdown, score, confidence, aberto, onAber
       </TooltipTrigger>
       <TooltipContent className="w-72 max-w-[90vw] px-3 py-2.5" side="bottom" align="start">
         {precisaBuscar && detalhe.isPending ? (
-          <p className="text-muted-foreground">Carregando a decomposição…</p>
+          <div className="grid gap-3" role="status" aria-label="Carregando a decomposição…">
+            <Skeleton className="h-5 w-28" />
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="grid gap-1.5">
+                <div className="flex justify-between gap-4">
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-3 w-8" />
+                </div>
+                <Skeleton className="h-1.5 w-full rounded-full" />
+              </div>
+            ))}
+          </div>
         ) : (
           <ScoreBreakdown breakdown={efetivo} score={score} confidence={confidence} />
         )}

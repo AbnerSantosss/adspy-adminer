@@ -13,6 +13,7 @@ import { languageName } from '@/lib/format'
 import { capitalizar } from '@/lib/sensitive'
 import type { AiTranslateOutput } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { SkeletonBlock } from '@/components/common/Skeleton'
 
 const ETAPAS = [
   { key: 'ler', label: 'Ler o anúncio', frases: ['Lendo a copy e a transcrição…'] },
@@ -141,7 +142,7 @@ export function TraduzirAdaptar({
           {motivosBloqueio ? (
             <AvisoNaoModelar creativeId={creativeId} motivos={motivosBloqueio} />
           ) : ai.isPending ? (
-            <p className="text-sm text-muted-foreground">Carregando…</p>
+            <SkeletonBlock variant="analise" label="Carregando a tradução…" />
           ) : ai.isError ? (
             <ErrorState compact error={ai.error} onRetry={() => void ai.refetch()} />
           ) : (

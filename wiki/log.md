@@ -823,3 +823,24 @@ Gravado em: 2026-10-11 10:05
   - `MinerusAds.exe` com 8,3 MB, testado numa pasta temporária, e a escolha da pasta conferida em 4 casos;
   - wiki com 0 links quebrados e 0 páginas órfãs.
   - Commit `21ce665` enviado ao GitHub, depois de conferir que o repositório continua privado.
+
+## [2026-11-22] ops | App demorando para abrir: porta 8000 sem repasse do WSL
+- **Pedido:** "quero que execute o programa esta demorando muito, tem algo de errado?"
+- **Causa:** os contêineres subiram e a API respondia dentro do WSL (200), mas o repasse de portas do WSL para o Windows (`wslrelay`) não pegou a `127.0.0.1:8000`. Ele repassava as outras portas, inclusive a 5455 do banco. O `abrir.cmd` ficava preso no laço "Esperando o app responder...". A porta estava livre no Windows (sem reserva, `portproxy` ou `http.sys`).
+- **Correção:** `docker compose stop api`, esperar ~10 s e `docker compose start api`. Recriar o contêiner direto não bastou; foi preciso esperar o repasse soltar a porta.
+- **Entregue:** app no ar em http://127.0.0.1:8000, banco na migração 0006 (head). Nenhum código mudou.
+
+## [2026-11-22] app | Esqueletos e botões com carregamento
+- **Pedido:** "precisamos adicionar efeitos de carregamento, vamos utilizar uma tecnica do UX chamada skeleton onde for preciso e o loading onde fizer sentido".
+- **Feito:**
+  - Prop `loading` no `Button`: spinner, `aria-busy` e botão desabilitado, aplicada em cerca de 45 botões de ação em 30 arquivos.
+  - Nos botões que dividem a mesma mutação, só gira o que foi clicado.
+  - Esqueletos novos (`SkeletonInline`, `SkeletonList`) no lugar de 10 textos "Carregando…".
+  - Silhueta de página na troca de tela.
+  - Detalhes em [[layout-atual]], seção 9.
+- **Achado no caminho:** cinco arquivos `.tsx` tinham perdido o CRLF nas edições. Voltaram ao fim de linha original.
+- **Entregue:**
+  - `tsc` ok e lint com 0 erros;
+  - `npm run build` feito: a API já serve a versão nova em http://127.0.0.1:8000;
+  - conferido no Chromium headless (desktop e celular, API atrasada) e o spinner do botão com o POST cancelado.
+  - Sem commit.

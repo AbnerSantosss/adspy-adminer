@@ -226,7 +226,7 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
                 ))}
               </datalist>
             ) : null}
-            <Button variant="outline" onClick={() => void aoSalvarModelo()} disabled={!modeloMudou || ocupado}>
+            <Button variant="outline" onClick={() => void aoSalvarModelo()} loading={configurar.isPending && configurar.variables?.model !== undefined} disabled={!modeloMudou || ocupado}>
               <FloppyDisk weight="duotone" />
               Usar este modelo
             </Button>
@@ -281,7 +281,7 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
               inputMode="url"
               className="max-w-md flex-1"
             />
-            <Button variant="outline" onClick={() => void aoSalvarEndereco()} disabled={!enderecoMudou || ocupado}>
+            <Button variant="outline" onClick={() => void aoSalvarEndereco()} loading={configurar.isPending && configurar.variables?.base_url !== undefined} disabled={!enderecoMudou || ocupado}>
               <FloppyDisk weight="duotone" />
               Salvar endereço
             </Button>
@@ -349,7 +349,7 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
                     {mostrar ? <EyeSlash weight="duotone" className="size-4" /> : <Eye weight="duotone" className="size-4" />}
                   </button>
                 </div>
-                <Button onClick={aoSalvarChave} disabled={!digitada || ocupado}>
+                <Button onClick={aoSalvarChave} loading={salvar.isPending} disabled={!digitada || ocupado}>
                   <FloppyDisk weight="duotone" />
                   {salvar.isPending ? 'Salvando…' : 'Salvar chave'}
                 </Button>
@@ -374,6 +374,7 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
         <Button
           variant="outline"
           onClick={aoTestar}
+          loading={testar.isPending}
           disabled={ocupado || (usaChave && !digitada && !temChave)}
           title={digitada ? 'Testa a chave digitada, sem gravar' : 'Testa a conexão com o que está gravado'}
         >
@@ -387,7 +388,7 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
           </Button>
         ) : null}
         {fornecedor?.source === 'app' ? (
-          <Button variant="ghost" onClick={aoRemover} disabled={ocupado}>
+          <Button variant="ghost" onClick={aoRemover} loading={remover.isPending} disabled={ocupado}>
             <Trash weight="duotone" />
             {remover.isPending ? 'Removendo…' : 'Remover chave'}
           </Button>

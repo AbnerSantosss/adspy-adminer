@@ -188,3 +188,27 @@ Feita por um orquestrador em Fable 5.1 com um executor em Opus 5.5. Conferida co
 - **Vídeo sem áudio:** a aba Transcrição mostra "Vídeo sem áudio" quando o backend marca `no_audio` (veja [[log]], entrada de 11/10 sobre transcrição).
 - **Erro corrigido no caminho:** resumo da página de venda (`LandingSummary.tsx`) quebrava em um caso de dado ausente.
 - **Não conferido:** Firefox e Safari reais (só os motores do Playwright); a animação dos pontos do banner em movimento.
+
+## 9. Carregamento: esqueletos e botões ocupados (22/11/2026)
+
+Regra: **esqueleto** onde chegam dados com forma conhecida (lista, cartão, contador, seletor); **spinner no botão** onde o usuário disparou uma ação e espera a resposta. Nada de barra global de carregamento, porque as consultas que se repetem sozinhas (tarefas a cada 5 s, saúde da coleta) fariam a barra piscar o tempo todo.
+
+- **Botão ocupado:** `components/ui/button.tsx` ganhou a prop `loading`. Com ela o botão fica desabilitado, marca `aria-busy`, mostra o cursor de espera e troca o primeiro ícone por um spinner (`CircleNotch`); sem ícone, o spinner entra antes do texto. Aplicado em cerca de 45 botões de ação (salvar, criar, testar chave, remover, mandar para a esteira, confirmar diálogos...).
+  - Quando uma mutação é usada por mais de um botão, só gira o botão que a disparou (`mutation.variables`): Acompanhar/Parar (anunciantes sensíveis), Gravar custos/Voltar ao padrão (precificação), modelo/endereço da IA, remover item da coleção e anotação da esteira.
+  - O botão que só abre um diálogo de confirmação não gira; quem gira é o botão do diálogo.
+  - Seletores (`Select`) e interruptores continuam só desabilitados durante a ação.
+- **Esqueletos novos** em `components/common/Skeleton.tsx`: `SkeletonInline` (dentro de um texto, como o contador "85.981 criativos encontrados") e `SkeletonList` (lista de escolha ou de cadastro).
+- **Trocas de "Carregando…" por esqueleto:**
+  - roteiros da aba Roteiros (`relatorio`);
+  - escolha de coleção (`SkeletonList` com ícone);
+  - decomposição da nota (barras);
+  - tradução e roteiro em conformidade (`analise`);
+  - Meus produtos (`SkeletonList` com botão);
+  - contadores da Biblioteca, dos nichos sensíveis e da cobertura;
+  - seletor de produto do diálogo de roteiro. Antes, enquanto carregava, ele dizia "Você ainda não cadastrou nenhum produto".
+- **Troca de tela** (`App.tsx`, `Carregando`): a silhueta da página, com título, descrição, barra de filtros e grade de 8 cartões.
+- **Conferido:**
+  - Chromium headless (Playwright) com a API atrasada em 6 s, em `/criativos`, `/config` e `/produtos`, no desktop (1366 px) e no celular (390 px);
+  - spinner de "Criar" coleção, com o POST segurado e cancelado, sem gravar nada;
+  - 0 erros no console, `tsc` ok e lint com 0 erros (os 16 avisos `react-refresh` já existiam).
+- **Não conferido:** o Chrome real, porque a extensão não conectou.

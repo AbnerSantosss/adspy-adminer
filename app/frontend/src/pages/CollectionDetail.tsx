@@ -144,7 +144,7 @@ export default function CollectionDetail() {
         title={data.name}
         description={`${formatNumber(itens.length)} ${itens.length === 1 ? 'criativo' : 'criativos'} nesta coleção.`}
         actions={
-          <Button variant="outline" onClick={exportarColecao} disabled={exportar.isPending || itens.length === 0}>
+          <Button variant="outline" onClick={exportarColecao} loading={exportar.isPending} disabled={exportar.isPending || itens.length === 0}>
             <Export weight="duotone" />
             {exportar.isPending ? 'Exportando…' : 'Exportar coleção'}
           </Button>
@@ -173,6 +173,7 @@ export default function CollectionDetail() {
                 variant="ghost"
                 size="sm"
                 className="justify-self-start"
+                loading={remover.isPending && remover.variables?.creativeId === item.creative.id}
                 disabled={remover.isPending}
                 onClick={() => tirar(item)}
               >

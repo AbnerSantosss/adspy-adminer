@@ -9,6 +9,51 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return <div aria-hidden="true" className={cn('esqueleto rounded-md', className)} {...props} />
 }
 
+/**
+ * Esqueleto em linha, para dentro de um texto (ex.: o contador "1.234 criativos encontrados"). É um
+ * `span`, então pode ficar dentro de `<p>`; o leitor de tela ouve o `label`.
+ */
+export function SkeletonInline({ className, label = 'Carregando…' }: { className?: string; label?: string }) {
+  return (
+    <>
+      <span aria-hidden="true" className={cn('esqueleto inline-block h-[1em] w-32 rounded align-[-0.15em]', className)} />
+      <span className="sr-only">{label}</span>
+    </>
+  )
+}
+
+interface SkeletonListProps {
+  /** Quantas linhas. Padrão 4. */
+  count?: number
+  /** Linha com ícone/caixa à esquerda (lista de escolha). */
+  leading?: boolean
+  /** Linha com uma segunda linha de texto menor (título + detalhe). */
+  twoLines?: boolean
+  /** Linha com um botão à direita (ex.: Editar). */
+  trailing?: boolean
+  className?: string
+  label?: string
+}
+
+/** Lista simples (escolha de coleção, cadastro de produtos...): linhas com a mesma altura das reais. */
+export function SkeletonList({ count = 4, leading, twoLines, trailing, className, label = 'Carregando…' }: SkeletonListProps) {
+  const larguras = ['w-2/3', 'w-1/2', 'w-3/5', 'w-2/5', 'w-1/2', 'w-3/4']
+  return (
+    <div role="status" aria-label={label} className={cn('grid gap-1', className)}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 px-2 py-2.5">
+          {leading ? <Skeleton className="size-4 shrink-0 rounded" /> : null}
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Skeleton className={cn('h-4', larguras[i % larguras.length])} />
+            {twoLines ? <Skeleton className="h-3 w-1/3" /> : null}
+          </div>
+          {trailing ? <Skeleton className="h-9 w-20 shrink-0" /> : <Skeleton className="h-3 w-14 shrink-0" />}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export type SkeletonVariant = 'card' | 'video' | 'produto' | 'grafico' | 'relatorio' | 'analise' | 'linha-tabela'
 
 interface SkeletonBlockProps {

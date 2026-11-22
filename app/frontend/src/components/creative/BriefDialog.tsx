@@ -15,6 +15,7 @@ import { Select } from '@/components/ui/select'
 import { MyProductFields } from '@/components/myproducts/MyProductFields'
 import { AvisoNaoModelar } from '@/components/sensitive/RoteiroConforme'
 import { useMyProducts } from '@/hooks/useMyProducts'
+import { Skeleton } from '@/components/common/Skeleton'
 import { limparProduto, PRODUTO_VAZIO } from '@/lib/myProducts'
 import type { PedidoDeRoteiro } from '@/hooks/useCreativeAi'
 import type { MyProductInput } from '@/lib/types'
@@ -45,7 +46,7 @@ export function BriefDialog({
   onConfirm,
   naoModelar,
 }: BriefDialogProps) {
-  const { data: produtos } = useMyProducts()
+  const { data: produtos, isPending: carregandoProdutos } = useMyProducts()
   const [escolha, setEscolha] = useState<string>(NOVO)
   const [form, setForm] = useState<MyProductInput>(PRODUTO_VAZIO)
   const [salvar, setSalvar] = useState(false)
@@ -109,7 +110,12 @@ export function BriefDialog({
             ) : null}
 
             <div className="grid gap-4">
-              {lista.length > 0 ? (
+              {carregandoProdutos ? (
+                <div className="grid gap-1.5" role="status" aria-label="Carregando os seus produtos…">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : lista.length > 0 ? (
                 <div className="grid gap-1.5">
                   <label htmlFor="brief-produto" className="text-sm font-medium">
                     Qual produto?

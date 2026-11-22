@@ -189,7 +189,7 @@ function Gasto({ data }: { data: AiKeyStatus }) {
             aria-describedby="ai-teto-ajuda"
             className="max-w-40"
           />
-          <Button variant="outline" onClick={() => void aoSalvar()} disabled={!mudou || salvar.isPending}>
+          <Button variant="outline" onClick={() => void aoSalvar()} loading={salvar.isPending} disabled={!mudou || salvar.isPending}>
             <FloppyDisk weight="duotone" />
             {salvar.isPending ? 'Salvando…' : 'Salvar teto'}
           </Button>
