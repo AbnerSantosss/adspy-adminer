@@ -212,3 +212,7 @@ Regra: **esqueleto** onde chegam dados com forma conhecida (lista, cartão, cont
   - spinner de "Criar" coleção, com o POST segurado e cancelado, sem gravar nada;
   - 0 erros no console, `tsc` ok e lint com 0 erros (os 16 avisos `react-refresh` já existiam).
 - **Não conferido:** o Chrome real, porque a extensão não conectou.
+
+## 10. Banner por tela, vidro fosco e seções (29/11/2026)
+
+O cabeçalho de página e o fundo das seções mudaram em 29/11/2026: foto realista de canto a canto em cada tela, título e botões num painel de vidro fosco, seções com fundo minimalista e slides novos na Visão geral. Detalhes, arquivos e custos em [[identidade-visual-minerus]], seção 9.

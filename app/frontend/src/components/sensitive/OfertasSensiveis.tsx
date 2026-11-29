@@ -6,7 +6,8 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { Pagination } from '@/components/common/Pagination'
 import { CreativeThumb } from '@/components/creative/CreativeThumb'
 import { FilterPending } from '@/components/feedback/FilterPending'
-import { EsqueletoDeLinhas, ErroDaVisao, Etiqueta, LinhaDoTotal, Numero } from '@/components/sensitive/Comuns'
+import { Secao } from '@/components/layout/Secao'
+import { EsqueletoDeLinhas, ErroDaVisao, Etiqueta, Numero } from '@/components/sensitive/Comuns'
 import { SeloNaoModelar } from '@/components/sensitive/SensitiveBits'
 import { Button } from '@/components/ui/button'
 import { useSensitiveOffers } from '@/hooks/useSensitive'
@@ -182,9 +183,20 @@ export function OfertasSensiveis({
   )
 
   return (
-    <div className="min-w-0">
-      <LinhaDoTotal total={data?.total} singular="oferta" plural="ofertas" pendente={isPlaceholderData} />
-
+    <Secao
+      tom="faixa"
+      className="min-w-0"
+      titulo="Ofertas"
+      descricao="Os criativos filtrados, juntos por produto ou pela página de venda."
+      icone={<Package weight="duotone" size={18} />}
+      contagem={
+        data ? (
+          <span className={isPlaceholderData ? 'opacity-60' : undefined}>
+            {formatNumber(data.total)} {data.total === 1 ? 'oferta' : 'ofertas'}
+          </span>
+        ) : undefined
+      }
+    >
       <SkeletonSwap loading={isPending} skeleton={<EsqueletoDeLinhas count={6} rotulo="Carregando as ofertas…" />}>
         {() =>
           isError ? (
@@ -227,6 +239,6 @@ export function OfertasSensiveis({
           )
         }
       </SkeletonSwap>
-    </div>
+    </Secao>
   )
 }

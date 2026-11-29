@@ -12,6 +12,8 @@ export interface ModelableParams {
   q?: string
   minDays?: number
   minScore?: number
+  /** Só o que a coleta viu nos últimos N dias (padrão 7); 0 = inclui os não confirmados. */
+  seenDays?: number
   ready?: boolean
   /** Vazio = esconde os "não modelar". */
   verdict?: ModelableVerdictFilter
@@ -28,6 +30,7 @@ export function useModelable(p: ModelableParams) {
     q: p.q || undefined,
     min_days: p.minDays || undefined,
     min_score: p.minScore || undefined,
+    seen_days: p.seenDays ?? 7,
     ready: p.ready ? 'true' : undefined,
     verdict: p.verdict || undefined,
     sort: p.sort ?? 'modeling',

@@ -20,6 +20,7 @@ import { FilterPending } from '@/components/feedback/FilterPending'
 import { NumberField } from '@/components/filters/FilterBar'
 import { MarketSelect } from '@/components/layout/MarketSelect'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Secao } from '@/components/layout/Secao'
 import { CategorySelect } from '@/components/opportunity/CategorySelect'
 import { RecommendedCard, RecommendedCardSkeleton } from '@/components/opportunity/RecommendedCard'
 import { Button } from '@/components/ui/button'
@@ -286,7 +287,7 @@ const RESUMO: { key: VerdictKey; rotulo: string; tom: string; Icone: typeof Chec
   { key: 'descartar', rotulo: 'não recomendados', tom: 'text-danger', Icone: XCircle },
 ]
 
-/** Topo da lista: total e quantos caem em cada veredito. */
+/** Logo abaixo do cabeçalho da seção: quantos caem em cada veredito (o total fica na contagem da seção). */
 function ResumoDosVereditos({
   total,
   contagem,
@@ -299,12 +300,8 @@ function ResumoDosVereditos({
   carregando: boolean
 }) {
   return (
-    <div className="mb-3 grid gap-1" aria-live="polite">
+    <div className="mb-4 grid gap-1" aria-live="polite">
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-        <span>
-          <span className="text-lg font-semibold tabular-nums">{formatNumber(total)}</span>{' '}
-          <span className="text-muted-foreground">{total === 1 ? 'produto recomendado' : 'produtos recomendados'}</span>
-        </span>
         {contagem
           ? RESUMO.map(({ key, rotulo, tom, Icone }) => (
               <span key={key} className="inline-flex items-center gap-1">
@@ -386,195 +383,212 @@ export default function Recommended() {
         description="Produtos com nota de oportunidade alta, criativo bom e chance de funcionar no Brasil. Abra um para ver a conta de preço, o veredito e o resumo."
       />
 
-      <div className="filter-panel mb-4 flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
-        <div className="filter-primary">
-          <Busca valor={filters.q} onChange={(q) => atualizar({ q })} />
-          <MarketSelect />
-          <CategorySelect value={filters.category} onChange={(v) => atualizar({ category: v })} />
-          <Select
-            aria-label="Nota mínima"
-            value={String(filters.minOpportunity)}
-            onChange={(e) => atualizar({ minOpportunity: Number(e.target.value) })}
-          >
-            {NOTA_MINIMA_OPCOES.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-          <Button variant="outline" onClick={() => setPainel(true)} aria-haspopup="dialog">
-            <SlidersHorizontal weight="duotone" />
-            Mais filtros
-            {mais > 0 ? (
-              <span className="rounded bg-primary/10 px-1.5 text-xs font-semibold tabular-nums text-primary">{mais}</span>
-            ) : null}
-          </Button>
-        </div>
-        <ProntoParaOBrasil ativo={filters.readyBr} onChange={(v) => atualizar({ readyBr: v })} />
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-sm text-muted-foreground">Nichos prioritários:</span>
-          {PRIORITARIAS.map((c) => {
-            const ativo = filters.category === c.key
-            return (
-              <button
-                key={c.key}
-                type="button"
-                aria-pressed={ativo}
-                onClick={() => atualizar({ category: ativo ? '' : c.key })}
-                className={cn(
-                  'inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-sm transition-colors duration-rapida ease-saida focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  ativo ? 'border-primary bg-primary/10 font-medium text-primary' : 'hover:border-primary/50',
-                )}
+      <div className="pilha-de-secoes">
+        <Secao tom="filtros" compacta aria-label="Busca e filtros dos recomendados">
+          <div className="filter-panel flex min-w-0 flex-col gap-3">
+            <div className="filter-primary">
+              <Busca valor={filters.q} onChange={(q) => atualizar({ q })} />
+              <MarketSelect />
+              <CategorySelect value={filters.category} onChange={(v) => atualizar({ category: v })} />
+              <Select
+                aria-label="Nota mínima"
+                value={String(filters.minOpportunity)}
+                onChange={(e) => atualizar({ minOpportunity: Number(e.target.value) })}
               >
-                <Star weight={ativo ? 'fill' : 'regular'} className="size-3.5" aria-hidden="true" />
-                {c.label}
-              </button>
-            )
-          })}
-          {activeRecommendedFilterCount(filters) > 0 ? (
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={limpar}>
-              <X weight="bold" />
-              Limpar filtros
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      <MaisFiltros aberto={painel} onAberto={setPainel} filters={filters} onChange={atualizar} onClear={limpar} />
-
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        {data && !isError ? (
-          <ResumoDosVereditos
-            total={data.total}
-            contagem={contagem}
-            amostra={AMOSTRA_DO_RESUMO}
-            carregando={resumo.isPending || resumo.isPlaceholderData}
-          />
-        ) : (
-          <p className="mb-3 text-sm text-muted-foreground">{isPending ? 'Carregando…' : null}</p>
-        )}
-        <label className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
-          Ordenar por
-          <Select
-            aria-label="Ordenar por"
-            value={filters.sort}
-            onChange={(e) => atualizar({ sort: e.target.value as RecommendedSortKey })}
-          >
-            {RECOMMENDED_SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
-
-      {nadaPassaDeModelar && data && data.items.length > 0 ? (
-        <div role="status" className="mb-4 flex items-start gap-2 rounded-lg border bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
-          <Info weight="duotone" className="mt-0.5 size-4 shrink-0" />
-          <p>
-            Nenhum produto passou de {LIMITES_OPORTUNIDADE.modelar} ainda, a nota que pede para modelar. É normal no começo: a
-            nota sobe quando o sistema vê o mesmo anúncio rodando por mais dias.
-          </p>
-        </div>
-      ) : null}
-
-      <SkeletonSwap
-        loading={isPending}
-        skeleton={
-          <Grade>
-            {Array.from({ length: 8 }, (_, i) => (
-              <RecommendedCardSkeleton key={i} />
-            ))}
-            <span className="sr-only" role="status">
-              Carregando os recomendados…
-            </span>
-          </Grade>
-        }
-      >
-        {() =>
-          isError ? (
-            <ErrorState
-              error={error}
-              message={
-                semRota
-                  ? 'A lista de recomendados ainda não existe no servidor. Atualize o servidor e tente de novo.'
-                  : undefined
-              }
-              onRetry={() => void refetch()}
-              action={
-                <Button variant="outline" asChild>
-                  <Link to="/produtos">Ver os produtos quentes</Link>
+                {NOTA_MINIMA_OPCOES.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+              <Button variant="outline" onClick={() => setPainel(true)} aria-haspopup="dialog">
+                <SlidersHorizontal weight="duotone" />
+                Mais filtros
+                {mais > 0 ? (
+                  <span className="rounded bg-primary/10 px-1.5 text-xs font-semibold tabular-nums text-primary">{mais}</span>
+                ) : null}
+              </Button>
+            </div>
+            <ProntoParaOBrasil ativo={filters.readyBr} onChange={(v) => atualizar({ readyBr: v })} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-sm text-muted-foreground">Nichos prioritários:</span>
+              {PRIORITARIAS.map((c) => {
+                const ativo = filters.category === c.key
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    aria-pressed={ativo}
+                    onClick={() => atualizar({ category: ativo ? '' : c.key })}
+                    className={cn(
+                      'inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-sm transition-colors duration-rapida ease-saida focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      ativo ? 'border-primary bg-primary/10 font-medium text-primary' : 'hover:border-primary/50',
+                    )}
+                  >
+                    <Star weight={ativo ? 'fill' : 'regular'} className="size-3.5" aria-hidden="true" />
+                    {c.label}
+                  </button>
+                )
+              })}
+              {activeRecommendedFilterCount(filters) > 0 ? (
+                <Button variant="ghost" size="sm" className="ml-auto" onClick={limpar}>
+                  <X weight="bold" />
+                  Limpar filtros
                 </Button>
-              }
+              ) : null}
+            </div>
+          </div>
+        </Secao>
+
+        <MaisFiltros aberto={painel} onAberto={setPainel} filters={filters} onChange={atualizar} onClear={limpar} />
+
+        <Secao
+          tom="positivo"
+          titulo="Recomendados para modelar"
+          icone={<CheckCircle weight="duotone" size={18} />}
+          contagem={
+            data && !isError ? (
+              <span aria-live="polite">
+                {formatNumber(data.total)} {data.total === 1 ? 'produto recomendado' : 'produtos recomendados'}
+              </span>
+            ) : isPending ? (
+              <span aria-live="polite">Carregando…</span>
+            ) : undefined
+          }
+          acao={
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              Ordenar por
+              <Select
+                aria-label="Ordenar por"
+                value={filters.sort}
+                onChange={(e) => atualizar({ sort: e.target.value as RecommendedSortKey })}
+              >
+                {RECOMMENDED_SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          }
+        >
+          {data && !isError ? (
+            <ResumoDosVereditos
+              total={data.total}
+              contagem={contagem}
+              amostra={AMOSTRA_DO_RESUMO}
+              carregando={resumo.isPending || resumo.isPlaceholderData}
             />
-          ) : !data ? null : data.items.length === 0 ? (
-            temFiltro ? (
-              <EmptyState
-                icon={FunnelX}
-                title="Nenhum recomendado com esses filtros"
-                description="Tente tirar algum filtro, baixar a nota mínima ou escolher outro país no topo."
-                action={
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {filters.readyBr ? (
-                      <Button variant="outline" onClick={() => atualizar({ readyBr: false })}>
-                        Desligar o Pronto para o Brasil
-                      </Button>
-                    ) : null}
-                    {filters.minOpportunity > 40 && !filters.readyBr ? (
-                      <Button variant="outline" onClick={() => atualizar({ minOpportunity: 40 })}>
-                        Baixar a nota mínima para 40
-                      </Button>
-                    ) : null}
-                    <Button variant="outline" onClick={limpar}>
-                      Limpar filtros
-                    </Button>
-                  </div>
-                }
-              />
-            ) : (
-              <EmptyState
-                icon={Target}
-                title="Ainda nenhum produto bom o bastante"
-                description={`Recomendado é o produto com nota de pelo menos ${filters.minOpportunity}, criativo aprovado e fora dos nichos de ruído. Hoje nenhum passa disso.`}
-                steps={[
-                  'Deixe a coleta rodar por alguns dias: a nota sobe quando o mesmo anúncio continua no ar.',
-                  'Peça para ler as páginas de venda: preço e prova de venda também contam.',
-                  'Enquanto isso, veja a lista com nota mínima mais baixa.',
-                ]}
-                hint={`Hoje nenhum produto passa de ${LIMITES_OPORTUNIDADE.modelar}, a nota que pede para modelar. Isso é esperado nas primeiras semanas.`}
-                action={
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <Button onClick={() => atualizar({ minOpportunity: 40 })}>Ver a partir de 40</Button>
+          ) : null}
+
+          {nadaPassaDeModelar && data && data.items.length > 0 ? (
+            <div role="status" className="mb-4 flex items-start gap-2 rounded-lg border bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
+              <Info weight="duotone" className="mt-0.5 size-4 shrink-0" />
+              <p>
+                Nenhum produto passou de {LIMITES_OPORTUNIDADE.modelar} ainda, a nota que pede para modelar. É normal no começo: a
+                nota sobe quando o sistema vê o mesmo anúncio rodando por mais dias.
+              </p>
+            </div>
+          ) : null}
+
+          <SkeletonSwap
+            loading={isPending}
+            skeleton={
+              <Grade>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <RecommendedCardSkeleton key={i} />
+                ))}
+                <span className="sr-only" role="status">
+                  Carregando os recomendados…
+                </span>
+              </Grade>
+            }
+          >
+            {() =>
+              isError ? (
+                <ErrorState
+                  error={error}
+                  message={
+                    semRota
+                      ? 'A lista de recomendados ainda não existe no servidor. Atualize o servidor e tente de novo.'
+                      : undefined
+                  }
+                  onRetry={() => void refetch()}
+                  action={
                     <Button variant="outline" asChild>
-                      <Link to="/coleta">Ir para a Coleta</Link>
+                      <Link to="/produtos">Ver os produtos quentes</Link>
                     </Button>
-                  </div>
-                }
-              />
-            )
-          ) : (
-            <>
-              <FilterPending pending={isPlaceholderData}>
-                {/* Cascata só na primeira leva e a cada página (key); filtro trocado não reanima. */}
-                <Stagger key={data.page ?? filters.page} className="creative-grid" itemClassName="grid min-w-0">
-                  {data.items.map((p) => (
-                    <RecommendedCard key={p.id} item={p} />
-                  ))}
-                </Stagger>
-              </FilterPending>
-              <div className="mt-5">
-                <Pagination
-                  page={data.page ?? filters.page}
-                  pageSize={data.page_size ?? RECOMMENDED_PAGE_SIZE}
-                  total={data.total}
-                  onChange={irParaPagina}
+                  }
                 />
-              </div>
-            </>
-          )
-        }
-      </SkeletonSwap>
+              ) : !data ? null : data.items.length === 0 ? (
+                temFiltro ? (
+                  <EmptyState
+                    icon={FunnelX}
+                    title="Nenhum recomendado com esses filtros"
+                    description="Tente tirar algum filtro, baixar a nota mínima ou escolher outro país no topo."
+                    action={
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {filters.readyBr ? (
+                          <Button variant="outline" onClick={() => atualizar({ readyBr: false })}>
+                            Desligar o Pronto para o Brasil
+                          </Button>
+                        ) : null}
+                        {filters.minOpportunity > 40 && !filters.readyBr ? (
+                          <Button variant="outline" onClick={() => atualizar({ minOpportunity: 40 })}>
+                            Baixar a nota mínima para 40
+                          </Button>
+                        ) : null}
+                        <Button variant="outline" onClick={limpar}>
+                          Limpar filtros
+                        </Button>
+                      </div>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={Target}
+                    title="Ainda nenhum produto bom o bastante"
+                    description={`Recomendado é o produto com nota de pelo menos ${filters.minOpportunity}, criativo aprovado e fora dos nichos de ruído. Hoje nenhum passa disso.`}
+                    steps={[
+                      'Deixe a coleta rodar por alguns dias: a nota sobe quando o mesmo anúncio continua no ar.',
+                      'Peça para ler as páginas de venda: preço e prova de venda também contam.',
+                      'Enquanto isso, veja a lista com nota mínima mais baixa.',
+                    ]}
+                    hint={`Hoje nenhum produto passa de ${LIMITES_OPORTUNIDADE.modelar}, a nota que pede para modelar. Isso é esperado nas primeiras semanas.`}
+                    action={
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button onClick={() => atualizar({ minOpportunity: 40 })}>Ver a partir de 40</Button>
+                        <Button variant="outline" asChild>
+                          <Link to="/coleta">Ir para a Coleta</Link>
+                        </Button>
+                      </div>
+                    }
+                  />
+                )
+              ) : (
+                <>
+                  <FilterPending pending={isPlaceholderData}>
+                    {/* Cascata só na primeira leva e a cada página (key); filtro trocado não reanima. */}
+                    <Stagger key={data.page ?? filters.page} className="creative-grid" itemClassName="grid min-w-0">
+                      {data.items.map((p) => (
+                        <RecommendedCard key={p.id} item={p} />
+                      ))}
+                    </Stagger>
+                  </FilterPending>
+                  <div className="mt-5">
+                    <Pagination
+                      page={data.page ?? filters.page}
+                      pageSize={data.page_size ?? RECOMMENDED_PAGE_SIZE}
+                      total={data.total}
+                      onChange={irParaPagina}
+                    />
+                  </div>
+                </>
+              )
+            }
+          </SkeletonSwap>
+        </Secao>
+      </div>
     </div>
   )
 }

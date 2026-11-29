@@ -73,7 +73,10 @@ NICHE_GROUPS: dict[str, dict[str, tuple[str, ...]]] = {
         "menopausa": (),
         "fertilidade_sop": ("fertilidade", "sop", "endometriose"),
         "incontinencia": (),
-        "produtos_eroticos": ("brinquedos", "geis_lubrificantes"),
+        "produtos_eroticos": (
+            "brinquedos", "geis_lubrificantes", "lingerie", "cosmetico_sensual",
+            "infoproduto_adulto", "relacionamento",
+        ),
     },
     "Dor e corpo": {
         "dor_articulacoes": ("joelho_artrose", "coluna_ciatica", "pes_calcanhar", "fibromialgia"),

@@ -31,7 +31,11 @@
   (`priority_categories`); os outros países de `sensitive_countries`, uma por dia, alternando
   esses nichos. O que a coleta sensível não vai usar no dia volta para a geral. Com a coleta
   sensível desligada, ou sem palavras e páginas sensíveis, tudo funciona como antes;
-- `sensitive_keywords_sync` (fila `ops`) junto das diárias, quando há léxico ou palavras sensíveis.
+- `sensitive_keywords_sync` (fila `ops`) junto das diárias, quando há léxico ou palavras sensíveis;
+- reconferência do topo (`_enqueue_recheck_pages`): até `recheck_pages_per_day` páginas por dia
+  (padrão 25), as donas dos melhores anúncios de "Para modelar" que a coleta não vê há
+  `RECHECK_STALE_DAYS` dias. Roda antes das palavras, com teto de `RECHECK_MAX_ADS` anúncios por
+  página, e é ela que mantém o topo da lista conferido (ver [[aba-para-modelar]]).
 """
 
 from __future__ import annotations
@@ -42,14 +46,14 @@ import math
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, case, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from adspy.config import settings
 from adspy.jobs import queue
 from adspy.markets import DEFAULT_MARKET_WEIGHTS, GROUPS, group_of, normalize_country
-from adspy.models import Ad, CollectRun, Job, Keyword, LexiconTerm, Page, Setting
+from adspy.models import Ad, CollectRun, Creative, Job, Keyword, LexiconTerm, Page, Setting
 from adspy.seeds.data import SETTINGS_DEFAULTS_STATIC
 
 log = logging.getLogger(__name__)
@@ -68,6 +72,7 @@ PRIORITY_PAGE_WATCH = 10
 PRIORITY_KEYWORD = 50
 PRIORITY_KEYWORD_FLOOR = 5  # piso de uma coleta por país por dia: roda antes de tudo
 PRIORITY_PAGE_AUTO = 100
+PRIORITY_PAGE_RECHECK = 20  # reconferência do topo: depois dos concorrentes, antes das palavras
 QUEUE_OPS = "ops"
 QUEUE_COMPUTE = "compute"
 QUEUE_ENRICH = "enrich"
@@ -982,6 +987,116 @@ def _enqueue_sensitive_pages(session: Session, now: datetime, *, manual: bool = 
     return n
 
 
+# --------------------------------------------------------------------------- reconferência
+
+RECHECK_PER_DAY_KEY = "recheck_pages_per_day"
+RECHECK_PER_DAY_DEFAULT = 25  # 0 desliga
+RECHECK_STALE_DAYS = 3  # anúncio "ativo" sem ser visto há mais que isto pede reconferência
+RECHECK_EVERY_DAYS = 3  # a mesma página não é reconferida de novo antes disto
+RECHECK_MAX_ADS = 150  # teto de anúncios lidos por página reconferida
+# Ordem dos candidatos: a mesma ideia da nota de "Para modelar" (`api/routes/modelable.py`), só
+# com o que está na tabela de criativos: nota × 0,35 + selo + vídeo arquivado.
+_RECHECK_SELO = {"campeao": 15, "ascensao": 10, "validado": 6}
+_RECHECK_VIDEO = 8
+
+
+def recheck_pages_per_day(session: Session) -> int:
+    valor = get_setting(session, RECHECK_PER_DAY_KEY, RECHECK_PER_DAY_DEFAULT)
+    try:
+        return max(0, int(valor))
+    except (TypeError, ValueError):
+        return RECHECK_PER_DAY_DEFAULT
+
+
+def _recheck_jobs_today(session: Session, now: datetime) -> int:
+    tz = get_tz()
+    inicio, fim = _day_bounds(local_day(now, tz), tz)
+    return int(
+        session.scalar(
+            select(func.count())
+            .select_from(Job)
+            .where(
+                Job.kind == "collect_page",
+                Job.payload["recheck"].as_boolean().is_(True),
+                Job.created_at >= inicio,
+                Job.created_at < fim,
+            )
+        )
+        or 0
+    )
+
+
+def _enqueue_recheck_pages(session: Session, now: datetime, *, manual: bool = False) -> int:
+    """Reconfere as páginas dos melhores anúncios que a coleta não vê há dias.
+
+    `creatives.is_active` só vira falso quando a página passa por uma coleta completa; as páginas
+    fora do acompanhamento nunca passam, e o anúncio fica "ativo" para sempre. Aqui entram, por
+    dia, até `recheck_pages_per_day` páginas: as donas dos anúncios ativos e qualificados de maior
+    nota que não são vistos há `RECHECK_STALE_DAYS` dias, uma vez a cada `RECHECK_EVERY_DAYS`.
+    A coleta lê no país da página, ou no primeiro país do anúncio quando ele não roda lá.
+    Anúncio visto volta a contar como confirmado; anúncio que sumiu numa coleta completa é
+    pausado pela prova de pausa.
+    """
+    teto = recheck_pages_per_day(session)
+    if teto <= 0:
+        return 0
+    restante = teto - _recheck_jobs_today(session, now)
+    if restante <= 0:
+        return 0
+    velho = now - timedelta(days=RECHECK_STALE_DAYS)
+    nota = (
+        Creative.score * 0.35
+        + case(_RECHECK_SELO, value=Creative.badge, else_=0)
+        + case((Creative.media_status == "full", _RECHECK_VIDEO), else_=0)
+    )
+    parados = (
+        Creative.is_active.is_(True),
+        Creative.qualified.is_(True),
+        Creative.not_champion.is_(False),
+        Creative.last_seen_at < velho,
+    )
+    lida_ha_pouco = exists().where(
+        CollectRun.page_id == Creative.page_id,
+        CollectRun.kind == "page",
+        CollectRun.started_at >= now - timedelta(days=RECHECK_EVERY_DAYS),
+    )
+    melhor = func.max(nota)
+    alvos = session.execute(
+        select(Creative.page_id, melhor)
+        .where(*parados, ~lida_ha_pouco)
+        .group_by(Creative.page_id)
+        .order_by(melhor.desc(), Creative.page_id)
+        .limit(restante)
+    ).all()
+    n = 0
+    for page_id, _nota in alvos:
+        pg = session.get(Page, page_id)
+        if pg is None:
+            continue
+        payload: dict = {"page_id": pg.id, "recheck": True}
+        # o melhor anúncio parado da página não roda no país dela: lê no país do anúncio
+        paises = session.execute(
+            select(Creative.countries)
+            .where(Creative.page_id == pg.id, *parados)
+            .order_by(nota.desc(), Creative.id)
+            .limit(1)
+        ).scalar_one_or_none() or []
+        casa = pg.home_country or "BR"
+        if paises and casa not in paises:
+            payload["country"] = paises[0]
+        if manual:
+            payload["manual"] = True
+        job = queue.enqueue(
+            session, QUEUE_COLLECT, "collect_page", payload,
+            dedupe_key=f"collect_page:{pg.id}", priority=PRIORITY_PAGE_RECHECK,
+        )
+        if job is not None:
+            n += 1
+    if n:
+        log.info("Agendador: %s página(s) do topo de 'Para modelar' para reconferir", n)
+    return n
+
+
 # --------------------------------------------------------------------------- coleta geral
 
 
@@ -1390,8 +1505,10 @@ def tick(
         log.debug("Agendador: nada enfileirado (%s)", motivo)
         return resultado
 
-    # bola de neve sensível primeiro: tem teto próprio (metade da fatia sensível do grupo)
-    resultado.pages = _enqueue_sensitive_pages(session, agora, manual=manual)
+    # reconferência do topo de "Para modelar": poucas páginas por dia, antes de tudo
+    resultado.pages = _enqueue_recheck_pages(session, agora, manual=manual)
+    # bola de neve sensível: tem teto próprio (metade da fatia sensível do grupo)
+    resultado.pages += _enqueue_sensitive_pages(session, agora, manual=manual)
     resultado.keywords, reserva = _enqueue_keywords(session, agora, manual=manual)
     # páginas da geral só enquanto sobra orçamento além do reservado (piso dos países e a parte
     # da coleta sensível que ainda não rodou)

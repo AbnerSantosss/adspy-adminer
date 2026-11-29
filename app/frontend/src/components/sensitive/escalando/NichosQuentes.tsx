@@ -1,5 +1,6 @@
 import { Fire, TrendDown, TrendUp } from '@phosphor-icons/react'
 import { Skeleton } from '@/components/common/Skeleton'
+import { Secao } from '@/components/layout/Secao'
 import { ErroDaVisao } from '@/components/sensitive/Comuns'
 import { countryName, formatNumber } from '@/lib/format'
 import { GrowBar, staggerDelay } from '@/lib/motion'
@@ -114,17 +115,14 @@ export function NichosQuentes({
   const lista = (nichos ?? []).slice(0, MAXIMO)
 
   return (
-    <section aria-labelledby="escalando-nichos" className="min-w-0">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="escalando-nichos" className="flex items-center gap-2 text-base font-semibold">
-          <Fire weight="duotone" className="size-5 text-primary" aria-hidden="true" />
-          Nichos mais quentes em {countryName(pais)}
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          {escolhido ? 'Clique de novo no nicho para ver todos.' : 'Clique num nicho para ver só as ofertas dele.'}
-        </p>
-      </div>
-
+    <Secao
+      tom="quente"
+      className="min-w-0"
+      titulo={`Nichos mais quentes em ${countryName(pais)}`}
+      descricao={escolhido ? 'Clique de novo no nicho para ver todos.' : 'Clique num nicho para ver só as ofertas dele.'}
+      icone={<Fire weight="duotone" size={18} />}
+      contagem={lista.length > 0 ? `${lista.length} ${lista.length === 1 ? 'nicho' : 'nichos'}` : undefined}
+    >
       {carregando && !nichos ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" role="status" aria-label="Carregando os nichos…">
           {Array.from({ length: 4 }, (_, i) => (
@@ -151,6 +149,6 @@ export function NichosQuentes({
           ))}
         </div>
       )}
-    </section>
+    </Secao>
   )
 }

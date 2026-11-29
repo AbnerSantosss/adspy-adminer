@@ -1274,6 +1274,10 @@ export interface ModelableList extends Paginated<ModelableItem> {
   ready_total: number
   /** Sempre 0: a lista não esconde mais os "não modelar". Fica por compatibilidade. */
   blocked_hidden?: number
+  /** Janela aplicada: só anúncios vistos pela coleta nos últimos N dias (0 = sem corte). */
+  seen_days?: number
+  /** Quantos ficaram de fora por não terem sido vistos nesse prazo ("ativo não confirmado"). */
+  unconfirmed_total?: number
 }
 
 /** Filtro de veredito da aba: vazio mostra tudo; `todos` é o valor antigo, com o mesmo efeito. */

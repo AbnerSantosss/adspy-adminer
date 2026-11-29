@@ -328,3 +328,82 @@ def test_taxonomia_usa_o_lexico(texto, categoria):
     from adspy.taxonomy import classify
 
     assert classify(texto)["category"] == categoria
+
+
+# --------------------------------------------------------------------------- nicho 18+ (plano v8)
+def _chaves_18(hits):
+    return {h.key for h in _niche_hits(hits, "produtos_eroticos")}
+
+
+@pytest.mark.parametrize(
+    ("texto", "lang", "chave"),
+    [
+        ("New drop: sexy lingerie and babydoll sets, ships discreetly", "en", "lingerie"),
+        ("Nouvelle collection de lingerie sexy et porte-jarretelles", "fr", "lingerie"),
+        ("Pheromone perfume for men: she will notice you", "en", "cosmetico_sensual"),
+        ("Bougie de massage et parfum aux phéromones en coffret", "fr", "cosmetico_sensual"),
+        ("Tantric massage course for couples, watch at home", "en", "infoproduto_adulto"),
+        ("Le guide pour pimenter son couple avec des jeux coquins", "fr", "infoproduto_adulto"),
+        ("Casual dating made simple: singles near you tonight", "en", "relacionamento"),
+        ("Rencontre coquine et rencontres sans lendemain ce soir", "fr", "relacionamento"),
+    ],
+)
+def test_18_grupos_novos_en_fr(lex, texto, lang, chave):
+    hits, _ = match_text(texto, lex, lang=lang)
+    assert chave in _chaves_18(hits)
+    assert any(h.kind == "forte" for h in _niche_hits(hits, "produtos_eroticos"))
+
+
+@pytest.mark.parametrize(
+    ("texto", "lang"),
+    [
+        ("Cadeira odontológica com sugador cirúrgico, peça para o seu consultório", "pt"),
+        ("Sugador de saliva descartável para dentista, caixa com 40", "pt"),
+        ("Nail designer: sugador de pó para unhas de gel", "pt"),
+        ("Kit higiene do bebê com sugador nasal e escova", "pt"),
+        ("Vibrador para caçamba basculante 24v, 1500 kgf de impacto", "pt"),
+        ("Body infantil de algodão e body bebê manga longa", "pt"),
+        ("Peine eléctrico succionador de piojos y liendres", "es"),
+        ("Flame retardant spray for fabrics and curtains", "en"),
+        ("Radiocarbon dating explained: how carbon dating works", "en"),
+        ("Spray retardateur de flamme pour textiles", "fr"),
+        ("La datation au carbone 14 expliquée simplement", "fr"),
+    ],
+)
+def test_18_falsos_positivos_nao_marcam(lex, texto, lang):
+    hits, _ = match_text(texto, lex, lang=lang)
+    fortes = [h for h in _niche_hits(hits, "produtos_eroticos") if h.kind == "forte"]
+    assert not fortes, [h.term for h in fortes]
+
+
+def test_18_sugador_sozinho_e_medio(lex):
+    hits, _ = match_text("o sugador chegou", lex, lang="pt")
+    assert [h.kind for h in _niche_hits(hits, "produtos_eroticos")] == ["medio"]
+    hits, _ = match_text("sugador de clitóris com 10 intensidades", lex, lang="pt")
+    termos = {h.term: h.kind for h in _niche_hits(hits, "produtos_eroticos")}
+    assert termos == {"sugador de clitoris": "forte"}
+
+
+def test_18_subnichos_da_semente_estao_na_arvore_da_api():
+    from adspy.api.routes._sensitive_query import NICHE_GROUPS
+
+    arvore = next(g["produtos_eroticos"] for g in NICHE_GROUPS.values() if "produtos_eroticos" in g)
+    chaves = {
+        r["key"] for r in static_rows()
+        if r["niche"] == "produtos_eroticos" and r["key"] and r["kind"] != "negativo"
+    }
+    assert chaves == set(arvore)
+    assert set(arvore) >= {
+        "brinquedos", "geis_lubrificantes", "lingerie", "cosmetico_sensual",
+        "infoproduto_adulto", "relacionamento",
+    }
+
+
+def test_18_coleta_eua_e_franca():
+    coleta = {
+        (r["key"], r["lang"]) for r in static_rows()
+        if r["niche"] == "produtos_eroticos" and r["collect"]
+    }
+    for chave in ("lingerie", "cosmetico_sensual", "infoproduto_adulto", "relacionamento"):
+        for lang in ("en", "fr", "pt", "es"):
+            assert (chave, lang) in coleta, (chave, lang)

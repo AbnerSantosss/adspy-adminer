@@ -11,6 +11,7 @@ import { FilterPending } from '@/components/feedback/FilterPending'
 import { MarketSelect } from '@/components/layout/MarketSelect'
 import { useNomeDoMercado } from '@/hooks/useMercado'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Secao } from '@/components/layout/Secao'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -36,7 +37,14 @@ const ORDENS: { value: ModelableSortKey; label: string }[] = [
 const NOTAS_MINIMAS = [0, 40, 55, 65]
 
 /** Filtros da tela, guardados na URL (ver `useUrlFilters`). */
-const FILTROS_PADRAO = { q: '', oferta: '', formato: '', nota: 0, dias: 0, veredito: '', prontos: false, ordem: 'modeling', pagina: 1 }
+const FILTROS_PADRAO = { q: '', oferta: '', formato: '', nota: 0, dias: 0, visto: 7, veredito: '', prontos: false, ordem: 'modeling', pagina: 1 }
+/** Há quantos dias, no máximo, a coleta viu o anúncio no ar. 0 = inclui os não confirmados. */
+const VISTO_OPCOES = [
+  { value: 2, label: 'Visto nos últimos 2 dias' },
+  { value: 7, label: 'Visto nos últimos 7 dias' },
+  { value: 30, label: 'Visto nos últimos 30 dias' },
+  { value: 0, label: 'Qualquer data (inclui não confirmados)' },
+]
 const DIAS_MINIMOS = [0, 7, 14, 30]
 
 /** Vazio (padrão) mostra todo tipo de anúncio; o selo do cartão diz o veredito de cada um. */
@@ -143,6 +151,8 @@ export default function Modelable() {
   const { data: opcoes } = useMetaOptions()
   const [filtros, setFiltros] = useUrlFilters(FILTROS_PADRAO)
   const { q, oferta: offerType, formato: format, nota: minScore, dias: minDays, prontos: ready, pagina: page } = filtros
+  // valor estranho na URL cai no padrão de 7 dias
+  const seenDays = VISTO_OPCOES.some((o) => o.value === filtros.visto) ? filtros.visto : 7
   const sort = filtros.ordem as ModelableSortKey
   // valor estranho na URL cai no padrão (a API recusaria com erro)
   const verdict = (VEREDITOS.some((v) => v.value === filtros.veredito) ? filtros.veredito : '') as ModelableVerdictFilter
@@ -170,6 +180,7 @@ export default function Modelable() {
     q,
     minScore,
     minDays,
+    seenDays,
     ready,
     verdict,
     sort,
@@ -191,7 +202,7 @@ export default function Modelable() {
   }
 
   const temFiltro =
-    q !== '' || offerType !== '' || format !== '' || minScore > 0 || minDays > 0 || verdict !== '' || ready
+    q !== '' || offerType !== '' || format !== '' || minScore > 0 || minDays > 0 || seenDays !== 7 || verdict !== '' || ready
   const formatos = opcoes?.formats ?? []
 
   return (
@@ -201,6 +212,8 @@ export default function Modelable() {
         description="Criativos com alta chance de vender e que já têm material para você modelar: vídeo arquivado, transcrição, anatomia e página de venda. Um criativo por produto."
       />
 
+      <div className="pilha-de-secoes">
+      <Secao tom="filtros" compacta aria-label="Buscar e filtrar criativos">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Tabs
           value={ready ? 'prontos' : 'todos'}
@@ -241,7 +254,7 @@ export default function Modelable() {
             size="sm"
             onClick={() => {
               setTexto('')
-              setFiltros({ q: '', oferta: '', formato: '', nota: 0, dias: 0, veredito: '', prontos: false, pagina: 1 })
+              setFiltros({ q: '', oferta: '', formato: '', nota: 0, dias: 0, visto: 7, veredito: '', prontos: false, pagina: 1 })
             }}
           >
             Limpar filtros
@@ -249,7 +262,7 @@ export default function Modelable() {
         ) : null}
       </div>
 
-      <FilterDisclosure label="Buscar e filtrar criativos" count={[q, offerType, format, minScore, minDays, verdict].filter(Boolean).length}>
+      <FilterDisclosure label="Buscar e filtrar criativos" count={[q, offerType, format, minScore, minDays, verdict, seenDays !== 7].filter(Boolean).length}>
       <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
           <MagnifyingGlass
@@ -321,6 +334,19 @@ export default function Modelable() {
           ))}
         </Select>
         <Select
+          aria-label="Última vez que a coleta viu o anúncio no ar"
+          value={String(seenDays)}
+          onChange={(e) => {
+            setFiltros({ visto: Number(e.target.value), pagina: 1 })
+          }}
+        >
+          {VISTO_OPCOES.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+        <Select
           aria-label="Veredito de modelagem"
           value={verdict}
           onChange={(e) => {
@@ -349,7 +375,43 @@ export default function Modelable() {
       </div>
 
       </FilterDisclosure>
+      </Secao>
 
+      <Secao
+        tom="destaque"
+        titulo={ready ? 'Prontos para modelar agora' : 'Prontos para virar roteiro'}
+        icone={<MagicWand size={18} />}
+        contagem={data ? `${formatNumber(data.total)} ${data.total === 1 ? 'criativo' : 'criativos'}` : undefined}
+        descricao={
+          data && data.items.length > 0 ? (
+            <>
+              Em {nomeDoMercado}
+              {ready
+                ? ', com vídeo arquivado e transcrito'
+                : ` · ${formatNumber(data.ready_total)} já ${data.ready_total === 1 ? 'pronto' : 'prontos'} (vídeo + transcrição)`}
+              . Marque os cartões para arquivar vídeos ou transcrever em lote.
+            </>
+          ) : undefined
+        }
+      >
+      {data && seenDays > 0 && (data.unconfirmed_total ?? 0) > 0 ? (
+        <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          <span>
+            Só aparecem anúncios que a coleta viu no ar nos últimos {seenDays} dias.{' '}
+            {formatNumber(data.unconfirmed_total ?? 0)}{' '}
+            {data.unconfirmed_total === 1 ? 'ficou de fora por não ter sido conferido' : 'ficaram de fora por não terem sido conferidos'}{' '}
+            nesse prazo (podem já ter saído do ar).
+          </span>
+          <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setFiltros({ visto: 0, pagina: 1 })}>
+            Mostrar também
+          </Button>
+        </p>
+      ) : null}
+      {data && seenDays === 0 ? (
+        <p className="mb-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          Lista sem corte de data: inclui anúncios que a coleta não vê há mais de uma semana e que podem já ter saído do ar.
+        </p>
+      ) : null}
       <SkeletonSwap
         loading={isPending}
         skeleton={
@@ -379,11 +441,6 @@ export default function Modelable() {
             />
           ) : (
             <>
-              <p className="mb-3 text-sm text-muted-foreground">
-                {formatNumber(data.total)} {data.total === 1 ? 'criativo' : 'criativos'} em {nomeDoMercado}
-                {ready ? ', prontos para modelar agora' : ` · ${formatNumber(data.ready_total)} já ${data.ready_total === 1 ? 'pronto' : 'prontos'} (vídeo + transcrição)`}
-                . Marque os cartões para arquivar vídeos ou transcrever em lote.
-              </p>
               <FilterPending pending={isPlaceholderData}>
                 {/* Cascata só na primeira leva e a cada página (key); filtro trocado não reanima. */}
                 <Stagger key={data.page} className="creative-grid" itemClassName="grid min-w-0">
@@ -402,6 +459,8 @@ export default function Modelable() {
           )
         }
       </SkeletonSwap>
+      </Secao>
+      </div>
 
       {/* A barra entra ao selecionar o primeiro e sai ao limpar (a key a mantém a mesma entre seleções). */}
       <AnimatePresence>{selecionados.size > 0 ? <BatchBar key="lote" ids={[...selecionados]} onClear={() => setSelecionados(new Set())} /> : null}</AnimatePresence>

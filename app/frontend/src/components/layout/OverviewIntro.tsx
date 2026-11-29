@@ -13,7 +13,9 @@ import { SwapText } from '@/lib/motion'
 /** Cada destaque tem a sua arte (identidade Minerus Ads), em 1920 e 960 px de largura. */
 const ARTES = '/images/brand/'
 const TAMANHOS_ARTE = '(max-width: 639px) 100vw, 66vw'
-const fontesDaArte = (arte: string) => `${ARTES}${arte}-960.webp 960w, ${ARTES}${arte}.webp 1920w`
+/* ?v= muda quando as artes são trocadas, para o navegador não mostrar a versão antiga em cache. */
+const VERSAO_ARTE = '?v=2'
+const fontesDaArte = (arte: string) => `${ARTES}${arte}-960.webp${VERSAO_ARTE} 960w, ${ARTES}${arte}.webp${VERSAO_ARTE} 1920w`
 
 const DESTAQUES = [
   {
@@ -24,7 +26,7 @@ const DESTAQUES = [
     acao: 'Explorar a biblioteca',
     link: '/criativos',
     arte: 'hero-minerus',
-    arteAlt: 'Notebook com o painel Minerus Ads aberto, uma onda neon azul-turquesa e um gráfico de barras subindo.',
+    arteAlt: 'Sala de criação à noite: mural com centenas de provas fotográficas, mesa de luz com negativos e luminária.',
   },
   {
     rotulo: 'SINAIS DE CRESCIMENTO',
@@ -34,7 +36,7 @@ const DESTAQUES = [
     acao: 'Ver anúncios em alta',
     link: '/criativos?badge=ascensao',
     arte: 'hero-crescimento',
-    arteAlt: 'Celular com um anúncio em vídeo, cartões de anúncio ao redor e uma linha de crescimento neon subindo.',
+    arteAlt: 'Estufa à noite com fileiras de mudas que crescem da esquerda para a direita sob luz azul-turquesa.',
   },
   {
     rotulo: 'MOVIMENTO DOS CONCORRENTES',
@@ -44,7 +46,7 @@ const DESTAQUES = [
     acao: 'Acompanhar concorrentes',
     link: '/concorrentes',
     arte: 'hero-concorrentes',
-    arteAlt: 'Radar neon azul-turquesa com cartões de lojas e anúncios flutuando e uma lupa sobre um deles.',
+    arteAlt: 'Observatório à noite: telescópio de latão apontado para a cidade, mapas estelares e luminária na mesa.',
   },
   {
     rotulo: 'PRODUTOS EM ALTA',
@@ -54,7 +56,7 @@ const DESTAQUES = [
     acao: 'Explorar produtos quentes',
     link: '/produtos',
     arte: 'hero-produtos',
-    arteAlt: 'Frasco de sérum, pote de suplemento e fone de ouvido sobre pedestais iluminados em neon azul-turquesa.',
+    arteAlt: 'Loja conceito fechada à noite, com vitrines iluminadas de cosméticos, fone de ouvido, relógio e tênis.',
   },
 ] as const
 
@@ -119,7 +121,7 @@ export function OverviewIntro() {
       <img
         key={destaque.arte}
         className="overview-carousel-art"
-        src={`${ARTES}${destaque.arte}.webp`}
+        src={`${ARTES}${destaque.arte}.webp${VERSAO_ARTE}`}
         srcSet={fontesDaArte(destaque.arte)}
         sizes={TAMANHOS_ARTE}
         alt={destaque.arteAlt}

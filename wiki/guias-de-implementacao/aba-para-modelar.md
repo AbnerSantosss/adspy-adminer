@@ -14,6 +14,8 @@ A ideia: a aba Criativos mostra **tudo**; a aba Quentes mostra **produtos**; est
 ## Quem entra
 
 - Criativo **ativo**, **qualificado** e **não marcado como "não é campeão"**.
+- **Ativo confirmado (29/11/2026):** só entra o anúncio que a coleta viu no ar nos últimos 7 dias (`seen_days`, filtro "Visto nos últimos..." na tela; 0 inclui todos). Motivo: o anúncio só é marcado como pausado quando a página dele passa por coleta completa, e a maioria das páginas não passa; sem o corte, a lista ficava parada nos mesmos anúncios. A tela diz quantos ficaram de fora.
+- **Reconferência do topo:** o agendador relê por dia até 25 páginas (`recheck_pages_per_day`) dos melhores anúncios não vistos há 3 dias, até 150 anúncios por página. O que é visto volta para a lista; o que sumiu numa coleta completa é pausado.
 - **Um criativo por produto**: quando vários criativos apontam para o mesmo produto, fica só o de maior nota. Criativo sem produto conhecido conta sozinho. Sem isso a lista repetia a mesma oferta dez vezes.
 
 ## A nota de modelagem (0 a 100)

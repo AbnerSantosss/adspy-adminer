@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from adspy.api.routes.creatives import today
 from adspy.models import (
@@ -112,6 +112,7 @@ def test_lista_vazia(client):
     assert resp.status_code == 200
     assert resp.json() == {
         "items": [], "total": 0, "ready_total": 0, "page": 1, "page_size": 24, "blocked_hidden": 0,
+        "seen_days": 7, "unconfirmed_total": 0,
     }
 
 
@@ -412,3 +413,27 @@ def test_texto_conta_letras_e_nao_bytes(client, db_session):
     assert sorted(ids(resp)) == sorted([no_corte.id, longo.id])
     notas = {i["id"]: i["modeling_score"] for i in client.get("/api/modelable").json()["items"]}
     assert (notas[curto.id], notas[no_corte.id], notas[longo.id]) == (26, 28, 28)
+
+
+# --------------------------------------------------------------------------- ativo confirmado
+
+
+def test_so_entra_o_que_a_coleta_viu_nos_ultimos_dias(client, db_session):
+    agora = datetime.now(UTC)
+    visto = make_creative(db_session)
+    semana = make_creative(db_session, last_seen_at=agora - timedelta(days=5))
+    velho = make_creative(db_session, last_seen_at=agora - timedelta(days=20))
+    db_session.commit()
+
+    padrao = client.get("/api/modelable")
+    assert sorted(ids(padrao)) == sorted([visto.id, semana.id])
+    corpo = padrao.json()
+    assert (corpo["total"], corpo["seen_days"], corpo["unconfirmed_total"]) == (2, 7, 1)
+
+    dois = client.get("/api/modelable", params={"seen_days": 2})
+    assert ids(dois) == [visto.id]
+    assert dois.json()["unconfirmed_total"] == 2
+
+    todos = client.get("/api/modelable", params={"seen_days": 0})
+    assert sorted(ids(todos)) == sorted([visto.id, semana.id, velho.id])
+    assert (todos.json()["seen_days"], todos.json()["unconfirmed_total"]) == (0, 0)

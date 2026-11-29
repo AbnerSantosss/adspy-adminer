@@ -4,7 +4,8 @@ import { MagnifyingGlass, RocketLaunch, X } from '@phosphor-icons/react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Pagination } from '@/components/common/Pagination'
 import { FilterPending } from '@/components/feedback/FilterPending'
-import { EsqueletoDeLinhas, ErroDaVisao, LinhaDoTotal } from '@/components/sensitive/Comuns'
+import { Secao } from '@/components/layout/Secao'
+import { EsqueletoDeLinhas, ErroDaVisao } from '@/components/sensitive/Comuns'
 import { CartaoHot } from '@/components/sensitive/escalando/CartaoHot'
 import { NichosQuentes } from '@/components/sensitive/escalando/NichosQuentes'
 import { SeletorDePais } from '@/components/sensitive/escalando/SeletorDePais'
@@ -14,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useHotOffers, useHotOverview } from '@/hooks/useSensitiveHot'
-import { countryName } from '@/lib/format'
+import { countryName, formatNumber } from '@/lib/format'
 import { SkeletonSwap, Stagger } from '@/lib/motion'
 import { filtrosPadrao, gravarFiltros, rotuloNicho, type FocoSensivel } from '@/lib/sensitive'
 import {
@@ -134,7 +135,7 @@ export function Escalando() {
   const { data, isPending, isError, error, isPlaceholderData, refetch } = ofertas
 
   return (
-    <div className="grid min-w-0 gap-5">
+    <div className="pilha-de-secoes min-w-0">
       <SeletorDePais
         paises={overview.data?.countries}
         atual={e.pais}
@@ -152,18 +153,28 @@ export function Escalando() {
         onEscolher={(niche) => atualizar({ niche })}
       />
 
-      <section id="escalando-ofertas" aria-labelledby="escalando-ofertas-titulo" className="min-w-0 scroll-mt-4">
-        <div className="mb-3 grid gap-1">
-          <h2 id="escalando-ofertas-titulo" className="flex items-center gap-2 text-base font-semibold">
-            <RocketLaunch weight="duotone" className="size-5 text-primary" aria-hidden="true" />
-            Ofertas para modelar e vender rápido em {nomePais}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            A nota (0 a 100) junta o quanto a oferta está crescendo, há quanto tempo está no ar e o trabalho para modelar.
-            Os números contam só {nomePais}.
-          </p>
-        </div>
-
+      <Secao
+        tom="destaque"
+        id="escalando-ofertas"
+        className="min-w-0 scroll-mt-4"
+        titulo={`Ofertas para modelar e vender rápido em ${nomePais}`}
+        descricao={`A nota (0 a 100) junta o quanto a oferta está crescendo, há quanto tempo está no ar e o trabalho para modelar. Os números contam só ${nomePais}.`}
+        icone={<RocketLaunch weight="duotone" size={18} />}
+        contagem={
+          data ? (
+            <span className={isPlaceholderData ? 'opacity-60' : undefined}>
+              {formatNumber(data.total)} {data.total === 1 ? 'oferta' : 'ofertas'}
+            </span>
+          ) : undefined
+        }
+        acao={
+          temFiltro ? (
+            <Button variant="ghost" size="sm" onClick={limpar}>
+              Limpar filtros
+            </Button>
+          ) : undefined
+        }
+      >
         <div className="mb-3 grid gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Velocidade para modelar">
             <Chip ativo={!e.speed} onClick={() => atualizar({ speed: '' })}>
@@ -211,14 +222,6 @@ export function Escalando() {
           </div>
         </div>
 
-        <LinhaDoTotal total={data?.total} singular="oferta" plural="ofertas" pendente={isPlaceholderData}>
-          {temFiltro ? (
-            <Button variant="ghost" size="sm" onClick={limpar}>
-              Limpar filtros
-            </Button>
-          ) : null}
-        </LinhaDoTotal>
-
         <SkeletonSwap loading={isPending} skeleton={<EsqueletoDeLinhas count={6} rotulo="Carregando as ofertas…" />}>
           {() =>
             isError ? (
@@ -261,7 +264,7 @@ export function Escalando() {
             )
           }
         </SkeletonSwap>
-      </section>
+      </Secao>
     </div>
   )
 }

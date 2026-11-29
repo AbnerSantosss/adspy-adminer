@@ -50,6 +50,7 @@ from adspy.jobs import queue
 from adspy.jobs.handlers import register
 from adspy.jobs.scheduler import (
     BUDGET_USED_KEY,
+    RECHECK_MAX_ADS,
     ads_seen_today,
     blocked_runs_today,
     collect_gate,
@@ -362,14 +363,21 @@ def collect_page(session: Session, payload: dict) -> None:
         session.commit()
         return
 
+    reconferir = bool(payload.get("recheck"))
     # concorrente (`watch`): todos os países de uma vez (H5 confirmada); demais: país da página
-    country = "ALL" if pg.tracking == "watch" else (pg.home_country or "BR")
-    # bola de neve sensível: lê só o tamanho da página (ativos vistos × 1,5, entre 50 e 300)
-    teto = (
-        sensitive_page_max_ads(session, pg.id)
-        if pg.tracking == "auto" and pg.sens_promoted_at is not None
-        else PAGE_MAX_ADS
-    )
+    # (a reconferência pode pedir o país do anúncio, quando ele não roda no país da página)
+    if pg.tracking == "watch":
+        country = "ALL"
+    else:
+        country = (reconferir and payload.get("country")) or pg.home_country or "BR"
+    # bola de neve sensível: lê só o tamanho da página (ativos vistos × 1,5, entre 50 e 300);
+    # reconferência do topo: o mesmo, com teto de `RECHECK_MAX_ADS`
+    if reconferir and pg.tracking != "watch":
+        teto = min(RECHECK_MAX_ADS, sensitive_page_max_ads(session, pg.id))
+    elif pg.tracking == "auto" and pg.sens_promoted_at is not None:
+        teto = sensitive_page_max_ads(session, pg.id)
+    else:
+        teto = PAGE_MAX_ADS
     # página com criativo ativo deveria trazer algo: lista vazia conta para o disjuntor
     ativa = session.scalar(
         select(Creative.id).where(Creative.page_id == pg.id, Creative.active_ads > 0).limit(1)

@@ -1,6 +1,6 @@
 ---
 tipo: guia
-atualizado: 2026-11-20
+atualizado: 2026-11-29
 tags: [identidade-visual, marca, layout, interface, frontend, rebranding]
 ---
 
@@ -54,7 +54,7 @@ O tema escuro é o principal, como na referência. O banner da tela inicial fica
 - **Cabeçalho das telas internas:** cartão com a onda neon à direita (mais discreta quando há botões).
 - **Celular:** menu de baixo (Início, Anúncios, Quentes, Modelar) com os mesmos ícones do menu lateral; no banner a arte fica em cima, e o rótulo e o botão ficam menores para caber em uma linha.
 
-## 5. Artes geradas (muapi, modelo `nano-banana-2-1-edit`)
+## 5. Artes geradas (muapi, modelo `nano-banana-2-1-edit`) — substituídas em 29/11/2026, ver seção 9
 
 | Arquivo (`public/images/brand/`) | Destaque | Custo |
 |---|---|---|
@@ -110,3 +110,37 @@ Total: **R$ 1,42 (US$ 0,24; dólar R$ 5,9351 em 19/11/2026 18:08)**. As artes 2 
 - Instalador: compila, gera o `.exe` e passa no teste de cópia (detalhes na página dele).
 - Busca no app: o nome antigo só aparece nas linhas de compatibilidade do instalador e numa nota do README sobre instalações antigas.
 
+## 9. Banner por tela, seções e fotos reais (29/11/2026)
+
+Rodada de layout pedida pelo usuário em 29/11/2026, em várias etapas, todas aprovadas por ele. Sem commit até aqui. O registro passo a passo está em [[log]].
+
+### 9.1 Banner de cada tela (`PageHeader.tsx`, `.page-heading` em `index.css`)
+- Cada tela tem a sua arte, em `public/images/banners/<arte>.webp` (1500x500), carregada com `?v=3`. São 10 artes: hoje, biblioteca, modelar, produtos, recomendados, sensiveis, digitais, lojas, concorrentes, ferramentas.
+- **Estilo que o usuário aprovou:** foto realista de um lugar de verdade, cheia de detalhes (ex.: mesa de xadrez em Concorrentes, botica em Sensíveis, bancada de ferramentas em Coleções), à noite, com luz azul-turquesa e toques âmbar. Duas tentativas foram recusadas: ícones 3D ("parece mockup") e objetos de estúdio em fundo vazio ("genérico").
+- **A foto vai de canto a canto**, sem degradê por cima. O título e a descrição ficam num **painel de vidro fosco** (`.page-heading-vidro`: fundo escuro translúcido, `backdrop-filter: blur(14px)`, borda fina).
+- **Botões do banner** (ex.: "Novo concorrente", "Nova coleção") ficam **dentro do mesmo painel de vidro**, à direita do texto, separados por um fio vertical (`.page-heading-acoes`). No celular o fio some e os botões descem para baixo do texto. A versão com o botão numa caixa solta sobre a foto foi recusada.
+- Regras do prompt das artes: foto de cinema 35 mm, detalhe denso em todas as superfícies, o mais rico no centro e à direita, o terço esquerdo escuro, sem texto, logo, rosto ou tela com interface.
+
+### 9.2 Seções (`Secao.tsx`, `.secao` em `index.css`)
+- Todo bloco de cartões fica numa `Secao` com fundo próprio, para a tela não depender só de linhas. Tons: `faixa` (padrão), `destaque`, `quente`, `positivo`, `aviso`, `filtros`, `plana`.
+- **Fundo minimalista** (pedido do usuário): a seção é um pouco mais clara que a página no tema escuro, com um brilho suave no alto, uma sombra leve e, na `faixa`, uma grade fina de linhas (28 px) no canto de cima à direita, que some aos poucos.
+- Em Nichos sensíveis, as abas sem seção própria (Criativos, Anunciantes, Ângulos, Lá fora, Cobertura, Dicionário) ficam dentro de uma `Secao` pelo componente `ComFundo` de `Sensitive.tsx`; Escalando e Ofertas desenham as suas.
+
+### 9.3 Slides da Visão geral (`OverviewIntro.tsx`)
+Os 4 slides do carrossel foram trocados por fotos realistas no mesmo estilo dos banners (Avello, 1536x1024, recortadas para 1920x815 e 960x408, com `?v=2`):
+
+| Arquivo (`public/images/brand/`) | Destaque | Cena |
+|---|---|---|
+| `hero-minerus.webp` e `-960` | 1. Central de criativos | sala de criação com mural de provas fotográficas e mesa de luz |
+| `hero-crescimento.webp` e `-960` | 2. Sinais de crescimento | estufa à noite, mudas crescendo da esquerda para a direita |
+| `hero-concorrentes.webp` e `-960` | 3. Movimento dos concorrentes | observatório com telescópio apontado para a cidade |
+| `hero-produtos.webp` e `-960` | 4. Produtos em alta | loja de produtos selecionados fechada, com vitrines iluminadas |
+
+### 9.4 Custos (Avello, estimativa: o Avello não informa o valor cobrado)
+- 10 banners de tela (3ª leva, a aprovada): R$ 3,08 (US$ 0,5538; dólar R$ 5,5592 em 27/11/2026 18:35).
+- 4 slides da Visão geral: R$ 0,87 (US$ 0,1566; mesma cotação).
+- Levas recusadas antes: 1ª (layout v8, ícones 3D) R$ 0,98 (US$ 0,1762); 2ª (foto de estúdio) R$ 1,01 (US$ 0,1808). Total do dia: R$ 5,94 (US$ 1,0674).
+
+### 9.5 Conferido e aberto
+- **Conferido** no Chrome, tema escuro: banners de Sensíveis, Para modelar, Concorrentes e Coleções; os 4 slides; Nichos sensíveis com a seção nova. `tsc` e `npm run build` ok a cada etapa.
+- **Aberto:** tema claro, celular e as telas de detalhe (coleção, concorrente, página) e Configurações com o banner novo.

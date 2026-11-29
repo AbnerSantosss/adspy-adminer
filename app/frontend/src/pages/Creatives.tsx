@@ -11,6 +11,7 @@ import { FilterBar } from '@/components/filters/FilterBar'
 import { RecipesMenu } from '@/components/filters/RecipesMenu'
 import { useNomeDoMercado } from '@/hooks/useMercado'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Secao } from '@/components/layout/Secao'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select } from '@/components/ui/select'
@@ -151,40 +152,50 @@ export default function Creatives() {
         extra={<RecipesMenu filters={filters} onApply={aplicarReceita} />}
       />
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {data ? (
-            <>
-              <span className="font-semibold text-foreground">{formatNumber(total)}</span>{' '}
-              {total === 1 ? 'criativo encontrado' : 'criativos encontrados'}
-            </>
-          ) : isPending ? (
-            <SkeletonInline className="w-40" label="Contando os criativos…" />
-          ) : null}
-        </p>
-        {data && data.items.length > 0 ? (
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-            <Checkbox checked={todosDaPagina} onChange={selecionarPagina} />
-            Selecionar todos desta página
-          </label>
-        ) : null}
-        <label className="flex w-full items-center gap-2 whitespace-nowrap text-sm text-muted-foreground sm:w-auto">
-          Ordenar por
-          <Select
-            className="flex-1 sm:flex-none"
-            aria-label="Ordenar por"
-            value={filters.sort}
-            onChange={(e) => atualizar({ sort: e.target.value as SortKey })}
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
-
+      <Secao
+        tom="faixa"
+        className="mt-4"
+        titulo="Anúncios encontrados"
+        icone={<Stack size={18} />}
+        contagem={
+          data || isPending ? (
+            <span aria-live="polite">
+              {data ? (
+                <>
+                  {formatNumber(total)} {total === 1 ? 'criativo' : 'criativos'}
+                </>
+              ) : (
+                <SkeletonInline className="w-24" label="Contando os criativos…" />
+              )}
+            </span>
+          ) : undefined
+        }
+        acao={
+          <>
+            {data && data.items.length > 0 ? (
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                <Checkbox checked={todosDaPagina} onChange={selecionarPagina} />
+                Selecionar todos desta página
+              </label>
+            ) : null}
+            <label className="flex w-full items-center gap-2 whitespace-nowrap text-sm text-muted-foreground sm:w-auto">
+              Ordenar por
+              <Select
+                className="flex-1 sm:flex-none"
+                aria-label="Ordenar por"
+                value={filters.sort}
+                onChange={(e) => atualizar({ sort: e.target.value as SortKey })}
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </>
+        }
+      >
       <SkeletonSwap
         loading={isPending}
         skeleton={
@@ -258,6 +269,7 @@ export default function Creatives() {
           )
         }
       </SkeletonSwap>
+      </Secao>
 
       {/* A barra entra ao selecionar o primeiro e sai ao limpar (a key a mantém a mesma entre seleções). */}
       <AnimatePresence>{selecionados.size > 0 ? <BatchBar key="lote" ids={[...selecionados]} onClear={limparSelecao} /> : null}</AnimatePresence>

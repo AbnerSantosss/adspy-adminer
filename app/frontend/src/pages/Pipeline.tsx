@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Secao, type TomDaSecao } from '@/components/layout/Secao'
 import { PipelineSheet } from '@/components/pipeline/PipelineSheet'
 import { ProductImage } from '@/components/product/ProductCardView'
 import { Thermometer } from '@/components/product/Thermometer'
@@ -16,6 +17,16 @@ import { ETAPAS, infoDaPrioridade, tituloDoCartao } from '@/lib/pipeline'
 import type { PipelineCard, PipelineStage, PipelineStageKey } from '@/lib/types'
 import { SkeletonSwap, SwapText } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+
+/** Tom de cada coluna pelo sentido da etapa (em andamento neutro, validado verde, descartado âmbar). */
+const TOM_DA_ETAPA: Record<PipelineStageKey, TomDaSecao> = {
+  minerado: 'faixa',
+  em_analise: 'faixa',
+  criativos_prontos: 'faixa',
+  subido: 'faixa',
+  validado: 'positivo',
+  descartado: 'aviso',
+}
 
 interface Alvo {
   stage: PipelineStageKey
@@ -132,9 +143,9 @@ export default function Pipeline() {
                 const soltandoAqui = alvo?.stage === etapa.key
                 const semArrastado = etapa.cards.filter((c) => c.id !== arrastandoId)
                 return (
-                  <section
+                  // As regras de arrastar ficam no invólucro (os eventos sobem da coluna para ele).
+                  <div
                     key={etapa.key}
-                    aria-label={`Etapa ${etapa.label}`}
                     onDragOver={(e) => aoArrastarSobre(e, etapa.key)}
                     onDrop={(e) => aoSoltar(e, etapa.key)}
                     onDragLeave={(e) => {
@@ -143,25 +154,24 @@ export default function Pipeline() {
                       }
                     }}
                     className={cn(
-                      'flex w-72 shrink-0 flex-col rounded-lg border bg-muted/30 transition-colors',
-                      soltandoAqui && 'border-primary bg-primary/5',
+                      'flex w-72 shrink-0 flex-col rounded-lg transition-shadow',
+                      soltandoAqui && 'ring-2 ring-primary',
                     )}
                   >
-                    <header className="flex items-center justify-between gap-2 px-3 py-2.5">
-                      <div className="min-w-0">
-                        <h2 className="truncate text-sm font-semibold">{etapa.label}</h2>
-                        <p className="truncate text-2xs text-muted-foreground">{info?.ajuda}</p>
-                      </div>
-                      {/* Contagem troca quando um cartão entra ou sai da coluna. */}
-                      <span className="rounded-full bg-background px-2 py-0.5 text-xs font-semibold tabular-nums">
-                        <SwapText value={etapa.cards.length} />
-                      </span>
-                    </header>
+                  <Secao
+                    tom={TOM_DA_ETAPA[etapa.key] ?? 'faixa'}
+                    compacta
+                    className="flex-1"
+                    titulo={etapa.label}
+                    descricao={info?.ajuda}
+                    // Contagem troca quando um cartão entra ou sai da coluna.
+                    contagem={<SwapText value={etapa.cards.length} />}
+                  >
                     <div
                       ref={(el) => {
                         colunas.current[etapa.key] = el
                       }}
-                      className="flex min-h-24 flex-col gap-2 px-2 pb-2"
+                      className="flex min-h-24 flex-col gap-2"
                     >
                       {etapa.cards.length === 0 && !soltandoAqui ? (
                         <p className="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
@@ -194,7 +204,8 @@ export default function Pipeline() {
                       })}
                       {soltandoAqui && alvo.index >= semArrastado.length ? <MarcaDeSoltura /> : null}
                     </div>
-                  </section>
+                  </Secao>
+                  </div>
                 )
               })}
             </div>

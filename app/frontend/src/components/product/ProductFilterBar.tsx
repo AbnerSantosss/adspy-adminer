@@ -125,7 +125,7 @@ export function ProductFilterBar({ filters, onChange, onClear }: ProductFilterBa
   const total = activeProductFilterCount(filters)
 
   return (
-    <div className="filter-panel mb-4 flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+    <div className="filter-panel flex min-w-0 flex-col gap-3">
       <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
           <MagnifyingGlass weight="duotone" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

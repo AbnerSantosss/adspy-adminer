@@ -1128,3 +1128,106 @@ Gravado em: 2026-10-11 10:05
 - **Conferido:** busca por chaves e senhas nos arquivos do commit (só chaves falsas de teste); repositório privado.
 - **Não conferido:** suíte inteira de testes antes do commit.
 - Páginas: [[plano-v7-escalando-e-digitais]], [[estado-atual]].
+
+## [2026-11-29] código | Layout v8: seções com fundo próprio e banner por tela
+
+- **Pedido:** "no layout precisamos dar uma diferença nas seções, por exemplo onde tem muitos cards, background de seções" e "o designer dos banners estão muitos genericos tb trabalhe nisso pode grar imagem na api avvelon".
+- **Feito:**
+  - componente `components/layout/Secao.tsx`: caixa de seção com título, ícone, contagem, ação e tom (`faixa`, `destaque`, `quente`, `positivo`, `aviso`, `filtros`, `plana`); estilos no fim de `index.css`;
+  - 11 telas passaram a usar seções: Visão geral, Biblioteca, Produtos quentes, Recomendados, Nichos sensíveis (Escalando agora e Ofertas), Produtos digitais, Lojas, Para modelar, Concorrentes, Coleções e Esteira (4 agentes Opus, esforço alto, um pacote por agente em `registro/pacotes-v8/`);
+  - 10 artes de banner geradas pelo Avello, uma por tela, em `public/images/banners/*.webp` (792x360); `PageHeader.tsx` escolhe a arte pela rota.
+- **Entregue:** http://127.0.0.1:8000/
+- **Conferido:** `tsc`, `eslint` e `npm run build` sem erro; no navegador, tema escuro e claro, sem erro no console: `/`, `/produtos`, `/recomendados`, `/sensiveis`, `/digitais`, `/lojas`, `/criativos`, `/modelar`, `/concorrentes`, `/esteira`.
+- **Não conferido:** `/colecoes` no navegador; largura de celular.
+- **Decisão:** os nomes das classes de tom ficam escritos por extenso em `Secao.tsx` (`CLASSE_DO_TOM`). Montados em tempo de execução, o Tailwind tirava as classes do CSS e todas as seções saíam sem cor.
+- **Custo das imagens:** R$ 0,98 (US$ 0,1762; dólar R$ 5,5592 em 27/11/2026 18:35, última cotação disponível). Estimativa: o Avello não informa o valor cobrado.
+- **Sem commit.**
+- Páginas: [[estado-atual]], [[plano-frontend]].
+
+## [2026-11-29] código | Nicho 18+ no dicionário sensível (léxico v6)
+
+- **Pedido:** "ok veja se tem como colar nicho 18+".
+- **Feito:** nicho `produtos_eroticos` no dicionário de nichos sensíveis (`seeds/lexicon_sensitive.py` e `lexicon_sensitive_fr.py`, versão 6), com testes em `tests/test_lexicon.py`; acervo reclassificado.
+- **Entregue:** http://127.0.0.1:8000/sensiveis
+- **Conferido:** reclassificação terminou (87.942 criativos na versão 6); o nicho tem 238 ofertas "sensível" e 388 "duvidoso".
+- **Não conferido / falta:** ainda há falso positivo pela palavra "lube" (ex.: "Shooter Lube", lubrificante de arma, entrou como 18+). Precisa de termo de exclusão e nova reclassificação.
+- **Sem commit.**
+- Páginas: [[estado-atual]].
+
+## [2026-11-29] código | Para modelar: só ativo confirmado + reconferência das páginas do topo
+
+- **Pedido:** "depois verifique em para modelar, sempre aparece os mesmo videos"; "só quero garantir que isso não é algo que ficou salvo e sim uma consulta"; e "sim" para as duas correções propostas.
+- **Diagnóstico:** a lista é consulta ao vivo (sem cache no servidor). O problema era o "ativo": o anúncio só vira pausado quando a página dele passa por coleta completa, e quase nenhuma página passava (9 coletas de página em 72 h). Dos 24 primeiros da lista, só 4 tinham sido vistos no dia.
+- **Feito:**
+  - `GET /api/modelable` ganhou `seen_days` (padrão 7): só entra o anúncio que a coleta viu nos últimos N dias; 0 = sem corte. A resposta traz `seen_days` e `unconfirmed_total` (quantos ficaram de fora). Arquivos: `api/routes/modelable.py`, `schemas/modelable.py`.
+  - Tela `/modelar`: filtro "Visto nos últimos 2 / 7 / 30 dias / Qualquer data" (URL `?visto=`), aviso com a contagem dos que ficaram de fora e o atalho "Mostrar também". Arquivos: `pages/Modelable.tsx`, `hooks/useModelable.ts`, `lib/types.ts`.
+  - Agendador: `_enqueue_recheck_pages` (`jobs/scheduler.py`) enfileira por dia até 25 páginas (`recheck_pages_per_day` em `settings`; 0 desliga), as donas dos melhores anúncios não vistos há 3 dias, prioridade 20 (antes das palavras), sem repetir a mesma página em 3 dias. `collect_page` com `recheck` lê no máximo 150 anúncios da página (`RECHECK_MAX_ADS`), no país da página ou no do anúncio.
+- **Entregue:** http://127.0.0.1:8000/modelar
+- **Conferido:** `ruff` limpo; `pytest` de `test_api_modelable`, `test_scheduler`, `test_ingest` e `test_collect_breaker`: 75 passaram (4 testes novos). Rota no banco real: 8.914 confirmados em 7 dias, 15.506 de fora, 0,7 s. Tela aberta no navegador sem erro no console. As 25 primeiras páginas entraram na fila às 15:09 e as coletas começaram.
+- **Não conferido:** o efeito depois de alguns dias de reconferência; a suíte inteira de testes.
+- **Limites:** as outras listas de "ativos" (produtos, lojas, sensíveis, digitais, visão geral) não ganharam a regra. O anúncio não confirmado continua "ativo" no banco; só sai desta lista. A reconferência gasta até 3.750 anúncios dos 15.000 do orçamento diário. Página grande lida só em parte confirma o que foi visto, mas não pausa o que sumiu.
+- **Pendente de decisão do usuário:** novidade na nota, rebaixar o já visto/modelado e arquivar/transcrever sozinho os melhores do dia.
+- **Sem commit.**
+- Páginas: [[aba-para-modelar]], [[estado-atual]], [[plano-backend]].
+
+## [2026-11-29] layout | Banners em foto de estúdio e cartões menores
+
+- **Pedido:** as capas não ficaram boas (pareciam mockup) e os cartões ainda estavam grandes; refazer os banners como um designer faria, caprichando no pedido à API de imagem.
+- **Feito:** nova direção de arte: fotografia de estúdio de objetos reais (bússola e binóculo, tiras de filme, bancada de montagem, produtos em pedestal, cubos, frascos âmbar, livros, sacolas, xadrez, ferramentas de medição), fundo preto-azulado, luz ciano e contraluz âmbar; saem os ícones 3D em neon. As 10 artes foram geradas pelo Avello (1536x1024), recortadas em faixa 3:1 centrada no objeto e salvas em `app/frontend/public/images/banners/*.webp` (1200x400). `index.css`: banner sem `mix-blend-mode: screen`, faixa 3:1 colada à direita com esmaecimento à esquerda; `.creative-grid` de 260 px para 212 px de mínimo e espaço de 18 para 14 px; trilho de criativos mais estreito; nova classe `.card-grid-largo` (mínimo 280 px) em Produtos digitais, Concorrentes e Coleções. `PageHeader.tsx`: `?v=2` no endereço da arte, para o navegador não usar a imagem antiga.
+- **Entregue:** os 10 banners novos e as grades com mais cartões por linha.
+- **Conferido:** `tsc` sem erro; `npm run build` ok; `/modelar`, `/digitais` e `/produtos` abertos no navegador (tema escuro, 1095 px de largura) com o banner novo e 3 cartões por linha onde havia 2; sem erro no console.
+- **Não conferido:** tema claro, celular e as outras sete telas no navegador (as artes foram vistas só na folha de conferência). O `eslint` acusa 1 erro em `AdvertiserSheet.tsx`, arquivo que este trabalho não tocou.
+- **Limite:** em janela estreita o subtítulo do banner passa por cima do começo da foto.
+- **Custo das imagens:** R$ 1,01 (US$ 0,1808; dólar R$ 5,5592 em 27/11/2026 18:35, última cotação disponível). Estimativa: o Avello não informa o valor cobrado.
+- **Sem commit.**
+- Páginas: [[estado-atual]].
+
+## [2026-11-29] layout | Banners refeitos como cenas reais e detalhadas
+
+- **Pedido:** os banners de estúdio ficaram genéricos; o usuário quer imagens realistas, com muitos detalhes.
+- **Feito:** terceira direção de arte: fotografia cinematográfica de um lugar real, cheio de objetos e texturas, uma cena por tela (ponte de navio, acervo de filmes, sala de montagem, estúdio de foto de produto, bancada de relojoeiro, botica, escrivaninha de escritor, sala de expedição, clube de xadrez, oficina). Dez artes geradas pelo Avello, recortadas em faixa 3:1 (1500x500, WebP) com a altura do recorte escolhida por arte; `PageHeader.tsx` passou a pedir `?v=3` para o navegador não usar a imagem antiga.
+- **Entregue:** os 10 banners novos em `app/frontend/public/images/banners/`.
+- **Conferido:** `npm run build` ok; `/sensiveis`, `/modelar` e `/produtos` abertos no navegador (tema escuro) com o banner novo e o título legível à esquerda.
+- **Não conferido:** tema claro, celular e as outras sete telas no navegador (as artes foram vistas na folha de conferência).
+- **Custo das imagens:** R$ 3,08 (US$ 0,5538; dólar R$ 5,5592 em 27/11/2026 18:35, última cotação disponível). Estimativa: o Avello não informa o valor cobrado. Somado à leva anterior do dia: R$ 4,09.
+- **Sem commit.**
+- Páginas: [[estado-atual]].
+
+## [2026-11-29] layout | Banner com a foto de canto a canto e texto em vidro fosco
+
+- **Pedido:** o degradê sobre a foto estava forte demais; usar glassmorfismo, com a imagem de canto a canto e o escurecimento só para destacar o texto.
+- **Feito:** em `index.css`, a arte do banner (`.page-heading::before`) ocupa o banner inteiro, sem máscara nem opacidade reduzida; o título e o subtítulo ficam num painel de vidro fosco (`.page-heading-vidro`: desfoque de 14 px, fundo escuro translúcido em degradê leve, borda fina) e os botões da direita num painel igual (`.page-heading-acoes`). `PageHeader.tsx` recebeu as duas classes.
+- **Entregue:** banner novo em todas as telas que usam `PageHeader`.
+- **Conferido:** `tsc` sem erro; `npm run build` ok; `/sensiveis`, `/modelar` e `/concorrentes` (com botão) abertos no navegador, tema escuro.
+- **Não conferido:** tema claro, celular e as outras telas.
+- **Sem commit.**
+- Páginas: [[estado-atual]].
+
+## [2026-11-29] layout | Botões do banner dentro do painel de vidro
+
+- **Pedido:** o botão solto sobre a foto do banner não ficou bom.
+- **Feito:** em `PageHeader.tsx`, os botões passaram para dentro do painel de vidro do título, à direita do texto e separados por um fio; saiu a caixa de vidro separada (`.page-heading-acoes` virou só o fio e o recuo, em `index.css`). No celular o fio some e os botões descem para baixo do texto.
+- **Entregue:** banner com título e botões num painel só.
+- **Conferido:** `tsc` sem erro; `npm run build` ok; `/concorrentes` e `/colecoes` no navegador, tema escuro.
+- **Não conferido:** tema claro, celular e as telas de detalhe (coleção, concorrente, página) e Configurações, que também têm botões no banner.
+- **Sem commit.**
+- Páginas: [[estado-atual]].
+
+## [2026-11-29] layout | Fundo minimalista nas seções e slides da Visão geral refeitos
+
+- **Pedido:** "notei tb que não tem background nas seções, prciso que tenha mas que seja minimalista" e "os banners da visão geral tb precisamn ser refeitos e bem realistas".
+- **Feito:** em `index.css`, a seção (`.secao`) ficou um pouco mais clara que a página no tema escuro, ganhou um brilho suave no alto e sombra leve; a malha de pontos da `secao--faixa` virou uma grade fina de linhas no canto de cima, que some aos poucos. Em `Sensitive.tsx`, as abas de Nichos sensíveis que não tinham seção própria (Criativos, Anunciantes, Ângulos, Lá fora, Cobertura, Dicionário) agora ficam dentro de uma `Secao` (componente `ComFundo`); Escalando e Ofertas já desenham as suas. Os 4 slides do carrossel da Visão geral (`public/images/brand/hero-*.webp`, 1920 e 960 px) foram trocados por fotos realistas geradas pelo Avello: sala de criação com mural de provas, estufa com mudas crescendo, observatório olhando a cidade e loja conceito com vitrines. `OverviewIntro.tsx` ganhou `?v=2` nas artes e textos alternativos novos. As artes antigas ficaram guardadas no scratchpad da sessão (`hero-antigos/`).
+- **Custo:** R$ 0,87 (US$ 0,1566; dólar R$ 5,5592 em 27/11/2026 18:35), estimativa: o Avello não informa o valor cobrado.
+- **Entregue:** seções com fundo discreto; 4 slides novos na Visão geral.
+- **Conferido:** `tsc` sem erro; `npm run build` ok; no navegador, tema escuro, Visão geral (os 4 slides) e Nichos sensíveis (aba Criativos).
+- **Não conferido:** tema claro, celular e as demais telas com o fundo novo.
+- **Sem commit.**
+- Páginas: [[estado-atual]].
+
+## [2026-11-29] wiki | Layout da sessão consolidado na wiki
+
+- **Pedido:** "ok salve tudo na wiki".
+- **Feito:** nova seção 9 em [[identidade-visual-minerus]] com o padrão de layout aprovado hoje (banner por tela com foto realista, vidro fosco, botões no painel, seções com fundo minimalista, slides da Visão geral, regras do prompt, custos, o que foi conferido e o que está aberto); a seção 5 aponta para ela. Seção 10 em [[layout-atual]] remete à 9. Entrada do índice atualizada. Bloco "Onde parou (29/11/2026, noite)" de [[estado-atual]] resumido com as pendências.
+- **Entregue:** wiki em dia com o trabalho de layout de 29/11/2026.
+- **Sem commit.**
+- Páginas: [[identidade-visual-minerus]], [[layout-atual]], [[index]], [[estado-atual]].

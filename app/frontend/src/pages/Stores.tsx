@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/common/Skeleton'
 import { MarketSelect } from '@/components/layout/MarketSelect'
 import { useNomeDoMercado } from '@/hooks/useMercado'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Secao } from '@/components/layout/Secao'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -201,143 +202,164 @@ export default function Stores() {
         description="As páginas que mais anunciam no mercado escolhido. Quem mantém muitos criativos no ar por muito tempo costuma estar vendendo."
       />
 
-      <div className="filter-row mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
-        <div className="relative min-w-0 flex-1 basis-56">
-          <MagnifyingGlass weight="duotone" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="Buscar pelo nome da página ou pelo domínio…"
-            aria-label="Buscar loja pelo nome ou domínio"
-            className="pl-9"
-          />
-        </div>
-        <MarketSelect className="max-sm:max-w-none" />
-        <Select
-          aria-label="Categoria da página"
-          value={pageCategory}
-          onChange={(e) => {
-            setFiltros({ categoria: e.target.value, pagina: 1 })
-          }}
-        >
-          <option value="">Todas as categorias</option>
-          {categorias.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label} ({formatNumber(c.count)})
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Mínimo de criativos ativos"
-          value={String(minActiveCreatives)}
-          onChange={(e) => {
-            setFiltros({ minimo: Number(e.target.value), pagina: 1 })
-          }}
-        >
-          {MINIMOS.map((n) => (
-            <option key={n} value={n}>
-              {n === 1 ? 'Com criativo ativo' : `${n} criativos ativos ou mais`}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Ordenar por"
-          value={sort}
-          onChange={(e) => {
-            setFiltros({ ordem: e.target.value, pagina: 1 })
-          }}
-        >
-          {ORDENS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      <SkeletonSwap
-        loading={isPending}
-        skeleton={
-          <div className="grid gap-2">
-            {Array.from({ length: 8 }, (_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
+      <div className="pilha-de-secoes">
+        <Secao tom="filtros" compacta aria-label="Busca e filtros das lojas">
+          <div className="filter-row flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 basis-56">
+              <MagnifyingGlass weight="duotone" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                placeholder="Buscar pelo nome da página ou pelo domínio…"
+                aria-label="Buscar loja pelo nome ou domínio"
+                className="pl-9"
+              />
+            </div>
+            <MarketSelect className="max-sm:max-w-none" />
+            <Select
+              aria-label="Categoria da página"
+              value={pageCategory}
+              onChange={(e) => {
+                setFiltros({ categoria: e.target.value, pagina: 1 })
+              }}
+            >
+              <option value="">Todas as categorias</option>
+              {categorias.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label} ({formatNumber(c.count)})
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Mínimo de criativos ativos"
+              value={String(minActiveCreatives)}
+              onChange={(e) => {
+                setFiltros({ minimo: Number(e.target.value), pagina: 1 })
+              }}
+            >
+              {MINIMOS.map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? 'Com criativo ativo' : `${n} criativos ativos ou mais`}
+                </option>
+              ))}
+            </Select>
           </div>
-        }
-      >
-        {() =>
-          isError ? (
-            <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
-          ) : !data ? null : data.items.length === 0 ? (
-            <EmptyState
-              icon={Storefront}
-              title={temFiltro ? 'Nenhuma loja com esses filtros' : `Ainda não há lojas em ${nomeDoMercado}`}
-              description={
-                temFiltro
-                  ? 'Tente tirar algum filtro ou buscar por outro nome.'
-                  : 'As lojas aparecem quando a coleta acha anúncios ativos neste mercado. Ligue palavras-chave deste país na Coleta ou troque o mercado.'
-              }
-              action={
-                temFiltro ? undefined : (
-                  <Button asChild>
-                    <Link to="/coleta">Ir para a Coleta</Link>
-                  </Button>
-                )
-              }
-            />
-          ) : (
-            <>
-              <p className="mb-2 text-sm text-muted-foreground" aria-live="polite">
-                <span className="font-semibold text-foreground">{formatNumber(data.total)}</span>{' '}
-                {data.total === 1 ? 'loja encontrada' : 'lojas encontradas'} em {nomeDoMercado}
-              </p>
-              <FilterPending pending={isPlaceholderData}>
-                <div className="rounded-lg border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead>Página</TableHead>
-                        <TableHead>Loja</TableHead>
-                        <TableHead>Países</TableHead>
-                        <TableHead className="text-right">Criativos ativos</TableHead>
-                        <TableHead className="text-right">Anúncios ativos</TableHead>
-                        <TableHead className="text-right">Campeões</TableHead>
-                        <TableHead className="text-right" title="Anúncios ativos a mais ou a menos em 7 dias">
-                          7 dias
-                        </TableHead>
-                        <TableHead className="text-right">Curtidas</TableHead>
-                        <TableHead>Anuncia desde</TableHead>
-                        <TableHead />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {data.items.map((loja) => (
-                        <Linha
-                          key={loja.id}
-                          loja={loja}
-                          aoSeguir={() => acompanhar(loja)}
-                          seguindo={seguindoId === loja.id}
-                        />
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </FilterPending>
-              <div className="mt-5">
-                <Pagination
-                  page={data.page ?? page}
-                  pageSize={data.page_size ?? STORE_PAGE_SIZE}
-                  total={data.total}
-                  onChange={(p) => {
-                    setFiltros({ pagina: p })
-                    document.querySelector('main')?.scrollTo({ top: 0 })
-                  }}
-                />
+        </Secao>
+
+        <Secao
+          tom="destaque"
+          titulo="Lojas que mais anunciam agora"
+          descricao="Contagem do que a coleta achou no ar. Vendas e faturamento não aparecem aqui."
+          icone={<Storefront weight="duotone" size={18} />}
+          contagem={
+            data && !isError ? (
+              <span aria-live="polite">
+                {formatNumber(data.total)} {data.total === 1 ? 'loja encontrada' : 'lojas encontradas'} em {nomeDoMercado}
+              </span>
+            ) : isPending ? (
+              <span aria-live="polite">Carregando…</span>
+            ) : undefined
+          }
+          acao={
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              Ordenar por
+              <Select
+                aria-label="Ordenar por"
+                value={sort}
+                onChange={(e) => {
+                  setFiltros({ ordem: e.target.value, pagina: 1 })
+                }}
+              >
+                {ORDENS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          }
+        >
+          <SkeletonSwap
+            loading={isPending}
+            skeleton={
+              <div className="grid gap-2">
+                {Array.from({ length: 8 }, (_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
               </div>
-            </>
-          )
-        }
-      </SkeletonSwap>
+            }
+          >
+            {() =>
+              isError ? (
+                <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
+              ) : !data ? null : data.items.length === 0 ? (
+                <EmptyState
+                  icon={Storefront}
+                  title={temFiltro ? 'Nenhuma loja com esses filtros' : `Ainda não há lojas em ${nomeDoMercado}`}
+                  description={
+                    temFiltro
+                      ? 'Tente tirar algum filtro ou buscar por outro nome.'
+                      : 'As lojas aparecem quando a coleta acha anúncios ativos neste mercado. Ligue palavras-chave deste país na Coleta ou troque o mercado.'
+                  }
+                  action={
+                    temFiltro ? undefined : (
+                      <Button asChild>
+                        <Link to="/coleta">Ir para a Coleta</Link>
+                      </Button>
+                    )
+                  }
+                />
+              ) : (
+                <>
+                  <FilterPending pending={isPlaceholderData}>
+                    <div className="rounded-lg border bg-card">
+                      <Table>
+                        <TableHeader>
+                          <TableRow className="hover:bg-transparent">
+                            <TableHead>Página</TableHead>
+                            <TableHead>Loja</TableHead>
+                            <TableHead>Países</TableHead>
+                            <TableHead className="text-right">Criativos ativos</TableHead>
+                            <TableHead className="text-right">Anúncios ativos</TableHead>
+                            <TableHead className="text-right">Campeões</TableHead>
+                            <TableHead className="text-right" title="Anúncios ativos a mais ou a menos em 7 dias">
+                              7 dias
+                            </TableHead>
+                            <TableHead className="text-right">Curtidas</TableHead>
+                            <TableHead>Anuncia desde</TableHead>
+                            <TableHead />
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {data.items.map((loja) => (
+                            <Linha
+                              key={loja.id}
+                              loja={loja}
+                              aoSeguir={() => acompanhar(loja)}
+                              seguindo={seguindoId === loja.id}
+                            />
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </FilterPending>
+                  <div className="mt-5">
+                    <Pagination
+                      page={data.page ?? page}
+                      pageSize={data.page_size ?? STORE_PAGE_SIZE}
+                      total={data.total}
+                      onChange={(p) => {
+                        setFiltros({ pagina: p })
+                        document.querySelector('main')?.scrollTo({ top: 0 })
+                      }}
+                    />
+                  </div>
+                </>
+              )
+            }
+          </SkeletonSwap>
+        </Secao>
+      </div>
     </div>
   )
 }

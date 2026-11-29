@@ -10,7 +10,14 @@ Cada cartão leva o **veredito** (`adspy.modeling.verdict`): dá para modelar, c
 modelar. A lista mostra todo tipo de anúncio, com o selo do veredito em cada cartão; nada fica
 escondido. `verdict=pode|cuidado|nao` filtra por nível; vazio ou `todos` não filtra.
 
-Entra só criativo ativo, qualificado e não marcado como "não é campeão". Quando vários criativos
+Entra só criativo ativo, qualificado e não marcado como "não é campeão".
+
+**Ativo confirmado** (`seen_days`, padrão `SEEN_DAYS_PADRAO`): `is_active` quer dizer "estava no ar
+na última vez que a coleta viu", e um anúncio só vira pausado quando a página dele passa por uma
+coleta completa. Por isso a lista só conta o que a coleta viu nos últimos `seen_days` dias; o resto
+é "não confirmado" e fica de fora (`unconfirmed_total` diz quantos). `seen_days=0` mostra tudo.
+
+Quando vários criativos
 apontam para o mesmo produto, fica o de maior nota (um por produto), para a lista não repetir a
 mesma oferta dez vezes.
 """
@@ -49,6 +56,10 @@ from adspy.schemas.modelable import ModelableCard, ModelableList, ModelingBreakd
 router = APIRouter(tags=["para modelar"])
 
 SORTS = ("modeling", "score", "newest", "days")
+
+# Dias sem ser visto pela coleta a partir dos quais o anúncio deixa de contar como ativo
+# confirmado. O agendador usa o mesmo número para reconferir o topo (`scheduler.RECHECK_*`).
+SEEN_DAYS_PADRAO = 7
 
 # Pesos da nota (somam 100). Mudou aqui, mude a página `aba-para-modelar` da wiki.
 PESO_NOTA = 0.35  # nota do criativo × 0,35 (até 35)
@@ -197,6 +208,7 @@ def _conditions(
     min_days: int,
     ready: bool,
     verdict: str | None = None,
+    seen_days: int = 0,
 ) -> list:
     """`verdict`: `pode|cuidado|nao` fica só com o nível; None ou `todos` não filtra (a lista
     mostra todo tipo de anúncio; o "não modelar" aparece com o selo)."""
@@ -205,6 +217,8 @@ def _conditions(
         Creative.qualified.is_(True),
         Creative.not_champion.is_(False),
     ]
+    if seen_days > 0:
+        conds.append(Creative.last_seen_at >= func.now() - timedelta(days=seen_days))
     if verdict in LEVELS:
         conds.append(level_sql() == verdict)
     paises = market_codes(country)
@@ -288,6 +302,10 @@ def list_modelable(
     min_days: int = Query(0, ge=0, description="Dias mínimos no ar"),
     min_score: int = Query(0, ge=0, le=100, description="Nota de modelagem mínima"),
     ready: bool = Query(False, description="Só os prontos agora (vídeo arquivado e transcrito)"),
+    seen_days: int = Query(
+        SEEN_DAYS_PADRAO, ge=0, le=365,
+        description="Só anúncios vistos pela coleta nos últimos N dias; 0 = todos",
+    ),
     verdict: Literal["pode", "cuidado", "nao", "todos"] | None = Query(
         None, description="Veredito de modelagem; vazio ou 'todos' = mostra tudo"
     ),
@@ -301,9 +319,15 @@ def list_modelable(
         "country": country or [], "offer_type": offer_type, "format": format or [], "q": q,
         "min_days": min_days, "ready": ready,
     }
-    conds = _conditions(**filtros, verdict=verdict)
+    conds = _conditions(**filtros, verdict=verdict, seen_days=seen_days)
     melhores = _ranked(conds, min_score)
     total = db.execute(select(func.count()).select_from(melhores)).scalar_one()
+    # quantos a regra dos `seen_days` deixou de fora (0 quando a regra está desligada)
+    unconfirmed_total = 0
+    if seen_days > 0:
+        todos = _ranked(_conditions(**filtros, verdict=verdict), min_score)
+        sem_regra = db.execute(select(func.count()).select_from(todos)).scalar_one()
+        unconfirmed_total = max(0, sem_regra - total)
     if ready:
         ready_total = total
     else:
@@ -348,5 +372,5 @@ def list_modelable(
         )
     return ModelableList(
         items=items, total=total, ready_total=ready_total, blocked_hidden=blocked_hidden,
-        page=page, page_size=page_size,
+        page=page, page_size=page_size, seen_days=seen_days, unconfirmed_total=unconfirmed_total,
     )

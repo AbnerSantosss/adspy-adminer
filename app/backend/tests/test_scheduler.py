@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from adspy.config import settings
 from adspy.jobs import scheduler
-from adspy.models import CollectRun, Job, Keyword, Page
+from adspy.models import CollectRun, Creative, Job, Keyword, Page
 
 # 12:00 UTC = 09:00 em São Paulo (dentro de 08:00-23:00)
 AGORA = datetime(2026, 10, 5, 12, 0, tzinfo=UTC)
@@ -424,3 +424,104 @@ def test_orcamento_total_nao_passa_de_orcamento_mais_um_max_ads(db_session):
     assert 10000 + enfileirado <= 15000 + 500
     assert sorted(set(_paises_na_fila(db_session))) == ["AR", "BR", "CL", "CO", "MX", "PE", "US"]
     assert len(jobs) == 10  # 7 do piso + 3 das fatias (5 000 / 500)
+
+
+# --------------------------------------------------------------------------- reconferência
+
+
+def _parado(s, page: Page, score: int, *, dias: int = 10, **kw) -> Creative:
+    dados = {
+        "creative_key": f"rk{page.id}-{score}-{dias}",
+        "page_id": page.id,
+        "display_format": "VIDEO",
+        "destination": "site",
+        "qualified": True,
+        "score": score,
+        "countries": ["BR"],
+        "last_seen_at": AGORA - timedelta(days=dias),
+    }
+    dados.update(kw)
+    c = Creative(**dados)
+    s.add(c)
+    s.commit()
+    return c
+
+
+def _pagina(s, n: int, **kw) -> Page:
+    p = Page(page_id=f"r{n}", name=f"página {n}", **kw)
+    s.add(p)
+    s.commit()
+    return p
+
+
+def _rechecks(s) -> list[Job]:
+    return s.execute(
+        select(Job).where(Job.kind == "collect_page").order_by(Job.id)
+    ).scalars().all()
+
+
+def test_reconfere_as_paginas_dos_melhores_anuncios_parados(db_session):
+    boa, media, fresca, pausada, lida = (_pagina(db_session, n) for n in range(1, 6))
+    _parado(db_session, media, 60)
+    _parado(db_session, boa, 90)
+    _parado(db_session, fresca, 99, dias=1)  # vista há pouco: não precisa
+    _parado(db_session, pausada, 99, is_active=False)
+    _parado(db_session, lida, 99)
+    db_session.add(CollectRun(
+        kind="page", page_id=lida.id, country="BR", status="partial",
+        started_at=AGORA - timedelta(days=1),
+    ))
+    db_session.commit()
+
+    r = scheduler.tick(db_session, AGORA)
+    db_session.commit()
+    assert r.pages == 2
+    jobs = _rechecks(db_session)
+    assert [j.payload for j in jobs] == [
+        {"page_id": boa.id, "recheck": True},
+        {"page_id": media.id, "recheck": True},
+    ]
+    assert {j.priority for j in jobs} == {scheduler.PRIORITY_PAGE_RECHECK}
+    assert scheduler.PRIORITY_PAGE_RECHECK < scheduler.PRIORITY_KEYWORD
+
+    # segundo tick: as tarefas pendentes não se repetem
+    scheduler.tick(db_session, AGORA + timedelta(minutes=1))
+    db_session.commit()
+    assert len(_rechecks(db_session)) == 2
+
+
+def test_reconferencia_respeita_a_cota_do_dia_e_o_desligado(db_session):
+    paginas = [_pagina(db_session, n) for n in range(1, 5)]
+    for i, pg in enumerate(paginas):
+        _parado(db_session, pg, 90 - i)
+    scheduler.set_setting(db_session, scheduler.RECHECK_PER_DAY_KEY, 2)
+    db_session.commit()
+
+    assert scheduler.tick(db_session, AGORA).pages == 2
+    db_session.commit()
+    # tarefas concluídas continuam contando na cota do dia (a cota olha a hora de criação)
+    for j in _rechecks(db_session):
+        j.status = "done"
+        j.created_at = AGORA
+        db_session.add(CollectRun(
+            kind="page", page_id=j.payload["page_id"], country="BR", status="partial",
+            started_at=AGORA,
+        ))
+    db_session.commit()
+    assert scheduler.tick(db_session, AGORA + timedelta(hours=1)).pages == 0
+    # no dia seguinte a cota volta
+    assert scheduler.tick(db_session, AGORA + timedelta(days=1)).pages == 2
+    db_session.commit()
+    assert [j.payload["page_id"] for j in _rechecks(db_session)] == [p.id for p in paginas]
+
+    scheduler.set_setting(db_session, scheduler.RECHECK_PER_DAY_KEY, 0)
+    _parado(db_session, _pagina(db_session, 9), 95)
+    assert scheduler.tick(db_session, AGORA + timedelta(days=2)).pages == 0
+
+
+def test_reconferencia_le_no_pais_do_anuncio_quando_ele_nao_roda_no_da_pagina(db_session):
+    pg = _pagina(db_session, 1, home_country="BR")
+    _parado(db_session, pg, 80, countries=["FR", "US"])
+    scheduler.tick(db_session, AGORA)
+    db_session.commit()
+    assert _rechecks(db_session)[0].payload == {"page_id": pg.id, "recheck": True, "country": "FR"}

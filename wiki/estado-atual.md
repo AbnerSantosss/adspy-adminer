@@ -1,6 +1,6 @@
 ---
 tipo: controle
-atualizado: 2026-11-22
+atualizado: 2026-11-29
 tags: [estado, retomada, checkpoint, pendencias]
 ---
 
@@ -27,6 +27,28 @@ O app já existe em `app/`: veja [[app-construido-guia-e-arquitetura]] (como usa
 Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend]], [[plano-frontend]], [[criativos-campeoes-e-modelagem]], [[analise-critica-e-decisoes-v2]]. O [[prd-adspy-proprio]] continua como lista de requisitos; onde divergir, vale o plano v2.
 
 ---
+
+## Onde parou (29/11/2026, noite) — sem commit
+
+- **Layout aprovado pelo usuário, sem commit:** banner com foto realista por tela (de canto a canto), título e botões no mesmo painel de vidro fosco, seções com fundo minimalista e os 4 slides da Visão geral trocados por fotos realistas. Tudo descrito em [[identidade-visual-minerus]], seção 9.
+- Falta: conferir tema claro, celular e as telas de detalhe com o banner novo; fazer o commit quando o usuário pedir.
+- As pendências dos blocos abaixo (nota de "Para modelar", "lube" no 18+, regra dos 7 dias) continuam valendo.
+
+## Onde parou (29/11/2026, fim da tarde) — sem commit
+
+- Banners refeitos em foto de estúdio (10 artes pelo Avello) e cartões menores nas grades. Build feito; conferido em `/modelar`, `/digitais` e `/produtos`.
+- Falta: o usuário aprovar as artes; conferir tema claro e celular; subtítulo do banner passa sobre a foto em janela estreita.
+- As pendências do bloco abaixo continuam valendo.
+
+## Onde parou (29/11/2026, tarde) — sem commit
+
+- **Feito, sem commit:** nicho 18+ no dicionário sensível (léxico v6); layout v8 (seções com fundo e banner por tela); em [[aba-para-modelar]], só entra anúncio visto pela coleta nos últimos 7 dias, e o agendador reconfere por dia 25 páginas dos melhores anúncios.
+- **Falta:**
+  - fazer o commit quando o usuário pedir;
+  - o usuário decidir sobre as 3 melhorias da nota de "Para modelar": novidade na nota, rebaixar o já visto/modelado, arquivar e transcrever sozinho os melhores do dia (com custo estimado antes);
+  - levar a regra "visto nos últimos 7 dias" para as outras listas de ativos (produtos, lojas, sensíveis, digitais, visão geral), se o usuário quiser;
+  - 18+: tirar o falso positivo da palavra "lube" (ex.: "Shooter Lube", lubrificante de arma) e reclassificar;
+  - olhar em alguns dias se a reconferência está confirmando ou pausando o topo da lista.
 
 ## Onde parou (29/11/2026)
 

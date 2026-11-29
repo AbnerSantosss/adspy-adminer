@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SlidersHorizontal } from '@phosphor-icons/react'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Secao } from '@/components/layout/Secao'
 import { AngulosSensiveis } from '@/components/sensitive/AngulosSensiveis'
 import { AnunciantesSensiveis } from '@/components/sensitive/AnunciantesSensiveis'
 import { CoberturaSensivel } from '@/components/sensitive/CoberturaSensivel'
@@ -146,6 +147,7 @@ export default function Sensitive() {
                     </Button>
                   }
                 />
+                <ComFundo semFundo={v.id === 'ofertas'} rotulo={v.label}>
                 <div className="grid min-w-0 gap-4 xl:grid-cols-[17rem_minmax(0,1fr)] xl:items-start">
                   <aside
                     aria-label="Filtros"
@@ -155,9 +157,12 @@ export default function Sensitive() {
                   </aside>
                   <div className="min-w-0">{conteudo(v.id)}</div>
                 </div>
+                </ComFundo>
               </>
             ) : (
-              conteudo(v.id)
+              <ComFundo semFundo={v.id === 'escalando'} rotulo={v.label}>
+                {conteudo(v.id)}
+              </ComFundo>
             )}
           </TabsContent>
         ))}
@@ -183,5 +188,15 @@ export default function Sensitive() {
         </SheetContent>
       </Sheet>
     </div>
+  )
+}
+
+/** Fundo de seção para as abas; as que já desenham as próprias seções ficam sem. */
+function ComFundo({ semFundo, rotulo, children }: { semFundo: boolean; rotulo: string; children: ReactNode }) {
+  if (semFundo) return <>{children}</>
+  return (
+    <Secao tom="faixa" aria-label={rotulo}>
+      {children}
+    </Secao>
   )
 }

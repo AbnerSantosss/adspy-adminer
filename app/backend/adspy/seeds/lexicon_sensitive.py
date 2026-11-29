@@ -795,22 +795,71 @@ C: "bladder leaks"
 @niche produtos_eroticos
 @key brinquedos
 @lang pt
-F: vibrador, sugador, sugador de clitóris, estimulador clitoriano, masturbador masculino, anel peniano, sex shop, produtos eróticos, brinquedo erótico, ponto G(M)
-C: sugador, vibrador
+F: vibrador, vibradores, sugador(M), sugadores(M), sugador de clitóris, sugadores de clitóris, sugador clitoriano, rosa sugadora, sugador rosa, estimulador clitoriano, estimulador de clitóris, masturbador masculino, masturbador feminino, anel peniano, anel vibratório, capa peniana, prótese peniana(M), vibrador de casal, vibrador ponto G, vibrador rabbit, vibrador bullet, cápsula vibratória, ovo vibratório, calcinha vibratória, bolinhas tailandesas, plug anal, dildo, sex shop, sexshop, loja erótica, boutique sensual, produtos eróticos, brinquedo erótico, brinquedos eróticos, brinquedos adultos, satisfyer, ponto G(M)
+C: vibrador, "sugador de clitóris", "sex shop", "produtos eróticos"
 @lang es
-F: vibrador, succionador, juguete sexual, juguetes sexuales, sex shop
+F: vibrador, vibradores, succionador(M), succionador de clítoris, rosa succionadora, juguete sexual, juguetes sexuales, juguete erótico, juguetes eróticos, juguetes para adultos, sex shop, sexshop, tienda erótica, consolador, dildo, masturbador, masturbador masculino, anillo vibrador, anillo para el pene, huevo vibrador, bala vibradora, estimulador de clítoris, vibrador para parejas, bolas chinas, plug anal, satisfyer, punto G(M)
+C: "juguete sexual", "succionador de clítoris", "sex shop"
 @lang en
-F: vibrator, clitoral suction, rose toy, sex toy, adult toy, masturbator, cock ring, clitoral(M), G-spot(M)
+F: vibrator, vibrators, clitoral suction, rose toy, sex toy, sex toys, adult toy, adult toys, adult store, sex shop, masturbator, male masturbator, cock ring, rabbit vibrator, wand vibrator, bullet vibrator, couples vibrator, remote control vibrator, app controlled vibrator, panty vibrator, vibrating egg, clitoral stimulator, clit sucker, suction toy, pleasure toy, dildo, butt plug, anal plug, ben wa balls, fleshlight, satisfyer, womanizer, lovense, we-vibe, personal massager(M), wand massager(M), stroker(M), clitoral(M), G-spot(M)
+C: "sex toy", vibrator, "rose toy", "adult toys", "clitoral suction", "couples vibrator"
 @key geis_lubrificantes
 @lang pt
-F: gel lubrificante, lubrificante íntimo, gel excitante, gel esquenta, óleo de massagem sensual
+F: gel lubrificante, gel lubrificante íntimo, lubrificante íntimo, lubrificante à base de água, lubrificante saborizado, lubrificante beijável, gel lubrificante comestível, gel excitante, gel esquenta, gel esquenta e esfria, gel hot, óleo de massagem sensual, lubrificante(M)
+C: "gel lubrificante", "lubrificante íntimo"
 @lang es
-F: lubricante íntimo, gel excitante
+F: lubricante íntimo, lubricante sexual, lubricante personal, gel lubricante, lubricante a base de agua, lubricante con sabor, gel excitante, lubricante(M), gel íntimo(M)
+C: "lubricante íntimo", "gel lubricante"
 @lang en
-F: lube, personal lubricant, arousal gel
+F: lube, personal lubricant, water based lube, water based lubricant, silicone lube, flavored lube, warming lube, intimate lubricant, arousal gel, lubricant(M)
+C: "personal lubricant", "water based lube", "arousal gel"
+@key lingerie
+@lang pt
+F: lingerie sensual, lingerie sexy, lingerie erótica, fantasia erótica, fantasias eróticas, fantasia sensual, body rendado, body sensual, body transparente, cinta-liga, camisola sexy, camisola sensual, baby doll sensual, babydoll sensual, conjunto sensual, espartilho, corselet sensual, corpete sensual, cueca sensual, cueca erótica, calcinha comestível, robe sensual, lingerie(M), conjunto de lingerie(M), lingerie de renda(M), camisola de renda(M), meia arrastão(M), fantasia de enfermeira(M)
+C: "lingerie sensual", "fantasia erótica", "body rendado"
+@lang es
+F: lencería sexy, lencería erótica, lencería sensual, disfraz erótico, disfraces eróticos, body sexy, babydoll, baby doll, liguero, ligueros, portaligas, corsé sexy, conjunto sexy, camisón sexy, ropa interior sexy, ropa interior erótica, bodystocking, lencería(M), lencería de encaje(M), disfraz sexy(M), medias de red(M)
+C: "lencería sexy", "lencería erótica", "disfraz erótico"
+@lang en
+F: sexy lingerie, sensual lingerie, erotic lingerie, bodysuit lingerie, lingerie bodysuit, babydoll, babydoll lingerie, teddy lingerie, role play costume, roleplay costume, garter belt, garter set, bodystocking, fishnet bodystocking, sheer lingerie, boudoir lingerie, fantasy lingerie, sexy nightie, sexy nightgown, chemise lingerie, sexy underwear, men's sexy underwear, edible underwear, lingerie(M), lace lingerie(M), lingerie set(M), plus size lingerie(M), sexy costume(M)
+C: "sexy lingerie", babydoll, "bodysuit lingerie", "role play costume", "garter belt"
+@key cosmetico_sensual
+@lang pt
+F: perfume de feromônio, perfume de feromônios, perfume com feromônio, perfume com feromônios, perfume afrodisíaco, gel de sensação, gel beijável, gel comestível, óleo beijável, vela de massagem, vela beijável, bolinha explosiva, bolinhas explosivas, excitante feminino, excitante em gotas, gotas excitantes, gel vibrador, vibrador líquido, gel de jambu, cosmético sensual, cosméticos sensuais, cosmético erótico, cosméticos eróticos, kit sensual, kit erótico, feromônio(M), feromônios(M), afrodisíaco(M), spray retardante(M), gel retardante(M), retardante(M), dessensibilizante(M)
+C: "perfume de feromônio", "bolinha explosiva", "cosméticos eróticos", "gel beijável"
+@lang es
+F: perfume con feromonas, perfume de feromonas, perfume afrodisíaco, gel estimulante, gel estimulante femenino, aceite de masaje erótico, aceite de masaje sensual, vela de masaje, gel comestible, aceite comestible, cosmética erótica, cosméticos eróticos, kit erótico, feromonas(M), afrodisíaco(M), retardante(M), spray retardante(M)
+C: "perfume con feromonas", "gel estimulante", "vela de masaje"
+@lang en
+F: pheromone perfume, pheromone cologne, pheromone oil, pheromone spray, aphrodisiac perfume, arousal oil, arousal serum, arousal cream, massage candle, kissable massage oil, edible massage oil, sensual massage oil, erotic massage oil, warming massage oil, edible body paint, tingling gel, clitoral stimulating gel, pleasure balm, sensual kit, pheromones(M), pheromone(M), aphrodisiac(M), delay spray(M), delay gel(M), desensitizing spray(M)
+C: "pheromone perfume", "pheromone cologne", "massage candle", "arousal oil", "delay spray"
+@key infoproduto_adulto
+@lang pt
+F: curso de sedução, segredos da sedução, guia de sexo para casal, pompoarismo, pompoar, curso de pompoarismo, massagem tântrica, curso de massagem tântrica, como enlouquecer um homem na cama, enlouquecer um homem na cama, como enlouquecer um homem, kama sutra, posições sexuais, jogos eróticos, jogo erótico, baralho erótico, dados eróticos, apimentar a relação, apimentar o casamento, apimentar o relacionamento, curso de sexualidade, curso de dança sensual, bom de cama, boa de cama(M), jogos para casal(M), jogo de casal(M), posições na cama(M), esquentar a relação(M), arte da sedução(M), sexóloga(M), orgasmo feminino(M)
+C: pompoarismo, "massagem tântrica", "apimentar a relação", "kama sutra"
+@lang es
+F: masaje tántrico, curso de masaje tántrico, guía de sexo para parejas, juegos eróticos, juego erótico, juegos de pareja picantes, dados eróticos, cartas eróticas, kama sutra, posiciones sexuales, curso de seducción, volver loco a un hombre en la cama, enloquecer a un hombre en la cama, pompoarismo, juegos para parejas(M), tantra(M), arte de la seducción(M), sexóloga(M)
+C: "masaje tántrico", "juegos eróticos", "kama sutra"
+@lang en
+F: tantric massage, tantric massage course, tantra course, couples intimacy guide, couples intimacy, intimacy course, sex positions, sex positions guide, couples game, couples card game, spicy couples game, naughty dice, sex dice, kama sutra, yoni massage, how to last longer in bed guide, drive him wild in bed, drive your man wild, seduction course, sex coach, intimacy coach, pleasure coach, sexual wellness course, spice up your sex life, spice up the bedroom, kegel course(M), yoni course(M), tantric sex(M), art of seduction(M), dirty talk(M), female orgasm(M), bedroom secrets(M), spice up your relationship(M)
+C: "tantric massage", "sex positions", "couples game", "kama sutra", "spice up your sex life"
+@key relacionamento
+@lang pt
+F: app de encontro para adultos, site de encontro para adultos, encontros para adultos, encontros casuais, encontro casual, relacionamento casual, sugar daddy, sugar baby, sugar dating, namoro maduro, chat adulto, chat erótico, solteiros na sua cidade, solteiras na sua cidade, solteiras na sua região, relacionamento liberal, casais liberais, casa de swing, amizade colorida(M), namoro(M), namoro online(M), site de namoro(M), app de namoro(M), app de encontros(M), site de relacionamento(M), paquera(M)
+C: "encontros casuais", "sugar daddy", "namoro maduro", "chat adulto"
+@lang es
+F: citas casuales, citas para adultos, encuentros casuales, encuentros discretos, relaciones casuales, sugar daddy, sugar baby, solteros cerca de ti, solteras cerca de ti, chat para adultos, chat erótico, citas maduras, swingers, app de citas(M), aplicación de citas(M), citas en línea(M)
+C: "citas casuales", "encuentros casuales", "sugar daddy"
+@lang en
+F: adult dating, adult dating app, hookup app, casual dating, casual encounters, discreet dating, affair dating, sugar dating, sugar daddy, sugar baby, sugar mommy, cougar dating, mature dating, mature singles, singles near you, local singles, singles in your area, adult chat, no strings attached(M), one night stand, swingers, hookup(M), hook up(M), dating app(M), dating site(M), online dating(M), dating(M), meet singles(M), senior dating(M), flirt chat(M), friends with benefits(M)
+C: "adult dating", "casual dating", "sugar dating", "hookup app", "mature dating", "singles near you"
 @key -
 @lang pt
--: vibrador de concreto, vibrador para concreto, lubrificante automotivo, óleo de motor, massageador muscular, WD-40
+-: bloco de concreto, máquina de bloco, cortadora de concreto, vibrador de concreto, vibrador para concreto, vibrador de imersão, vibrador para caçamba, vibrador de caçamba, vibrador pneumático, vibrador industrial, motor vibrador, mesa vibratória, placa vibratória, vibradores de concreto, vibradores de imersão, concretagem, concretar, betoneira, compactador de solo, locação de equipamentos, aluguel de equipamentos, confecção de lingerie, moldes de lingerie, corte e costura, lubrificante automotivo, óleo lubrificante, lubrificante para peça de mão, óleo de motor, massageador muscular, WD-40, sugador odontológico, sugador cirúrgico, sugador de saliva, sugador descartável, sugador endodôntico, sugador de pó, sugador nasal, aspirador nasal, sugador de mosquito, sugador de mosquitos, sugador de cravos, sugador de leite, odontológico, odontológica, odontológicos, odontológicas, odontologia, dentista, hospitalar, dentalspeed, dental speed, dentalcremer, dental cremer, body bebê, body de bebê, body infantil, lingerie pós-cirúrgica, sutiã pós-cirúrgico, retardante de chamas, retardante de chama, antichamas, armadilha de feromônio, feromônio para cães, feromônio para gatos, datação por carbono, violência no namoro
+@lang es
+-: vibrador de cemento, cortadora de concreto, compactadora, revolvedora, vibrador de concreto, vibrador para concreto, vibrador de hormigón, vibrador para hormigón, vibrador de inmersión, vibradores de concreto, hormigón, confección de lencería, curso de confección, patronaje, silla gamer, sillas gamer, succionador de piojos, peine eléctrico, aspirador nasal, succionador nasal, lubricante automotriz, lubricante industrial, aceite lubricante, lubricante para cadena, aceite de motor, odontológico, odontológica, dentista, body de bebé, body para bebé, ropa de bebé, retardante de llama, retardante de fuego, ignífugo, trampa de feromonas, datación por carbono, violencia en el noviazgo
+@lang en
+-: gun lube, gun oil, firearm, firearms, concrete vibrator, vibrator motor, vibration motor, vibration plate, vibrating plate, massage gun, engine lube, chain lube, lube oil, oil change, auto lube, dental chair, dental suction, saliva ejector, dentist, baby bodysuit, infant bodysuit, toddler, post surgical bra, flame retardant, fire retardant, pheromone trap, cat pheromone, dog pheromone, pheromone diffuser, carbon dating, radiocarbon dating, teen dating, dating violence, rv hookup, water hookup
 @lang *
 E: 🍆, 🍌, 🥒, 💦, 🔥, 💊, ⚡, 🍑
 

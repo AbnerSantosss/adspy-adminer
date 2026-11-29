@@ -318,8 +318,10 @@
   .section-heading h2 svg { color: hsl(var(--primary)); width: 26px; height: 26px; }
   .section-heading p { color: hsl(var(--foreground) / .82); font-size: 14px; line-height: 1.55; margin-top: 4px; max-width: 80ch; }
   .creative-rail { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 12px; }
-  .creative-rail > li { width: clamp(248px, 23vw, 290px); flex-shrink: 0; scroll-snap-align: start; }
-  .creative-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; }
+  .creative-rail > li { width: clamp(212px, 17vw, 244px); flex-shrink: 0; scroll-snap-align: start; }
+  .creative-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 212px), 1fr)); gap: 14px; }
+  /* Grade dos cartões largos (ofertas digitais, concorrentes, coleções): cabe um a mais por linha. */
+  .card-grid-largo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
   .creative-card { min-width: 0; overflow: hidden; border-radius: 16px; }
   .creative-card .creative-thumb { border-radius: 12px; }
   .advertiser-avatar { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; background: hsl(var(--accent)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border)); border-radius: 50%; font-size: 11px; font-weight: 600; }
@@ -365,7 +367,7 @@
     .section-heading { gap: 6px; }
     .section-heading h2 { font-size: 16px; }
     .section-heading p { max-width: 40ch; }
-    .creative-grid { gap: 16px; }
+    .creative-grid { gap: 12px; }
     input, select, textarea { font-size: 16px !important; }
     [role=tablist] { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
     .filter-fields { grid-template-columns: minmax(0,1fr); }
@@ -501,27 +503,45 @@
   .creative-card { box-shadow: 0 6px 22px hsl(var(--shadow) / .05); }
   .dark .creative-card { box-shadow: inset 0 1px 0 hsl(var(--foreground) / .03); }
   .dark .creative-card:hover { box-shadow: 0 0 0 1px hsl(var(--neon) / .25), 0 10px 30px -12px hsl(var(--neon) / .35); }
-  /* Cabeçalho das telas: cartão escuro com a onda neon saindo pela direita. */
+  /* Cabeçalho das telas: banner escuro nos dois temas, com a arte da área (--banner-arte) à direita. */
   .page-heading {
-    position: relative; isolation: isolate; padding: 18px 24px; border-radius: 18px; border: 1px solid hsl(var(--border)); overflow: hidden;
-    background-color: hsl(var(--card));
-    box-shadow: 0 4px 14px hsl(var(--shadow) / .04);
+    position: relative; isolation: isolate; min-height: 148px; padding: 18px 20px; border-radius: 20px; border: 1px solid hsl(var(--hero-border)); overflow: hidden;
+    background-color: hsl(var(--hero)); color: hsl(var(--hero-foreground));
+    background-image: linear-gradient(100deg, hsl(var(--hero)) 0%, hsl(var(--hero-2)) 100%);
+    box-shadow: inset 0 1px 0 hsl(var(--hero-foreground) / .04), 0 16px 40px -30px hsl(var(--neon) / .45);
   }
   .page-heading::before {
-    content: ''; position: absolute; z-index: -1; inset: 0 0 0 auto; width: min(46%, 560px);
-    background: url('/images/brand/onda-cabecalho.svg') no-repeat right center / cover;
-    opacity: .9; pointer-events: none;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%);
-    mask-image: linear-gradient(90deg, transparent, #000 45%);
+    content: ''; position: absolute; z-index: -1; inset: 0;
+    background: var(--banner-arte) no-repeat center / cover;
+    pointer-events: none;
   }
-  :root:not(.dark) .page-heading::before { opacity: .55; }
-  /* Com botões à direita, a onda fica mais discreta para não brigar com eles. */
-  .page-heading.has-actions::before { opacity: .35; }
+  /* Vidro fosco atrás do texto: a foto vai de canto a canto e só aqui ela é escurecida. */
+  .page-heading-vidro {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px;
+    max-width: 100%; padding: 14px 20px 16px; border-radius: 14px;
+    border: 1px solid hsl(var(--hero-foreground) / .14);
+    background: linear-gradient(100deg, hsl(var(--hero) / .78), hsl(var(--hero) / .52));
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: inset 0 1px 0 hsl(var(--hero-foreground) / .08), 0 10px 30px -14px rgb(0 0 0 / .6);
+  }
+  .page-heading-texto { min-width: 0; max-width: 62ch; }
+  /* Botões dentro do mesmo vidro do título, separados por um fio. */
+  .page-heading-acoes { padding-left: 22px; border-left: 1px solid hsl(var(--hero-foreground) / .14); }
+  /* Fio neon embaixo, para o banner não parecer só uma foto. */
+  .page-heading::after {
+    content: ''; position: absolute; z-index: -1; left: 40px; bottom: 0; width: 96px; height: 3px; border-radius: 3px 3px 0 0;
+    background: hsl(var(--neon)); box-shadow: 0 0 14px hsl(var(--neon) / .7); pointer-events: none;
+  }
+  .page-heading p { color: hsl(var(--hero-muted)); }
   .page-heading h1 { font-family: var(--fonte-titulo); font-weight: 750; letter-spacing: -.5px; }
   .pagination-bar { flex-wrap: wrap; }
   .pagination-controls { display: flex; align-items: center; gap: 8px; }
   @media(max-width: 639px) {
-    .page-heading { padding: 14px 16px; }
+    .page-heading { min-height: 104px; padding: 12px; }
+    .page-heading-vidro { padding: 12px 14px; }
+    .page-heading-acoes { padding-left: 0; border-left: 0; }
+    .page-heading::after { left: 26px; }
     .page-heading h1 { font-size: 22px; }
     .pagination-controls { width: 100%; justify-content: space-between; gap: 4px; }
     .pagination-controls button { padding-inline: 8px; gap: 4px; }
@@ -538,4 +558,72 @@
    links soltos a recebem à mão. Nos componentes, a mesma condição é a variante `toque:` do Tailwind. */
 @media (max-width: 639px), (pointer: coarse) {
   .tap-44 { min-height: 44px; }
+}
+
+/* Seções: cada bloco de cartões ganha fundo próprio (componente Secao). */
+@layer components {
+  :root { --secao: 190 24% 93.5%; --secao-borda: 190 18% 85%; }
+  .dark { --secao: 198 34% 7.6%; --secao-borda: 192 24% 16.5%; }
+  .secao {
+    --secao-cor: var(--primary);
+    position: relative; isolation: isolate; min-width: 0; padding: 20px 22px 22px;
+    border: 1px solid hsl(var(--secao-borda)); border-radius: 20px; background-color: hsl(var(--secao));
+    /* brilho suave no alto: separa a seção da página sem desenho nenhum */
+    background-image: linear-gradient(180deg, hsl(var(--foreground) / .03), transparent 180px);
+  }
+  .dark .secao { box-shadow: inset 0 1px 0 hsl(var(--foreground) / .05), 0 18px 40px -32px rgb(0 0 0 / .8); }
+  .secao--compacta { padding: 14px 16px 16px; border-radius: 16px; }
+  /* Grade fina de linhas no canto de cima, à direita, que some aos poucos (minimalista). */
+  .secao--faixa::before {
+    content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
+    background-image:
+      linear-gradient(hsl(var(--foreground) / .055) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--foreground) / .055) 1px, transparent 1px);
+    background-size: 28px 28px; background-position: -1px -1px;
+    -webkit-mask-image: radial-gradient(560px 240px at 100% 0%, #000, transparent 75%);
+    mask-image: radial-gradient(560px 240px at 100% 0%, #000, transparent 75%);
+  }
+  .secao--destaque { --secao-cor: var(--primary); }
+  .dark .secao--destaque { --secao-cor: var(--neon); }
+  .secao--quente { --secao-cor: var(--quente); }
+  .secao--positivo { --secao-cor: var(--success); }
+  .secao--aviso { --secao-cor: var(--aviso); }
+  .secao--destaque, .secao--quente, .secao--positivo, .secao--aviso {
+    border-color: hsl(var(--secao-cor) / .38);
+    background-color: color-mix(in srgb, hsl(var(--secao-cor)) 7%, hsl(var(--secao)));
+    background-image:
+      radial-gradient(900px 320px at 0% 0%, hsl(var(--secao-cor) / .2), transparent 70%),
+      linear-gradient(180deg, hsl(var(--secao-cor) / .07), transparent 70%);
+  }
+  /* Filtro recolhível dentro de seção: sem margem sobrando embaixo. */
+  .secao .filter-panel { margin-bottom: 0; }
+  /* Aba colorida no alto: marca de longe de que tipo é o bloco. */
+  .secao--destaque::after, .secao--quente::after, .secao--positivo::after, .secao--aviso::after {
+    content: ''; position: absolute; left: 22px; top: -1px; width: 64px; height: 3px; border-radius: 0 0 4px 4px;
+    background: hsl(var(--secao-cor)); pointer-events: none;
+  }
+  .dark .secao--destaque::after, .dark .secao--quente::after, .dark .secao--positivo::after, .dark .secao--aviso::after { box-shadow: 0 0 12px hsl(var(--secao-cor) / .65); }
+  .secao--filtros { background-color: hsl(var(--card)); border-style: dashed; }
+  .secao--plana { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .secao-cabecalho { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+  .secao-icone {
+    display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 12px;
+    border: 1px solid hsl(var(--secao-cor) / .32); background: hsl(var(--secao-cor) / .14); color: hsl(var(--secao-cor));
+  }
+  .secao-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-family: var(--fonte-titulo); font-size: 18px; font-weight: 750; letter-spacing: -.3px; line-height: 1.2; }
+  .secao-contagem {
+    padding: 2px 9px; border-radius: 999px; border: 1px solid hsl(var(--secao-cor) / .3); background: hsl(var(--secao-cor) / .12);
+    color: hsl(var(--foreground)); font-family: inherit; font-size: 12px; font-weight: 650; letter-spacing: 0; font-variant-numeric: tabular-nums;
+  }
+  .secao-descricao { margin-top: 3px; max-width: 80ch; color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.5; }
+  /* Pilha de seções com o mesmo respiro em todas as telas. */
+  .pilha-de-secoes { display: grid; gap: 18px; min-width: 0; }
+  .pilha-de-secoes > * { min-width: 0; }
+  @media (max-width: 639px) {
+    .secao { padding: 14px 12px 16px; border-radius: 16px; }
+    .secao--plana { padding: 0; }
+    .secao-titulo { font-size: 16px; }
+    .secao-icone { width: 34px; height: 34px; border-radius: 10px; }
+    .pilha-de-secoes { gap: 14px; }
+  }
 }

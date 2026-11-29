@@ -34,3 +34,7 @@ class ModelableList(BaseModel):
     # anúncios "não modelar" que os filtros pegariam e a lista deixou de fora (0 = nenhum,
     # ou a lista já está mostrando os bloqueados)
     blocked_hidden: int = 0
+    # regra do "ativo confirmado": só entra o que a coleta viu nos últimos `seen_days` dias
+    # (0 = regra desligada); `unconfirmed_total` = quantos ficaram de fora por causa dela
+    seen_days: int = 0
+    unconfirmed_total: int = 0

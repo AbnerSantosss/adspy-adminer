@@ -63,7 +63,10 @@ function Segmento({
   )
 }
 
-/** País em destaque: botões com a contagem de ofertas. Um país por vez. */
+/**
+ * País em destaque: botões com a contagem de ofertas. Um país por vez. Sem caixa própria: a tela o
+ * põe dentro da seção de filtros (layout v8).
+ */
 export function SeletorDePais({
   facets,
   carregando,
@@ -77,30 +80,20 @@ export function SeletorDePais({
 }) {
   const paises = ordenarPaises(facets?.countries, pais)
   return (
-    <section aria-labelledby="digitais-pais" className="mb-4 rounded-lg border bg-card p-3 shadow-sm">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="digitais-pais" className="text-sm font-semibold">
-          País
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          Cada lista mostra um país só. Escolha onde quer olhar.
-        </p>
-      </div>
-      <div role="group" aria-label="Escolha o país" className="flex max-w-full flex-wrap gap-2">
-        {paises.map((c) => (
-          <Segmento
-            key={c.country}
-            ativo={c.country === pais}
-            onClick={() => onPais(c.country)}
-            contagem={carregando && !facets ? undefined : c.offers}
-            title={`${countryName(c.country)}: ${formatNumber(c.offers)} ofertas, ${formatNumber(c.creatives)} criativos`}
-          >
-            <CountryTag code={c.country} withName />
-          </Segmento>
-        ))}
-        {carregando && !facets ? <SkeletonInline className="h-9 w-40" label="Carregando os países…" /> : null}
-      </div>
-    </section>
+    <div role="group" aria-label="Escolha o país" className="flex max-w-full flex-wrap gap-2">
+      {paises.map((c) => (
+        <Segmento
+          key={c.country}
+          ativo={c.country === pais}
+          onClick={() => onPais(c.country)}
+          contagem={carregando && !facets ? undefined : c.offers}
+          title={`${countryName(c.country)}: ${formatNumber(c.offers)} ofertas, ${formatNumber(c.creatives)} criativos`}
+        >
+          <CountryTag code={c.country} withName />
+        </Segmento>
+      ))}
+      {carregando && !facets ? <SkeletonInline className="h-9 w-40" label="Carregando os países…" /> : null}
+    </div>
   )
 }
 
@@ -203,7 +196,7 @@ function PrecoMaximo({ valor, onChange }: { valor: number | null; onChange: (v: 
   )
 }
 
-/** Chips de formato, nicho, plataforma, preço, busca e ordem. */
+/** Chips de formato, língua, nicho, plataforma, preço e busca (a ordem fica em `OrdemDigital`). */
 export function FiltrosDaLista({
   f,
   facets,
@@ -225,7 +218,7 @@ export function FiltrosDaLista({
     v && !lista.some((x) => x.value === v) ? [...lista, { value: v, count: 0 }] : lista
 
   return (
-    <div className="mb-4 grid gap-3">
+    <div className="grid gap-3">
       {formatos.length || f.formato ? (
         <div role="group" aria-label="Formato" className="flex max-w-full flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground">Formato</span>
@@ -293,19 +286,25 @@ export function FiltrosDaLista({
           ))}
         </Select>
         <PrecoMaximo valor={f.precoMax} onChange={aoPreco} />
-        <Select
-          value={f.ordem}
-          onChange={(e) => atualizar({ ordem: e.target.value as DigitalSort })}
-          aria-label="Ordenar por"
-          className="w-full sm:w-52"
-        >
-          {ORDENS.map((o) => (
-            <option key={o} value={o}>
-              {ROTULO_ORDEM[o]}
-            </option>
-          ))}
-        </Select>
       </div>
     </div>
+  )
+}
+
+/** Ordem da lista. Vai no cabeçalho da seção das ofertas (layout v8). */
+export function OrdemDigital({ ordem, onOrdem }: { ordem: DigitalSort; onOrdem: (ordem: DigitalSort) => void }) {
+  return (
+    <Select
+      value={ordem}
+      onChange={(e) => onOrdem(e.target.value as DigitalSort)}
+      aria-label="Ordenar por"
+      className="w-full sm:w-52"
+    >
+      {ORDENS.map((o) => (
+        <option key={o} value={o}>
+          {ROTULO_ORDEM[o]}
+        </option>
+      ))}
+    </Select>
   )
 }

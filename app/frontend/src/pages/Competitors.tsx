@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Secao } from '@/components/layout/Secao'
 import { Button } from '@/components/ui/button'
 import { useCompetitors, useCreateCompetitor } from '@/hooks/useCompetitors'
 import { ApiError } from '@/lib/api'
@@ -31,7 +32,7 @@ function CartaoConcorrente({ c }: { c: Competitor }) {
       className="flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-sm transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="min-w-0">
-        <h2 className="truncate text-base font-semibold">{c.name}</h2>
+        <h3 className="truncate text-base font-semibold">{c.name}</h3>
         <p className="truncate text-xs text-muted-foreground">
           {paginas.length === 0
             ? 'Nenhuma página cadastrada'
@@ -80,10 +81,21 @@ export default function Competitors() {
         actions={botaoNovo}
       />
 
+      <Secao
+        tom="faixa"
+        titulo="Quem você acompanha"
+        descricao="Abra um concorrente para ver o que ele lançou, pausou ou escalou."
+        icone={<Eye size={18} />}
+        contagem={
+          data && (data.items ?? []).length > 0
+            ? `${formatNumber(data.items.length)} ${data.items.length === 1 ? 'concorrente' : 'concorrentes'}`
+            : undefined
+        }
+      >
       <SkeletonSwap
         loading={isPending}
         skeleton={
-          <div className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-3">
+          <div className="card-grid-largo">
             {Array.from({ length: 3 }, (_, i) => (
               <Skeleton key={i} className="h-36 w-full" />
             ))}
@@ -101,7 +113,7 @@ export default function Competitors() {
               action={botaoNovo}
             />
           ) : (
-            <Stagger className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-3" itemClassName="grid min-w-0">
+            <Stagger className="card-grid-largo" itemClassName="grid min-w-0">
               {data.items.map((c) => (
                 <CartaoConcorrente key={c.id} c={c} />
               ))}
@@ -109,6 +121,7 @@ export default function Competitors() {
           )
         }
       </SkeletonSwap>
+      </Secao>
 
       <CompetitorDialog
         open={aberto}

@@ -1,5 +1,6 @@
 import { GlobeHemisphereWest } from '@phosphor-icons/react'
 import { Skeleton } from '@/components/common/Skeleton'
+import { Secao } from '@/components/layout/Secao'
 import { Chip } from '@/components/sensitive/SensitiveBits'
 import { countryName } from '@/lib/format'
 import { ordenarPaises, PAISES_FIXOS, type HotCountry } from '@/lib/sensitiveHot'
@@ -28,15 +29,13 @@ export function SeletorDePais({
       : lista
 
   return (
-    <section aria-labelledby="escalando-pais" className="rounded-lg border bg-card p-3 shadow-sm sm:p-4">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="escalando-pais" className="flex items-center gap-2 text-sm font-semibold">
-          <GlobeHemisphereWest weight="duotone" className="size-4 text-primary" aria-hidden="true" />
-          Escolha o país
-        </h2>
-        <p className="text-xs text-muted-foreground">Tudo abaixo mostra só o país escolhido. O número é de ofertas.</p>
-      </div>
-
+    <Secao
+      tom="filtros"
+      compacta
+      titulo="Escolha o país"
+      descricao="Tudo abaixo mostra só o país escolhido. O número é de ofertas."
+      icone={<GlobeHemisphereWest weight="duotone" size={18} />}
+    >
       {comAtual ? (
         <div role="group" aria-label="País" className="flex flex-wrap gap-2">
           {comAtual.map((c) => {
@@ -79,6 +78,6 @@ export function SeletorDePais({
           ))}
         </div>
       )}
-    </section>
+    </Secao>
   )
 }

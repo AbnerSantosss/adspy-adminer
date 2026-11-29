@@ -235,12 +235,25 @@ C: "incontinence urinaire", "fuites urinaires", "petites fuites", "vessie hypera
 @niche produtos_eroticos
 @lang fr
 @key brinquedos
-F: vibromasseur, sextoy, sextoys, sex toy, stimulateur clitoridien, aspirateur clitoridien, womanizer, canard vibrant, œuf vibrant, plug anal, anneau pénien, masturbateur, sexshop, sex shop, jouet érotique, jouets pour adultes, boutique érotique, point G(M)
+F: vibromasseur, vibromasseurs, sextoy, sextoys, sex toy, stimulateur clitoridien, aspirateur clitoridien, stimulateur à succion, womanizer, satisfyer, canard vibrant, œuf vibrant, vibromasseur rabbit, vibromasseur pour couple, vibromasseur point G, culotte vibrante, boules de geisha vibrantes, plug anal, anneau pénien, anneau vibrant, masturbateur, masturbateur masculin, gode, godemichet, sexshop, sex shop, jouet érotique, jouets érotiques, jouets pour adultes, jouet pour adulte, boutique érotique, point G(M)
 C: vibromasseur, sextoy, "stimulateur clitoridien", "sex shop", "jouet érotique", "anneau pénien"
 @key geis_lubrificantes
-F: gel lubrifiant, lubrifiant intime, lubrifiant(M), gel chauffant, huile de massage érotique, huile de massage sensuelle
+F: gel lubrifiant, lubrifiant intime, lubrifiant à base d'eau, lubrifiant comestible, lubrifiant aromatisé, lubrifiant(M), lubrifiant silicone(M), gel intime(M), gel chauffant, huile de massage érotique, huile de massage sensuelle
+C: "gel lubrifiant", "lubrifiant intime", "huile de massage érotique"
+@key lingerie
+F: lingerie sexy, lingerie sensuelle, lingerie érotique, lingerie coquine, nuisette sexy, nuisette(M), porte-jarretelles, porte-jarretelle, body dentelle, body sexy, body ouvert, guêpière, bustier sexy, déguisement sexy, déguisement coquin, tenue sexy, tenue coquine, ensemble sexy, babydoll, baby doll, combinaison résille, bodystocking, string sexy, boxer sexy homme, lingerie(M), lingerie fine(M), ensemble de lingerie(M), lingerie en dentelle(M), bas résille(M), bas autofixants(M)
+C: "lingerie sexy", "nuisette sexy", "porte jarretelles", "body dentelle", "tenue sexy"
+@key cosmetico_sensual
+F: parfum aux phéromones, parfum phéromones, parfum aux phéromones homme, parfum aphrodisiaque, bougie de massage, bougies de massage, huile de massage comestible, huile embrassable, gel embrassable, gel stimulant, gel stimulant clitoridien, gel orgasmique, gel effet chaud froid, crème stimulante, cosmétiques érotiques, cosmétique érotique, cosmétique sensuelle, coffret coquin, coffret érotique, coffret sensuel, poudre de massage comestible, phéromones(M), phéromone(M), aphrodisiaque(M), spray retardant(M), crème retardante(M), gel retardant(M)
+C: "parfum aux phéromones", "bougie de massage", "spray retardant", "gel stimulant", "coffret coquin"
+@key infoproduto_adulto
+F: massage tantrique, cours de massage tantrique, formation massage tantrique, atelier tantra, massage yoni, guide pour pimenter son couple, pimenter son couple, pimenter votre couple, pimenter sa vie sexuelle, pimenter votre vie sexuelle, jeux coquins pour couple, jeux coquins, jeu coquin, jeu de couple coquin, jeu de cartes coquin, dés coquins, kama sutra, positions du kama sutra, positions sexuelles, coach en séduction, formation séduction, rendre un homme fou au lit, le rendre fou au lit, formation sexualité, coach sexuel, coach en sexualité, tantra(M), art de la séduction(M), sexologue(M), sexualité épanouie(M), orgasme féminin(M), vie intime du couple(M), jeu pour couple(M), jeux pour couple(M)
+C: "massage tantrique", "pimenter son couple", "jeux coquins", "kama sutra", "positions sexuelles"
+@key relacionamento
+F: rencontre coquine, rencontres coquines, rencontre sans lendemain, rencontres sans lendemain, rencontre adulte, rencontres adultes, rencontre discrète, rencontres discrètes, rencontre extraconjugale, rencontres extraconjugales, rencontre libertine, rencontres libertines, libertins, club libertin, rencontre d'un soir, sugar daddy, sugar baby, célibataires près de chez vous, célibataires de votre région, femmes célibataires près de chez vous, chat coquin, tchat coquin, site de rencontre(M), site de rencontres(M), appli de rencontre(M), application de rencontre(M), rencontre(M), rencontre senior(M)
+C: "rencontre coquine", "rencontres sans lendemain", "site de rencontre", "rencontre adulte", "sugar daddy", "célibataires près de chez vous"
 @key -
--: lubrifiant moteur, huile moteur, dégrippant, WD-40, pistolet de massage, vibreur à béton, plaque vibrante
+-: lubrifiant moteur, huile moteur, dégrippant, WD-40, pistolet de massage, vibreur à béton, plaque vibrante, aiguille vibrante, cabinet dentaire, dentaire, dentiste, aspirateur nasal, mouche bébé, body bébé, body naissance, lingerie post-opératoire, soutien-gorge post-opératoire, retardateur de flamme, ignifuge, piège à phéromones, diffuseur de phéromones, phéromones pour chat, phéromones pour chien, datation au carbone, rencontre parents-profs, rencontres sportives
 
 # =====================================================================
 # FR. Dor e corpo

@@ -134,9 +134,16 @@ export const NICHOS: Nicho[] = [
   { key: 'incontinencia', label: 'Incontinência', grupo: 'Íntimo e feminino', subs: [] },
   {
     key: 'produtos_eroticos',
-    label: 'Produtos eróticos',
+    label: '18+',
     grupo: 'Íntimo e feminino',
-    subs: [s('brinquedos', 'Brinquedos'), s('geis_lubrificantes', 'Géis e lubrificantes')],
+    subs: [
+      s('brinquedos', 'Brinquedos'),
+      s('geis_lubrificantes', 'Géis e lubrificantes'),
+      s('lingerie', 'Lingerie e moda sensual'),
+      s('cosmetico_sensual', 'Cosmético sensual'),
+      s('infoproduto_adulto', 'Infoproduto adulto'),
+      s('relacionamento', 'Relacionamento e encontros'),
+    ],
   },
   {
     key: 'dor_articulacoes',
