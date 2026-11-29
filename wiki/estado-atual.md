@@ -28,10 +28,11 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ---
 
-## Onde parou (29/11/2026, noite) — sem commit
+## Onde parou (29/11/2026, noite) — commitado (`57be20b`, com push)
 
-- **Layout aprovado pelo usuário, sem commit:** banner com foto realista por tela (de canto a canto), título e botões no mesmo painel de vidro fosco, seções com fundo minimalista e os 4 slides da Visão geral trocados por fotos realistas. Tudo descrito em [[identidade-visual-minerus]], seção 9.
-- Falta: conferir tema claro, celular e as telas de detalhe com o banner novo; fazer o commit quando o usuário pedir.
+- **Layout aprovado pelo usuário, commitado em `57be20b`:** banner com foto realista por tela (de canto a canto), título e botões no mesmo painel de vidro fosco, seções com fundo minimalista e os 4 slides da Visão geral trocados por fotos realistas. Tudo descrito em [[identidade-visual-minerus]], seção 9.
+- Falta: conferir tema claro, celular e as telas de detalhe com o banner novo.
+- O commit `57be20b` também levou o 18+ (léxico v6), a regra dos 7 dias em "Para modelar" e a reconferência diária, descritos nos blocos abaixo.
 - As pendências dos blocos abaixo (nota de "Para modelar", "lube" no 18+, regra dos 7 dias) continuam valendo.
 
 ## Onde parou (29/11/2026, fim da tarde) — sem commit

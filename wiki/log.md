@@ -1231,3 +1231,10 @@ Gravado em: 2026-10-11 10:05
 - **Entregue:** wiki em dia com o trabalho de layout de 29/11/2026.
 - **Sem commit.**
 - Páginas: [[identidade-visual-minerus]], [[layout-atual]], [[index]], [[estado-atual]].
+
+## [2026-11-29] git | Commit e push do layout v8
+
+- **Pedido:** "podde comitar e dar o push".
+- **Feito:** commit `57be20b` ("Layout v8: banner por tela, vidro fosco, seções com fundo e 18+") com push para `main`: 61 arquivos (backend do 18+ e da reconferência, frontend do layout, 10 banners, 4 slides, `Secao.tsx`, pacotes `registro/pacotes-v8/` e a wiki). Ficou de fora só `app/nul`, arquivo perdido de 22/11 que nunca entrou em commit.
+- **Conferido:** nenhum segredo nos arquivos enviados; `git status` limpo depois do push (só `app/nul`).
+- Páginas: [[estado-atual]], [[identidade-visual-minerus]].
