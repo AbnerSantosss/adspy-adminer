@@ -1120,3 +1120,11 @@ Gravado em: 2026-10-11 10:05
 - **Não conferido:** os outros países com o filtro ligado.
 - **Sem commit.**
 - Páginas: [[plano-v7-escalando-e-digitais]], [[estado-atual]].
+
+## [2026-11-29] commit | Plano v7, botão de língua e pendências do plano v6
+
+- **Pedido:** "faz o commit e o push".
+- **Feito:** commit `e0766ce` com tudo o que estava pendente (plano v7, botão de língua, trabalho do plano v6, wiki e registros de sessão) e push para `origin/main`. `app/nul` (arquivo perdido do Windows) ficou de fora.
+- **Conferido:** busca por chaves e senhas nos arquivos do commit (só chaves falsas de teste); repositório privado.
+- **Não conferido:** suíte inteira de testes antes do commit.
+- Páginas: [[plano-v7-escalando-e-digitais]], [[estado-atual]].

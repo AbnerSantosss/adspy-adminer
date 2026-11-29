@@ -1,7 +1,7 @@
 ---
 tipo: plano
 data: 2026-11-29
-status: executado em 29/11/2026 (sem commit)
+status: executado em 29/11/2026 (commit e0766ce)
 tags: [plano-v7, nichos-sensiveis, escalando, eua, franca, produtos-digitais, ebook]
 ---
 

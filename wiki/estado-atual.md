@@ -30,11 +30,10 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ## Onde parou (29/11/2026)
 
-**29/11/2026 — FEITO, SEM COMMIT: plano v7** ([[plano-v7-escalando-e-digitais]]).
+**29/11/2026 — FEITO E COMMITADO (`e0766ce`, com push): plano v7** ([[plano-v7-escalando-e-digitais]]).
 - Pedido: focar nos nichos sensíveis que estão escalando nos EUA e na França (o que tem mais chance de modelar e vender rápido) e criar a seção de produtos digitais (o que vira ebook). País é filtro: as listas não se misturam.
 - Feito: coleta com peso maior para EUA e França (França com piso por nicho e 3 coletas para cada 1 dos outros países); dicionário em francês (França: 8 → 168 palavras de coleta); visão "Escalando agora" em `/sensiveis?visao=escalando`; seção "Produtos digitais" em `/digitais`, com classificação diária automática e filtro de língua (pedido depois, no mesmo dia).
 - **Falta:**
-  - commit (o usuário não pediu);
   - deixar a coleta rodar alguns dias para a França encher (hoje 168 ofertas sensíveis, nenhuma "Rápido");
   - a migração da coluna `mode` de `modeling_briefs`, de outra frente, que deixa 20 testes falhando.
 
