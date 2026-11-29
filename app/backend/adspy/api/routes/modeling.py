@@ -19,7 +19,7 @@ from adspy.db import get_db
 from adspy.jobs import queue
 from adspy.modeling import llm
 from adspy.modeling import sensitive_ai as sai
-from adspy.modeling.brief import product_hash
+from adspy.modeling.brief import MODE_AI, MODE_RECORD, product_hash
 from adspy.modeling.brief_tasks import BRIEF_KIND, BRIEF_MAX_ATTEMPTS, BRIEF_PRIORITY, BRIEF_QUEUE
 from adspy.modeling.compliance import block_info, blocked_message
 from adspy.modeling.export_md import export_creative
@@ -106,13 +106,18 @@ def delete_my_product(product_id: int, db: Session = Depends(get_db)):
 # ------------------------------------------------------------------ roteiro modelado
 
 
-def _queue_brief(db: Session, creative_id: int, produto: dict) -> JobQueued:
+def _queue_brief(
+    db: Session, creative_id: int, produto: dict, mode: str = MODE_RECORD
+) -> JobQueued:
+    # o mesmo produto pode ter os dois roteiros na fila: um para gravar e um para gerar com IA
     dedupe = f"brief:{creative_id}:{product_hash(produto)}"
+    if mode == MODE_AI:
+        dedupe += ":ia"
     job = queue.enqueue(
         db,
         BRIEF_QUEUE,
         BRIEF_KIND,
-        {"creative_id": creative_id, "my_product": produto},
+        {"creative_id": creative_id, "my_product": produto, "mode": mode},
         dedupe_key=dedupe,
         priority=BRIEF_PRIORITY,
         max_attempts=BRIEF_MAX_ATTEMPTS,
@@ -132,7 +137,9 @@ def _queue_brief(db: Session, creative_id: int, produto: dict) -> JobQueued:
 
 @router.post("/creatives/{creative_id}/brief", response_model=JobQueued)
 def create_brief(creative_id: int, body: BriefRequest, db: Session = Depends(get_db)):
-    """Enfileira o roteiro modelado. Corpo: `{my_product_id}` ou `{my_product, save?}`."""
+    """Enfileira o roteiro modelado. Corpo: `{my_product_id}` ou `{my_product, save?}`.
+
+    `mode`: `gravar` (padrão, cenas para gravar) ou `ia` (kit de vídeo com IA, só prompts)."""
     if body.my_product_id is None and body.my_product is None:
         raise HTTPException(status_code=422, detail="Informe my_product_id ou my_product.")
     if db.get(Creative, creative_id) is None:
@@ -158,7 +165,7 @@ def create_brief(creative_id: int, body: BriefRequest, db: Session = Depends(get
         if body.save:
             db.add(MyProduct(name=body.my_product.name, data=_product_data(body.my_product)))
             db.flush()
-    return _queue_brief(db, creative_id, produto)
+    return _queue_brief(db, creative_id, produto, body.mode)
 
 
 @router.get("/creatives/{creative_id}/briefs", response_model=BriefList)
@@ -179,6 +186,7 @@ def list_briefs(creative_id: int, db: Session = Depends(get_db)):
                 id=r.id,
                 creative_id=r.creative_id,
                 my_product=dict(r.my_product or {}),
+                mode=r.mode,
                 output_md=r.output_md,
                 model=r.model,
                 cost_usd=float(r.cost_usd),

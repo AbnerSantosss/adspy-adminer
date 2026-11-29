@@ -63,6 +63,7 @@ class HealthOut(BaseModel):
     collect_paused_until: datetime | None = None
     failing_streak: int = 0
     pending_jobs: dict[str, int] = {}
+    running_jobs: dict[str, int] = {}  # tarefas em execução agora, por fila
     failed_jobs: dict[str, int] = {}
     disk_usage_gb: float | None = None
     ai: AIStatus | None = None
@@ -77,3 +78,4 @@ class HealthOut(BaseModel):
     alerts: list[AlertOut] = []
     detail: str | None = None
     failed_landings: int = 0  # páginas de venda com erro de leitura
+    version: str | None = None  # versão do programa (do `pyproject.toml`)

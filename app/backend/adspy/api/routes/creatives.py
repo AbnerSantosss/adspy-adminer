@@ -6,7 +6,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
-from sqlalchemy import BigInteger, cast, func, or_, select
+from sqlalchemy import BigInteger, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from adspy.api.routes._ai_http import BLOCKING_ERRORS, ai_http_error
@@ -33,6 +33,7 @@ from adspy.jobs.queue import enqueue
 from adspy.markets import MARKET_CODES
 from adspy.modeling import llm
 from adspy.modeling.transcribe import has_archived_video
+from adspy.modeling.verdict import verdicts_for
 from adspy.models import (
     Ad,
     Collection,
@@ -59,6 +60,7 @@ from adspy.schemas.creatives import (
     CreativePatch,
     EuReach,
     MediaOut,
+    ModelingVerdict,
     PageFull,
     PageRef,
     ProductFull,
@@ -181,10 +183,21 @@ def _card(row, hoje: date) -> CreativeCard:
     return CreativeCard(**_card_data(row, hoje))
 
 
+def _mark_verdict(db: Session, cards: list[CreativeCard]) -> list[CreativeCard]:
+    """Preenche o veredito de modelagem nos cartões, com uma consulta só."""
+    vereditos = verdicts_for(db, [c.id for c in cards])
+    for c in cards:
+        v = vereditos.get(c.id)
+        c.verdict = ModelingVerdict(**v) if v else None
+    return cards
+
+
 def _mark_analysis(db: Session, cards: list[CreativeCard]) -> list[CreativeCard]:
-    """Preenche `has_analysis` (anatomia gravada) nos cartões, com uma consulta só."""
+    """Preenche `has_analysis` (anatomia gravada) e o veredito de modelagem nos cartões, com
+    uma consulta para cada."""
     if not cards:
         return cards
+    _mark_verdict(db, cards)
     feitos = set(
         db.execute(
             select(CreativeAnalysis.creative_id).where(
@@ -213,10 +226,13 @@ def _order_by(sort: str):
         case "replicas":
             return (Creative.replicas.desc(), Creative.score.desc(), Creative.id.desc())
         case "growth":
-            # crescimento medido pelas fotos do dia; quem ainda não tem foto vai para o fim
+            # só crescimento de verdade puxa para cima; quem caiu, ficou igual ou ainda não tem
+            # foto vai junto para o fim, pela nota
+            subiu_7d = case((Creative.growth_7d_pct > 0, Creative.growth_7d_pct))
+            subiu_72h = case((Creative.growth_72h_delta > 0, Creative.growth_72h_delta))
             return (
-                Creative.growth_7d_pct.desc().nulls_last(),
-                Creative.growth_72h_delta.desc().nulls_last(),
+                subiu_7d.desc().nulls_last(),
+                subiu_72h.desc().nulls_last(),
                 Creative.score.desc(),
                 Creative.id.desc(),
             )

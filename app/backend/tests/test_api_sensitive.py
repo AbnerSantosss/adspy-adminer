@@ -163,7 +163,7 @@ def test_status_atividade_e_valores_invalidos(client, db_session):
     midia = client.get(GRADE + "?media_type=gif")
     assert midia.status_code == 422 and "media_type" in midia.json()["detail"]
     for ruim in ("sort=xyz", "tab=xyz", "market=xyz", "page_size=101", "min_score=2",
-                 "max_reg_risk=xyz", "new_since=xyz"):
+                 "new_since=xyz"):
         assert client.get(f"{GRADE}?{ruim}").status_code == 422, ruim
 
 
@@ -211,8 +211,7 @@ def test_filtros_das_dimensoes_e_nao_modelar(client, db_session):
     assert q("concept=minoxidil") == [a.id]
     assert q("risk=promessa_cura&risk=antes_depois") == sorted([b.id, c.id])
     assert q("funnel=vsl") == [a.id]
-    assert q("max_reg_risk=medio") == sorted([a.id, c.id])
-    assert q("max_reg_risk=baixo") == [a.id]
+    assert q("max_reg_risk=baixo") == q()  # filtro de risco saiu: o parâmetro antigo é ignorado
     assert q("obfuscated=true") == [c.id]
     assert q("hook=noticia&format=ugc&ingredient=cafeina&offer=frete_gratis&audience=homens_40") \
         == [a.id]

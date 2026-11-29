@@ -37,7 +37,6 @@ from adspy.modeling.compliance import GRAVE_FLAGS, block_reasons, flag_label
 from adspy.models import Creative, CreativeSensitive, LandingPage, LexiconTerm, Page, Product
 from adspy.schemas.sensitive import FacetValue, SensitiveFacets
 from adspy.schemas.sensitive_block import MatchedTerm, RiskFlag, SensitiveInfo
-from adspy.scoring.opportunity import RISK_LEVELS
 
 HOME = "BR"
 PRIORITY_NICHES: tuple[str, ...] = ("desempenho_masculino", "calvicie", "emagrecimento")
@@ -77,7 +76,7 @@ NICHE_GROUPS: dict[str, dict[str, tuple[str, ...]]] = {
         "produtos_eroticos": ("brinquedos", "geis_lubrificantes"),
     },
     "Dor e corpo": {
-        "dor_articulacoes": ("joelho_artrose", "coluna_ciatica", "fibromialgia"),
+        "dor_articulacoes": ("joelho_artrose", "coluna_ciatica", "pes_calcanhar", "fibromialgia"),
         "neuropatia": (),
         "varizes_circulacao": (),
         "hemorroidas": (),
@@ -129,7 +128,6 @@ FACETS_MAX = 256
 Tab = Literal["desempenho_masculino", "calvicie", "emagrecimento", "outros", "todos"]
 Market = Literal["br", "exterior", "tudo"]
 Activity = Literal["active", "inactive", "all"]
-RegRisk = Literal["baixo", "medio", "alto"]
 NewSince = Literal["hoje", "7d", "30d"]
 
 
@@ -190,7 +188,6 @@ class SensitiveFilters:
     offer: list[str] = field(default_factory=list)
     audience: list[str] = field(default_factory=list)
     risk: list[str] = field(default_factory=list)
-    max_reg_risk: str | None = None
     hide_do_not_model: bool = False
     obfuscated: bool | None = None
     cloaker: bool | None = None
@@ -285,9 +282,6 @@ class SensitiveFilters:
         g["status"] = [cs.status.in_(self.status or list(DEFAULT_STATUS))]
         if self.funnel:
             g["funnel"] = [cs.funnel_type.in_(self.funnel)]
-        if self.max_reg_risk in RISK_LEVELS:
-            niveis = list(RISK_LEVELS[: RISK_LEVELS.index(self.max_reg_risk) + 1])
-            g["reg_risk"] = [func.coalesce(cs.reg_risk, "baixo").in_(niveis)]
         if self.media_type:
             formatos = [f for m in self.media_type for f in MEDIA_TYPES.get(m, ())]
             g["media_type"] = [func.upper(Creative.display_format).in_(formatos)]
@@ -378,7 +372,6 @@ def sensitive_filters(
     offer: list[str] | None = Query(None),
     audience: list[str] | None = Query(None),
     risk: list[str] | None = Query(None),
-    max_reg_risk: RegRisk | None = None,
     hide_do_not_model: bool | None = None,
     obfuscated: bool | None = None,
     cloaker: bool | None = None,
@@ -428,7 +421,6 @@ def sensitive_filters(
         offer=list(dict.fromkeys(flatten(offer))),
         audience=list(dict.fromkeys(flatten(audience))),
         risk=list(dict.fromkeys(flatten(risk))),
-        max_reg_risk=max_reg_risk,
         hide_do_not_model=hide_do_not_model,
         obfuscated=obfuscated,
         cloaker=cloaker,

@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { CaretDown, Info, TrendDown, TrendUp } from '@phosphor-icons/react'
+import { CaretDown, Info, TrendDown, TrendUp, Warning } from '@phosphor-icons/react'
 import { AnimatedNumber, Collapse, ScoreBar, faixaDaNota } from '@/lib/motion'
 import { FAIXAS_OPORTUNIDADE } from '@/lib/categories'
 import { formatPercent } from '@/lib/format'
-import type { EvidenceLevel, FactorBrief, OpportunityDetail, OpportunityFactor, RegRisk } from '@/lib/types'
+import type { BrBarrier, EvidenceLevel, FactorBrief, OpportunityDetail, OpportunityFactor } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const fmtNota = (v: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(v)
@@ -38,20 +38,50 @@ export function EvidenciaTag({ level, className }: { level: EvidenceLevel | null
   )
 }
 
-const RISCO: Record<string, { rotulo: string; tom: string }> = {
-  baixo: { rotulo: 'Risco baixo', tom: 'border-success/30 bg-success-bg text-success' },
-  medio: { rotulo: 'Risco médio', tom: 'border-warning/30 bg-warning-bg text-warning' },
-  alto: { rotulo: 'Risco alto', tom: 'border-danger/30 bg-danger-bg text-danger' },
+/** Etiquetas curtas "Anatel" e "Inmetro" (uma por órgão), para os cartões da lista. */
+export function BarreirasTags({ barreiras }: { barreiras: BrBarrier[] | null | undefined }) {
+  const porOrgao = new Map<string, BrBarrier[]>()
+  for (const b of barreiras ?? []) porOrgao.set(b.body, [...(porOrgao.get(b.body) ?? []), b])
+  return (
+    <>
+      {[...porOrgao.entries()].map(([orgao, lista]) => (
+        <span
+          key={orgao}
+          className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-bg px-2 text-xs font-medium leading-5 text-warning"
+          title={lista.map((b) => b.label).join(' · ')}
+        >
+          <Warning weight="bold" className="size-3" aria-hidden="true" />
+          {orgao}
+        </span>
+      ))}
+    </>
+  )
 }
 
-/** Risco regulatório / de anúncio (promessa de saúde, marca, voltagem...). */
-export function RiscoTag({ risk, className, title }: { risk: RegRisk | null | undefined; className?: string; title?: string }) {
-  if (!risk) return null
-  const r = RISCO[risk] ?? { rotulo: `Risco ${risk}`, tom: 'border-border bg-muted text-muted-foreground' }
+/** Barreiras para vender no Brasil, com o motivo e o que foi achado no título. */
+function Barreiras({ barreiras }: { barreiras: BrBarrier[] }) {
+  if (!barreiras.length) return null
   return (
-    <span className={cn('inline-flex items-center rounded-full border px-2 text-xs font-medium leading-5', r.tom, className)} title={title}>
-      {r.rotulo}
-    </span>
+    <section aria-labelledby="titulo-barreiras" className="grid gap-2 rounded-md border border-warning/30 bg-warning-bg/50 p-3">
+      <h4 id="titulo-barreiras" className="flex items-center gap-1.5 text-sm font-semibold">
+        <Warning weight="duotone" className="size-4 shrink-0 text-warning" aria-hidden="true" />
+        Antes de vender no Brasil
+      </h4>
+      <ul className="grid gap-2.5">
+        {barreiras.map((b) => (
+          <li key={b.key} className="grid gap-0.5 text-sm">
+            <p className="font-medium">{b.label}</p>
+            <p className="text-muted-foreground">{b.reason}</p>
+            {b.terms.length ? (
+              <p className="text-xs text-muted-foreground">Achado no título: {b.terms.join(', ')}</p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        Aviso à parte: não muda a nota nem tira o produto de nenhuma lista.
+      </p>
+    </section>
   )
 }
 
@@ -162,13 +192,14 @@ export function OpportunityScore({ data, className }: { data: OpportunityDetail;
 
       <div className="flex flex-wrap items-center gap-2">
         <EvidenciaTag level={data.evidence_level} />
-        <RiscoTag risk={data.reg_risk} title={data.reg_risk_terms.length ? `Termos: ${data.reg_risk_terms.join(', ')}` : undefined} />
         {estimados.length > 0 ? (
           <span className="rounded-full border border-dashed border-estimado/40 bg-estimado-bg px-2 text-xs leading-5 text-estimado">
             {estimados.length} {estimados.length === 1 ? 'fator estimado' : 'fatores estimados'} (sem dado ainda)
           </span>
         ) : null}
       </div>
+
+      <Barreiras barreiras={data.br_barriers ?? []} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <section aria-label="O que subiu a nota">

@@ -3,10 +3,11 @@
 Puro, sem banco. A IA (T2) pode dar o próprio veredito em `ai_results`; este aqui sai sempre,
 só com números, para o produto nunca ficar sem resposta.
 
-- `descartar`: risco regulatório alto; ou preço conhecido e a conta não fecha; ou nota abaixo
-  de `validate_min`.
-- `modelar`: nota ≥ `model_min`, confiança ≥ `min_confidence`, risco não alto e a conta fecha.
+- `descartar`: preço conhecido e a conta não fecha; ou nota abaixo de `validate_min`.
+- `modelar`: nota ≥ `model_min`, confiança ≥ `min_confidence` e a conta fecha.
 - `validar`: o resto (inclusive produto bom sem preço, que ainda precisa da conta).
+
+O risco regulatório não entra no veredito (pedido do usuário, 24/11/2026).
 """
 
 from __future__ import annotations
@@ -41,11 +42,10 @@ def _preco_conhecido(pricing: Mapping[str, Any] | None) -> bool:
 def rule_verdict(
     score: float | None,
     confidence: float | None,
-    reg_risk: str | None,
     pricing: Mapping[str, Any] | None,
     thresholds: Mapping[str, Any] | None = None,
 ) -> dict:
-    """`{verdict, label, reasons[]}` a partir da nota, da confiança, do risco e da conta."""
+    """`{verdict, label, reasons[]}` a partir da nota, da confiança e da conta."""
     lim = _limites(thresholds)
     nota = float(score or 0)
     conf = float(confidence or 0)
@@ -53,8 +53,6 @@ def rule_verdict(
     conhecido = _preco_conhecido(pricing)
 
     descarte: list[str] = []
-    if reg_risk == "alto":
-        descarte.append("Risco regulatório alto: princípio ativo de remédio (ANVISA)")
     if conhecido and not viavel:
         motivo = (pricing or {}).get("reason") or "a conta não fecha"
         descarte.append(f"Preço não sustenta o anúncio: {motivo}")
@@ -69,8 +67,6 @@ def rule_verdict(
         cpa = (pricing or {}).get("cpa_max")
         if cpa is not None:
             motivos.append(f"Conta fecha: CPA máximo de {brl(float(cpa))}")
-        if reg_risk == "medio":
-            motivos.append("Atenção: risco regulatório médio, cuidado com as alegações")
         return {"verdict": "modelar", "label": VERDICT_LABELS["modelar"], "reasons": motivos}
 
     motivos = []
@@ -82,8 +78,6 @@ def rule_verdict(
         motivos.append(f"Confiança baixa ({conf:.0%}): faltam dados reais")
     if not conhecido:
         motivos.append("Sem preço: falta fazer a conta de margem")
-    if reg_risk == "medio":
-        motivos.append("Risco regulatório médio: revisar as alegações")
     if not motivos:
         motivos.append("Precisa de teste antes de modelar")
     return {"verdict": "validar", "label": VERDICT_LABELS["validar"], "reasons": motivos}

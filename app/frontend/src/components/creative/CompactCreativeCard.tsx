@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from '@phosphor-icons/react'
 import { BadgeSelo } from './BadgeSelo'
 import { CreativeThumb } from './CreativeThumb'
+import { useAdvertiserSheet } from '@/lib/advertiserSheet'
 import { formatNumber } from '@/lib/format'
 import type { CreativeListItem } from '@/lib/types'
 
@@ -9,11 +10,15 @@ interface CompactCreativeCardProps {
   creative: CreativeListItem
   /** Para os "escalados": variações antes e depois. */
   fromTo?: { from: number | null; to: number | null } | null
+  /** Esconde o nome do anunciante (quando a lista inteira é da mesma página). */
+  hideAdvertiser?: boolean
 }
 
 /** Cartão pequeno para as colunas de novidades do concorrente. */
-export function CompactCreativeCard({ creative: c, fromTo }: CompactCreativeCardProps) {
+export function CompactCreativeCard({ creative: c, fromTo, hideAdvertiser }: CompactCreativeCardProps) {
   const texto = c.body_text || c.title || 'Anúncio sem texto'
+  const pagina = c.page
+  const abrirAnunciante = useAdvertiserSheet()
   return (
     <Link
       to={`/criativos/${c.id}`}
@@ -35,6 +40,21 @@ export function CompactCreativeCard({ creative: c, fromTo }: CompactCreativeCard
             <span className="text-xs font-semibold">Nota {Math.round(c.score)}</span>
           ) : null}
         </div>
+        {pagina && !hideAdvertiser ? (
+          // Fica dentro do link do cartão, por isso o clique não deixa o link navegar.
+          <button
+            type="button"
+            title={`Ver mais anúncios de ${pagina.name}`}
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              abrirAnunciante({ id: pagina.id, name: pagina.name })
+            }}
+            className="max-w-full self-start truncate rounded-sm text-left text-2xs font-medium text-muted-foreground underline-offset-2 transition-colors duration-rapida ease-saida hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {pagina.name}
+          </button>
+        ) : null}
         <p className="line-clamp-2 text-xs leading-snug">{texto}</p>
         <p className="mt-auto flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground">
           {fromTo ? (

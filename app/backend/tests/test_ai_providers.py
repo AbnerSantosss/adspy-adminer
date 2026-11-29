@@ -79,12 +79,12 @@ def test_erros_que_nao_repetem():
 # ------------------------------------------------------------------ fornecedores e roteamento
 
 
-def test_quatro_fornecedores_e_opcoes_de_roteamento():
-    assert list(llm.PROVIDERS) == ["deepseek", "muapi", "openai_compat", "ollama"]
+def test_cinco_fornecedores_e_opcoes_de_roteamento():
+    assert list(llm.PROVIDERS) == ["deepseek", "muapi", "openrouter", "openai_compat", "ollama"]
     assert AI_ROUTE_OPTIONS == ("padrao", *llm.PROVIDERS)
     assert llm.PROVIDERS["ollama"].needs_key is False and llm.PROVIDERS["ollama"].paid is False
     assert set(llm.TASKS) == {
-        "anatomy", "translate_adapt", "opportunity_verdict", "executive_summary",
+        "anatomy", "translate_adapt", "opportunity_verdict", "executive_summary", "vision",
     }
 
 

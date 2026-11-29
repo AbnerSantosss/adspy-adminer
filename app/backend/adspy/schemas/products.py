@@ -88,10 +88,18 @@ class BrazilMatchIn(BaseModel):
     title: str | None = None
     price_brl: float | None = None
     note: str | None = None
+    # ficha do fornecedor (plano v6, E3): números que o usuário viu na loja e digitou
+    sold_count: int | None = None
+    rating: float | None = None
+    image_url: str | None = None
+    supplier_cost_brl: float | None = None
+    # só na entrada: cria (ou atualiza) o "Meu produto" ligado a esta ficha
+    create_my_product: bool = False
 
 
 class BrazilMatch(BrazilMatchIn):
     saved_at: datetime
+    my_product_id: int | None = None
 
 
 class ProductDetail(BaseModel):

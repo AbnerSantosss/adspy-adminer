@@ -5,9 +5,12 @@ import { useBriefs } from '@/hooks/useBriefs'
 import { useCreative } from '@/hooks/useCreatives'
 import { INTERVALO_CONSULTA_MS, useRefreshWindow } from '@/hooks/useRefreshWindow'
 import { ApiError, apiJson, ehNaoModelar } from '@/lib/api'
-import type { CreativeDetail, JobQueued, MyProductInput } from '@/lib/types'
+import type { BriefMode, CreativeDetail, JobQueued, MyProductInput } from '@/lib/types'
 
-export type PedidoDeRoteiro = { my_product_id: number } | { my_product: MyProductInput; save: boolean }
+/** Produto salvo ou preenchido na hora, mais o modo: cenas para gravar ou kit de vídeo com IA. */
+export type PedidoDeRoteiro = ({ my_product_id: number } | { my_product: MyProductInput; save: boolean }) & {
+  mode: BriefMode
+}
 
 type Marca = { valor: string | number | null }
 

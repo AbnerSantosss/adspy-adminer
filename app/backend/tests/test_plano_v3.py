@@ -375,6 +375,34 @@ def test_ordenar_por_crescimento_deixa_sem_dado_no_fim(client, db_session):
     assert item["growth_7d_pct"] is None and item["growth_72h_delta"] is None
 
 
+def test_ordenar_por_crescimento_nao_premia_queda(client, db_session):
+    caiu = make_creative(db_session, growth_7d_pct=-30, growth_72h_delta=0, score=90)
+    parado = make_creative(db_session, growth_7d_pct=0, score=80)
+    sem_foto = make_creative(db_session, score=95)
+    subiu = make_creative(db_session, growth_7d_pct=20, score=10)
+    subiu_72h = make_creative(db_session, growth_7d_pct=0, growth_72h_delta=4, score=5)
+    db_session.commit()
+    # quem cresceu vem primeiro; o resto fica pela nota, sem "queda" passar na frente de "sem foto"
+    assert ids(client.get("/api/creatives", params={"sort": "growth"})) == [
+        subiu.id, subiu_72h.id, sem_foto.id, caiu.id, parado.id,
+    ]
+
+
+def test_escalando_agora_pede_tempo_variacoes_e_crescimento(client, db_session):
+    antigo = today() - timedelta(days=40)
+    forte = make_creative(db_session, active_ads=8, growth_7d_pct=60, start_date=antigo)
+    make_creative(db_session, active_ads=8, growth_7d_pct=60,
+                  start_date=today() - timedelta(days=3))  # novo demais
+    make_creative(db_session, active_ads=2, growth_7d_pct=100, start_date=antigo)  # 1 -> 2
+    make_creative(db_session, active_ads=8, growth_7d_pct=0, start_date=antigo)  # parado
+    make_creative(db_session, active_ads=8, start_date=antigo)  # sem foto para comparar
+    db_session.commit()
+    params = {"growing": "true", "min_active_ads": 3, "min_days": 7}
+    assert ids(client.get("/api/creatives", params=params)) == [forte.id]
+    contagem = client.get("/api/creatives/counts").json()["counts"]
+    assert contagem["escalando"] == 1 and contagem["em_alta"] == 1
+
+
 def test_contagem_das_abas_respeita_o_mercado(client, db_session):
     make_creative(db_session, countries=["US"], badge="campeao")
     make_creative(db_session, countries=["BR"], badge="campeao")

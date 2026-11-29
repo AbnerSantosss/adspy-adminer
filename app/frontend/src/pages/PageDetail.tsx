@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowSquareOut } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowSquareOut, CardsThree } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { DailyChart } from '@/components/charts/SeriesChart'
 import { CountryTag } from '@/components/common/CountryTag'
@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { usePage, useUpdatePage } from '@/hooks/usePages'
+import { useAdvertiserSheet } from '@/lib/advertiserSheet'
 import { ApiError } from '@/lib/api'
 import {
   formatDateTime,
@@ -54,6 +55,7 @@ export default function PageDetail() {
   const { id } = useParams()
   const { data, isPending, isError, error, refetch } = usePage(id)
   const atualizar = useUpdatePage()
+  const abrirAnunciante = useAdvertiserSheet()
 
   const voltar = (
     <Button asChild variant="ghost" size="sm" className="mb-3">
@@ -107,8 +109,9 @@ export default function PageDetail() {
         }
         actions={
           <>
-            <Button asChild variant="outline" size="sm">
-              <Link to={`/criativos?page_id=${p.id}`}>Ver criativos desta página</Link>
+            <Button variant="outline" size="sm" onClick={() => abrirAnunciante({ id: p.id, name: p.name })}>
+              <CardsThree weight="duotone" />
+              Ver os anúncios deste anunciante
             </Button>
             {p.profile_uri ? (
               <Button asChild variant="ghost" size="sm">

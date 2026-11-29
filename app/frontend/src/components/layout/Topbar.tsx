@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { Sidebar } from './Sidebar'
 import { HealthIndicator } from './HealthIndicator'
 import { MarketSelect } from './MarketSelect'
+import { RefreshButton } from './RefreshButton'
 import { useTheme } from '@/hooks/useTheme'
 
 const titles: Record<string, string> = { criativos: 'Biblioteca de anúncios', produtos: 'Produtos quentes', recomendados: 'Recomendados', sensiveis: 'Nichos sensíveis', lojas: 'Lojas vencedoras', concorrentes: 'Concorrentes', paginas: 'Página do anunciante', modelar: 'Para modelar', colecoes: 'Coleções', esteira: 'Esteira de testes', coleta: 'Central de coleta', config: 'Configurações' }
@@ -41,6 +42,7 @@ export function Topbar() {
         <span className="search-shortcut" aria-hidden="true" title="Atalho: tecla /"><kbd>/</kbd></span>
       </form>
       <div className="topbar-market"><MarketSelect sincronizarUrl /></div>
+      <RefreshButton />
       <div className="topbar-health"><HealthIndicator /></div>
       <Link to="/coleta" className="topbar-icon" aria-label="Central de coleta" title="Central de coleta"><Bell size={22} aria-hidden="true" /><span className="topbar-dot" aria-hidden="true" /></Link>
       <Button variant="ghost" size="icon" className="topbar-icon shrink-0" onClick={alternar} aria-label={tema === 'escuro' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'} title="Alternar tema">{tema === 'escuro' ? <Sun size={22} /> : <MoonStars size={22} />}</Button>

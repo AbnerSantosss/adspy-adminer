@@ -3,7 +3,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton, SkeletonInline } from '@/components/common/Skeleton'
 import { FilterPendingBar } from '@/components/feedback/FilterPending'
 import { ApiError } from '@/lib/api'
-import { formatNumber } from '@/lib/format'
+import { formatDate, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /**
@@ -142,5 +142,67 @@ export function Etiqueta({
       {icone}
       {children}
     </span>
+  )
+}
+
+/** O que `TextoDoAtraso` precisa: serve para um ângulo (nichos sensíveis) e para um produto. */
+export interface DadosDoAtraso {
+  gap_days: number | null
+  home_creatives: number
+  abroad_creatives?: number
+  abroad_first_seen: string | null
+}
+
+/** Uma frase sobre quando o Brasil começou em relação a lá fora. */
+export function TextoDoAtraso({ g }: { g: DadosDoAtraso }) {
+  // sem anúncio no Brasil, `gap_days` conta há quanto tempo roda lá fora: não é atraso de chegada
+  if (g.home_creatives === 0) {
+    return (
+      <span>
+        Ainda não apareceu no Brasil
+        {g.abroad_first_seen ? `; lá fora desde ${formatDate(g.abroad_first_seen)}` : ''}.
+      </span>
+    )
+  }
+  if (g.gap_days === null) {
+    if (g.abroad_creatives === 0) return <span>Só aparece no Brasil: nenhum anúncio visto em outro país.</span>
+    return null
+  }
+  const dias = Math.abs(g.gap_days)
+  const plural = dias === 1 ? 'dia' : 'dias'
+  if (g.gap_days > 0) return <span>Chegou ao Brasil {formatNumber(dias)} {plural} depois de aparecer lá fora.</span>
+  if (g.gap_days < 0) return <span>O Brasil saiu na frente por {formatNumber(dias)} {plural}.</span>
+  return <span>Apareceu no Brasil e lá fora na mesma época.</span>
+}
+
+/** Um lado da comparação (lá fora ou Brasil): anúncios no ar, criativos e anunciantes. */
+export function Lado({
+  titulo,
+  anuncios,
+  criativos,
+  anunciantes,
+  desde,
+  children,
+}: {
+  titulo: string
+  anuncios: number
+  criativos: number
+  anunciantes: number
+  desde: string | null
+  children?: ReactNode
+}) {
+  return (
+    <section className="grid min-w-0 content-start gap-2 rounded-md bg-muted/40 p-2.5">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+        <h4 className="text-xs font-semibold">{titulo}</h4>
+        {desde ? <span className="text-2xs text-muted-foreground">desde {formatDate(desde)}</span> : null}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Numero rotulo="no ar" valor={formatNumber(anuncios)} title="Anúncios ativos" />
+        <Numero rotulo="criativos" valor={formatNumber(criativos)} />
+        <Numero rotulo="anunciantes" valor={formatNumber(anunciantes)} />
+      </div>
+      {children}
+    </section>
   )
 }

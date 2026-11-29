@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Fire, MagicWand, SquaresFour, Stack } from '@phosphor-icons/react'
+import { AdvertiserSheetProvider } from '@/components/creative/AdvertiserSheet'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { RouteTransition } from '@/lib/motion'
@@ -34,6 +35,7 @@ export function AppLayout() {
   }, [])
 
   return (
+    <AdvertiserSheetProvider>
     <div className="app-shell flex overflow-hidden">
       <a href="#main-content" className="skip-link">Ir para o conteúdo</a>
       <Sidebar className="hidden lg:flex" />
@@ -48,5 +50,6 @@ export function AppLayout() {
         </nav>
       </div>
     </div>
+    </AdvertiserSheetProvider>
   )
 }

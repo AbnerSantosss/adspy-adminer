@@ -12,8 +12,6 @@ export interface RecommendedFilters {
   minOpportunity: number
   /** '' = qualquer; 'sinal' ou 'comprovada'. */
   evidence: '' | 'sinal' | 'comprovada'
-  /** '' = qualquer; 'baixo' ou 'medio'. */
-  maxRisk: '' | 'baixo' | 'medio'
   /** Adequação ao Brasil mínima, em % (0 = qualquer). */
   minBrFit: number
   /** Saturação máxima, em % (100 = qualquer). */
@@ -25,6 +23,8 @@ export interface RecommendedFilters {
   favorite: boolean
   /** Mostra também infoproduto, serviço local, finanças e apostas. */
   includeNoise: boolean
+  /** "Pronto para o Brasil": nota alta, campeão lá fora, pouco anunciado aqui, margem e sem barreira. */
+  readyBr: boolean
   sort: RecommendedSortKey
   page: number
 }
@@ -36,7 +36,6 @@ export const DEFAULT_RECOMMENDED_FILTERS: RecommendedFilters = {
   category: '',
   minOpportunity: 55,
   evidence: '',
-  maxRisk: '',
   minBrFit: 0,
   maxSaturation: 100,
   minPriceBrl: null,
@@ -45,9 +44,22 @@ export const DEFAULT_RECOMMENDED_FILTERS: RecommendedFilters = {
   minCpaMax: null,
   favorite: false,
   includeNoise: false,
+  readyBr: false,
   sort: 'opportunity',
   page: 1,
 }
+
+/** Nota mínima do "Pronto para o Brasil" (a API não deixa abaixo disso). */
+export const PRONTO_BR_NOTA = 55
+
+/** O que o "Pronto para o Brasil" exige, na ordem em que a tela explica. */
+export const PRONTO_BR_CRITERIOS = [
+  `Nota de oportunidade de ${PRONTO_BR_NOTA} ou mais, mesmo que a nota mínima escolhida seja menor.`,
+  'Campeão lá fora: roda em outro país, com 2 ou mais anunciantes ou no ar há 30 dias ou mais.',
+  'Pouco anunciado aqui: no máximo 2 anunciantes no Brasil e saturação de até 50%.',
+  'Margem que fecha: pela conta de preço, sobra dinheiro para pagar o anúncio.',
+  'Aviso de Anatel ou Inmetro não tira o produto daqui: só aparece no cartão.',
+]
 
 export const RECOMMENDED_SORT_OPTIONS: { value: RecommendedSortKey; label: string }[] = [
   { value: 'opportunity', label: 'Maior nota' },
@@ -82,14 +94,12 @@ const limitar = (n: number, min: number, max: number) => Math.min(max, Math.max(
 export function parseRecommendedFilters(sp: URLSearchParams): RecommendedFilters {
   const d = DEFAULT_RECOMMENDED_FILTERS
   const ev = sp.get('evidence')
-  const risco = sp.get('max_risk')
   const sort = sp.get('sort') as RecommendedSortKey | null
   return {
     q: sp.get('q')?.trim() ?? '',
     category: sp.get('category') ?? '',
     minOpportunity: limitar(num(sp.get('min_opportunity')) ?? d.minOpportunity, 0, 100),
     evidence: ev === 'sinal' || ev === 'comprovada' ? ev : '',
-    maxRisk: risco === 'baixo' || risco === 'medio' ? risco : '',
     minBrFit: limitar(num(sp.get('min_br_fit')) ?? 0, 0, 100),
     maxSaturation: limitar(num(sp.get('max_saturation')) ?? 100, 0, 100),
     minPriceBrl: num(sp.get('min_price_brl')),
@@ -98,6 +108,7 @@ export function parseRecommendedFilters(sp: URLSearchParams): RecommendedFilters
     minCpaMax: num(sp.get('min_cpa_max')),
     favorite: sp.get('favorite') === 'true',
     includeNoise: sp.get('include_noise') === 'true',
+    readyBr: sp.get('ready_br') === 'true',
     sort: sort && ORDENS.has(sort) ? sort : d.sort,
     page: Math.max(1, Math.floor(num(sp.get('page')) ?? 1)),
   }
@@ -110,7 +121,6 @@ export function recommendedFiltersToSearchParams(f: RecommendedFilters): URLSear
   if (f.category) sp.set('category', f.category)
   if (f.minOpportunity !== d.minOpportunity) sp.set('min_opportunity', String(f.minOpportunity))
   if (f.evidence) sp.set('evidence', f.evidence)
-  if (f.maxRisk) sp.set('max_risk', f.maxRisk)
   if (f.minBrFit > 0) sp.set('min_br_fit', String(f.minBrFit))
   if (f.maxSaturation < 100) sp.set('max_saturation', String(f.maxSaturation))
   if (f.minPriceBrl !== null) sp.set('min_price_brl', String(f.minPriceBrl))
@@ -119,6 +129,7 @@ export function recommendedFiltersToSearchParams(f: RecommendedFilters): URLSear
   if (f.minCpaMax !== null) sp.set('min_cpa_max', String(f.minCpaMax))
   if (f.favorite) sp.set('favorite', 'true')
   if (f.includeNoise) sp.set('include_noise', 'true')
+  if (f.readyBr) sp.set('ready_br', 'true')
   if (f.sort !== d.sort) sp.set('sort', f.sort)
   if (f.page > 1) sp.set('page', String(f.page))
   return sp
@@ -135,7 +146,6 @@ export function recommendedFiltersToApiParams(f: RecommendedFilters, mercado: st
   if (f.q) p.q = f.q
   if (f.category) p.category = [f.category]
   if (f.evidence) p.evidence = [f.evidence]
-  if (f.maxRisk) p.max_risk = f.maxRisk
   if (f.minBrFit > 0) p.min_br_fit = f.minBrFit / 100
   if (f.maxSaturation < 100) p.max_saturation = f.maxSaturation / 100
   if (f.minPriceBrl !== null) p.min_price_brl = f.minPriceBrl
@@ -144,6 +154,7 @@ export function recommendedFiltersToApiParams(f: RecommendedFilters, mercado: st
   if (f.minCpaMax !== null) p.min_cpa_max = f.minCpaMax
   if (f.favorite) p.favorite = true
   if (f.includeNoise) p.exclude_noise = false
+  if (f.readyBr) p.ready_br = true
   if (mercado.length) p.country = mercado
   return p
 }
@@ -152,7 +163,6 @@ export function recommendedFiltersToApiParams(f: RecommendedFilters, mercado: st
 export function moreRecommendedFilterCount(f: RecommendedFilters): number {
   let n = 0
   if (f.evidence) n++
-  if (f.maxRisk) n++
   if (f.minBrFit > 0) n++
   if (f.maxSaturation < 100) n++
   if (f.minPriceBrl !== null || f.maxPriceBrl !== null) n++
@@ -169,5 +179,6 @@ export function activeRecommendedFilterCount(f: RecommendedFilters): number {
   if (f.q) n++
   if (f.category) n++
   if (f.minOpportunity !== d.minOpportunity) n++
+  if (f.readyBr) n++
   return n
 }

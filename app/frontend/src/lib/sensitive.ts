@@ -142,7 +142,12 @@ export const NICHOS: Nicho[] = [
     key: 'dor_articulacoes',
     label: 'Dor e articulações',
     grupo: 'Dor e corpo',
-    subs: [s('joelho_artrose', 'Joelho e artrose'), s('coluna_ciatica', 'Coluna e ciático'), s('fibromialgia', 'Fibromialgia')],
+    subs: [
+      s('joelho_artrose', 'Joelho e artrose'),
+      s('coluna_ciatica', 'Coluna e ciático'),
+      s('pes_calcanhar', 'Pés e calcanhar'),
+      s('fibromialgia', 'Fibromialgia'),
+    ],
   },
   { key: 'neuropatia', label: 'Neuropatia', grupo: 'Dor e corpo', subs: [] },
   { key: 'varizes_circulacao', label: 'Varizes', grupo: 'Dor e corpo', subs: [] },
@@ -407,12 +412,6 @@ export function capitalizar(texto: string | null | undefined): string {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''
 }
 
-export const NIVEIS_RISCO: { value: NivelRisco; label: string }[] = [
-  { value: 'baixo', label: 'Baixo' },
-  { value: 'medio', label: 'Médio' },
-  { value: 'alto', label: 'Alto' },
-]
-
 export const ROTULO_NIVEL: Record<NivelRisco, string> = { baixo: 'risco baixo', medio: 'risco médio', alto: 'risco alto' }
 
 /** Classes do selo de nível (tokens do tema; funcionam no claro e no escuro). */
@@ -597,9 +596,10 @@ export function paisesDoMercado(m: MercadoSensivel): string[] {
 
 // ------------------------------------------------------------------ visões e ordens
 
-export type VisaoSensivel = 'criativos' | 'ofertas' | 'anunciantes' | 'angulos' | 'lafora' | 'cobertura' | 'dicionario'
+export type VisaoSensivel = 'escalando' | 'criativos' | 'ofertas' | 'anunciantes' | 'angulos' | 'lafora' | 'cobertura' | 'dicionario'
 
 export const VISOES: { id: VisaoSensivel; label: string }[] = [
+  { id: 'escalando', label: 'Escalando agora' },
   { id: 'criativos', label: 'Criativos' },
   { id: 'ofertas', label: 'Ofertas' },
   { id: 'anunciantes', label: 'Anunciantes' },
@@ -668,7 +668,8 @@ export const ATIVIDADES: { value: Atividade; label: string }[] = [
   { value: 'all', label: 'No ar e fora do ar' },
 ]
 
-export const TAMANHO_DA_PAGINA = 40
+/** 24 por página, igual às outras grades: cada cartão sensível pesa uns 8 KB na resposta. */
+export const TAMANHO_DA_PAGINA = 24
 
 // ------------------------------------------------------------------ filtros na URL
 
@@ -728,7 +729,6 @@ export interface FiltrosSensiveis {
   listas: Record<DimensaoLista, string[]>
   numeros: Partial<Record<CampoNumero, number>>
   liga: Record<CampoLiga, boolean>
-  max_reg_risk: '' | NivelRisco
   new_since: NovosDesde
   activity: Atividade
   foco: FocoSensivel | null
@@ -754,7 +754,6 @@ export function filtrosPadrao(): FiltrosSensiveis {
     listas: listasVazias(),
     numeros: {},
     liga: ligaVazio(),
-    max_reg_risk: '',
     new_since: '',
     activity: '',
     foco: null,
@@ -786,8 +785,6 @@ export function lerFiltros(sp: URLSearchParams): FiltrosSensiveis {
     if (Number.isFinite(n)) f.numeros[c] = n
   }
   for (const c of CAMPOS_LIGA) f.liga[c] = sp.get(c) === '1'
-  const risco = sp.get('max_reg_risk')
-  if (risco === 'baixo' || risco === 'medio' || risco === 'alto') f.max_reg_risk = risco
   const novos = sp.get('new_since')
   if (novos === 'hoje' || novos === '7d' || novos === '30d') f.new_since = novos
   const atividade = sp.get('activity')
@@ -818,7 +815,6 @@ export function gravarFiltros(f: FiltrosSensiveis): URLSearchParams {
     if (typeof v === 'number' && Number.isFinite(v)) sp.set(c, String(v))
   }
   for (const c of CAMPOS_LIGA) if (f.liga[c]) sp.set(c, '1')
-  if (f.max_reg_risk) sp.set('max_reg_risk', f.max_reg_risk)
   if (f.new_since) sp.set('new_since', f.new_since)
   if (f.activity) sp.set('activity', f.activity)
   if (f.foco) {
@@ -856,7 +852,6 @@ export function filtrosParaApi(f: FiltrosSensiveis, comPagina = false): Record<s
   if (f.liga.has_vsl) out.has_vsl = true
   if (f.liga.growing) out.growing = true
   if (f.liga.duvidosos) out.status = ['sensivel', 'duvidoso']
-  if (f.max_reg_risk) out.max_reg_risk = f.max_reg_risk
   if (f.new_since) out.new_since = f.new_since
   if (f.activity) out.activity = f.activity
   if (f.foco) out[f.foco.tipo] = f.foco.id
@@ -883,7 +878,6 @@ export function contarFiltrosDoPainel(f: FiltrosSensiveis): number {
   }
   n += Object.values(f.numeros).filter((v) => typeof v === 'number').length
   n += CAMPOS_LIGA.filter((c) => f.liga[c]).length
-  if (f.max_reg_risk) n++
   if (f.new_since) n++
   if (f.activity) n++
   return n

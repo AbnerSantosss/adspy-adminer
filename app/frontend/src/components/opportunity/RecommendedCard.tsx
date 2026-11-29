@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Heart, Star, TrendDown, TrendUp } from '@phosphor-icons/react'
 import { Skeleton } from '@/components/common/Skeleton'
 import { CategoryTag } from '@/components/opportunity/OpportunityChip'
-import { EvidenciaTag, RiscoTag } from '@/components/opportunity/OpportunityScore'
+import { BarreirasTags, EvidenciaTag } from '@/components/opportunity/OpportunityScore'
 import { VereditoSelo } from '@/components/opportunity/Veredito'
 import { ProductImage } from '@/components/product/ProductCardView'
 import { categoriaPrioritaria, FAIXAS_OPORTUNIDADE, nomeDaCategoria } from '@/lib/categories'
@@ -19,7 +19,7 @@ function nomeDe(p: RecommendedItem) {
 
 /**
  * Cartão da tela Recomendados: miniatura, categoria, nota com barra, veredito, preço em reais
- * (marcado "estimado" quando o câmbio ou a moeda foram presumidos), CPA máximo, risco, evidência
+ * (marcado "estimado" quando o câmbio ou a moeda foram presumidos), CPA máximo, evidência
  * (sinal × venda comprovada) e até dois motivos.
  */
 export function RecommendedCard({ item: p }: { item: RecommendedItem }) {
@@ -97,7 +97,7 @@ export function RecommendedCard({ item: p }: { item: RecommendedItem }) {
 
       <div className="flex flex-wrap gap-1">
         <EvidenciaTag level={p.evidence_level} />
-        <RiscoTag risk={p.reg_risk} />
+        <BarreirasTags barreiras={p.br_barriers} />
       </div>
 
       {motivos.length ? (

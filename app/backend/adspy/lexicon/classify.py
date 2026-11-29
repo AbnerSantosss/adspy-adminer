@@ -11,10 +11,13 @@ devolve um `SensitiveResult`. Função pura: quem chama monta os campos e grava 
   cada conceito uma vez por nicho (no campo de maior peso; termo sem conceito conta como
   conceito próprio): a mesma palavra no anúncio, na página e no domínio não vira três sinais.
   Emoji só soma: sozinho não pontua. Cada negativo do nicho (termo distinto, em qualquer campo)
-  tira `negative_penalty`. O resultado fica entre 0 e 1.
+  tira `negative_penalty`. O resultado fica entre 0 e 1. Negativo que só aparece na página de
+  venda, no domínio ou na categoria não desconta de nicho bem sustentado
+  (`page_negative_exempt`, N2).
 - Sustentação (N1b, `sustains`): nicho que passa de `min_score` sem o sinal mínimo (um conceito
   forte, ou dois que não sejam fracos; o anunciante falando do nicho, ou a página de venda com
-  sinal de sobra; mais de um conceito quando o anúncio é longo) fica logo abaixo de `min_score`,
+  sinal de sobra; mais de um conceito quando o anúncio é longo, salvo conceito forte na
+  abertura do anúncio ou no texto do link, `lead_niches`, N2) fica logo abaixo de `min_score`,
   como duvidoso.
 - Status pela melhor nota: `sensivel` ≥ `min_score`; `duvidoso` de `ai_low` até `min_score`;
   `fora` abaixo de `ai_low`.
@@ -24,7 +27,9 @@ devolve um `SensitiveResult`. Função pura: quem chama monta os campos e grava 
   `primary_niche` também sai quando o status é fora, para o OCR e a IA saberem o que conferir).
   Com mais de um nicho sensível, o principal é o de maior nota só no corpo do anúncio
   (`BODY_FIELDS`, sem os termos fracos), e a nota geral desempata (N1b): "Super Testo Pro" no
-  texto com "seca barriga" no link fica em desempenho masculino.
+  texto com "seca barriga" no link fica em desempenho masculino. Depois do corpo, nicho com
+  conceito forte passa na frente de nicho só com sinais médios, e a mesma regra desempata os
+  duvidosos que ficaram com a mesma nota (N2).
 - Dimensões gerais (formato, gancho, oferta, público), ingredientes e conceitos vêm dos acertos
   de qualquer campo. `obfuscated` quando um disfarce virou palavra do léxico ("3magr3cer").
 - `matched`: os acertos (termo, campo, peso, tipo, dimensão, nicho, chave) para o "por que caiu
@@ -42,7 +47,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -66,6 +71,13 @@ PAGE_ONLY_MIN_CHARS = 40
 # conceitos fortes distintos com que a página de venda decide sozinha, mesmo atrás de anúncio
 # de outro assunto (isca: receita de bolo levando para página de disfunção erétil)
 PAGE_ONLY_STRONG = 3
+# conceitos fortes distintos a partir dos quais a palavra negativa que só aparece na página de
+# venda, no domínio ou na categoria pode deixar de descontar do nicho (N2)
+PAGE_NEGATIVE_STRONG = 2
+# palavras iniciais do texto do anúncio que contam como abertura: conceito forte ali diz do que
+# o anúncio trata, mesmo sendo o único sinal de um texto longo (N2). Medido na amostra: a
+# esteira que cita "bajar de peso" lá pela 40ª palavra não pode passar
+LEAD_WORDS = 30
 # texto do anúncio a partir do qual um sinal só (uma menção de passagem: esteira que "ajuda a
 # bajar de peso", advogado que fala da "impotência" do cliente) não basta para sensível
 LONE_CONCEPT_MAX_CHARS = 600
@@ -192,12 +204,16 @@ def niche_scores(
     penalty: float,
     *,
     only_fields: frozenset[str] | None = None,
+    sem_negativo_da_pagina: Collection[str] = (),
 ) -> tuple[dict[str, float], dict[str, dict[str, float]], dict[str, int]]:
     """(nota por nicho, nota por subnicho dentro de cada nicho, quantos acertos positivos).
 
     Cada conceito conta uma vez por nicho, no campo em que pesa mais: o mesmo "size" no anúncio,
     na página de venda e no domínio é um sinal só, não três (N1b).
-    Só entram nichos com algum acerto positivo que pontua (emoji sozinho não pontua)."""
+    Só entram nichos com algum acerto positivo que pontua (emoji sozinho não pontua).
+
+    `sem_negativo_da_pagina` (de `page_negative_exempt`): nichos em que a palavra negativa que só
+    aparece na página de venda, no domínio ou na categoria da página não desconta (N2)."""
     melhor: dict[tuple[str, str], tuple[float, str | None, str]] = {}
     negativos: dict[str, set[str]] = {}
     for h in hits:
@@ -206,6 +222,8 @@ def niche_scores(
         if only_fields is not None and h.field not in only_fields:
             continue
         if h.kind == "negativo":
+            if h.field not in OWN_FIELDS and h.niche in sem_negativo_da_pagina:
+                continue
             negativos.setdefault(h.niche, set()).add(h.term)
             continue
         w = h.weight * float(field_weights.get(h.field, 1.0))
@@ -264,13 +282,24 @@ def _pick(
     contagem: Mapping[str, int],
     ordem: list[str],
     corpo: Mapping[str, float] | None = None,
+    *,
+    fortes: Mapping[str, int] | None = None,
 ) -> str:
-    """Nicho principal: a maior nota; com `corpo` (só entre os nichos sensíveis), primeiro o
-    que o texto do anúncio sustenta mais."""
+    """Nicho principal: a maior nota; com `corpo` (entre nichos sensíveis, ou duvidosos
+    empatados na nota), primeiro o que o texto do anúncio sustenta mais; com `fortes`, nicho que
+    tem conceito forte passa na frente de nicho montado só com sinais médios (N2: página de
+    próstata que também fala de "libido" e "blood flow")."""
     corpo = corpo or {}
+    fortes = fortes or {}
     return max(
         scores,
-        key=lambda n: (corpo.get(n, 0.0), scores[n], contagem.get(n, 0), -ordem.index(n)),
+        key=lambda n: (
+            corpo.get(n, 0.0),
+            fortes.get(n, 0) > 0,
+            scores[n],
+            contagem.get(n, 0),
+            -ordem.index(n),
+        ),
     )
 
 
@@ -307,7 +336,47 @@ def niche_support(hits: Iterable[Hit]) -> dict[str, tuple[int, int, bool]]:
     }
 
 
-def sustains(support: tuple[int, int, bool] | None, ad_chars: int | None = None) -> bool:
+def page_negative_exempt(
+    apoio: Mapping[str, tuple[int, int, bool]],
+    fortes_proprios: Mapping[str, int],
+    ad_chars: int | None = None,
+) -> set[str]:
+    """Nichos em que o negativo que só aparece na página de venda não desconta (N2).
+
+    Página longa de loja sempre cita "maquiagem", "secador", "barber" ou "gestante" em algum
+    canto; o negativo existe para desfazer homônimo ("potência do motor"), e esse caso aparece
+    no texto do próprio anunciante. Vale para nicho com `PAGE_NEGATIVE_STRONG` conceitos fortes
+    ou mais, quando o anunciante também cita um deles, quando o anúncio não tem texto próprio
+    (`PAGE_ONLY_MIN_CHARS`) ou quando a página tem `PAGE_ONLY_STRONG` conceitos fortes: a mesma
+    medida com que a página decide sozinha em `sustains`."""
+    livres: set[str] = set()
+    for nicho, (fortes, _nao_fracos, _proprio) in apoio.items():
+        if fortes < PAGE_NEGATIVE_STRONG:
+            continue
+        if (
+            fortes >= PAGE_ONLY_STRONG
+            or fortes_proprios.get(nicho, 0) > 0
+            or ad_chars is None
+            or ad_chars < PAGE_ONLY_MIN_CHARS
+        ):
+            livres.add(nicho)
+    return livres
+
+
+def lead_niches(hits: Iterable[Hit]) -> set[str]:
+    """Nichos com conceito forte na abertura do anúncio (`LEAD_WORDS` primeiras palavras do
+    campo `ad`) ou no texto do link: é disso que o anúncio trata, não menção de passagem (N2)."""
+    return {
+        h.niche
+        for h in hits
+        if h.dimension == "nicho" and h.niche and h.kind in STRONG_KINDS
+        and (h.field == "link_description" or (h.field == "ad" and 0 <= h.pos < LEAD_WORDS))
+    }
+
+
+def sustains(
+    support: tuple[int, int, bool] | None, ad_chars: int | None = None, *, abre: bool = False
+) -> bool:
     """O nicho pode passar de duvidoso? (N1b, medido na amostra rotulada da base real)
 
     - precisa de um conceito forte (forte, remédio, produto de um nicho só) ou de dois sinais
@@ -315,7 +384,8 @@ def sustains(support: tuple[int, int, bool] | None, ad_chars: int | None = None)
       ingredientes, não bastam;
     - um sinal só (ingredientes não contam), num anúncio de `LONE_CONCEPT_MAX_CHARS` letras ou
       mais, é menção de passagem: esteira que "ajuda a bajar de peso", advogado que fala de
-      "impotência", pós-graduação de personal com módulo de "emagrecimento";
+      "impotência", pós-graduação de personal com módulo de "emagrecimento". Não vale quando o
+      sinal é um conceito forte e o anúncio abre com ele (`abre`, de `lead_niches`, N2);
     - nicho que só aparece na página de venda, no domínio ou na categoria da página precisa de
       dois sinais distintos, e não vale quando o anúncio tem texto próprio
       (`PAGE_ONLY_MIN_CHARS`, sem os campos de catálogo) e não fala do nicho (página de loja com
@@ -327,7 +397,12 @@ def sustains(support: tuple[int, int, bool] | None, ad_chars: int | None = None)
     fortes, nao_fracos, proprio = support
     if fortes == 0 and nao_fracos < 2:
         return False
-    if nao_fracos <= 1 and ad_chars is not None and ad_chars >= LONE_CONCEPT_MAX_CHARS:
+    if (
+        nao_fracos <= 1
+        and ad_chars is not None
+        and ad_chars >= LONE_CONCEPT_MAX_CHARS
+        and not (abre and fortes > 0)
+    ):
         return False
     if not proprio:
         if nao_fracos < 2:
@@ -362,12 +437,16 @@ def classify_hits(
     c = merged_cfg(cfg)
     fw = c["field_weights"]
     penalty = float(c["negative_penalty"])
-    scores, subs, contagem = niche_scores(hits, fw, penalty)
+    apoio = niche_support(hits)
+    fortes = {n: a[0] for n, a in apoio.items()}
+    proprios = niche_support(h for h in hits if h.field in OWN_FIELDS)
+    livres = page_negative_exempt(apoio, {n: a[0] for n, a in proprios.items()}, ad_chars)
+    scores, subs, contagem = niche_scores(hits, fw, penalty, sem_negativo_da_pagina=livres)
+    abertura = lead_niches(hits)
     minimo = float(c["min_score"])
     teto = _round(minimo - 0.01)
-    apoio = niche_support(hits)
     for n, s in scores.items():
-        if s >= minimo and not sustains(apoio.get(n), ad_chars):
+        if s >= minimo and not sustains(apoio.get(n), ad_chars, abre=n in abertura):
             scores[n] = min(s, teto)
     ad_scores, _s, _c = niche_scores(hits, fw, penalty, only_fields=AD_FIELDS)
     ordem = list(dict.fromkeys(h.niche for h in hits if h.dimension == "nicho" and h.niche))
@@ -378,20 +457,23 @@ def classify_hits(
     if res.scores:
         principal = _pick(res.scores, contagem, ordem)
         sensiveis = {n: s for n, s in res.scores.items() if s >= minimo}
-        if len(sensiveis) > 1:
-            # mais de um nicho sensível: o principal é o que o texto do anúncio sustenta com
-            # sinal que não é fraco; a página de venda e o texto do link só decidem quando o
-            # anúncio não fala de nenhum (N1b: "Super Testo Pro" com "Seca Barriga" no link)
+        # mais de um nicho sensível: o principal é o que o texto do anúncio sustenta com sinal
+        # que não é fraco; a página de venda e o texto do link só decidem quando o anúncio não
+        # fala de nenhum (N1b: "Super Testo Pro" com "Seca Barriga" no link). Sem nenhum
+        # sensível, a mesma regra desempata os duvidosos que ficaram com a mesma nota (N2: a
+        # trava deixa todos em 0,69 e o primeiro da lista ganhava).
+        topo = res.scores[principal]
+        disputa = sensiveis or {n: s for n, s in res.scores.items() if s == topo}
+        if len(disputa) > 1:
             corpo, _s, _c = niche_scores(
                 [h for h in hits if h.kind not in WEAK_KINDS], fw, penalty,
                 only_fields=BODY_FIELDS,
             )
-            principal = _pick(sensiveis, contagem, ordem, corpo)
+            principal = _pick(disputa, contagem, ordem, corpo, fortes=fortes)
         res.score = res.scores[principal]
         res.status = status_for(res.score, c)
         res.primary_niche = principal
         if res.status == SENSIVEL:
-            minimo = float(c["min_score"])
             res.niches = [n for n, s in res.scores.items() if s >= minimo]
             res.niches.sort(key=lambda n: (n != principal, -res.scores[n]))
         elif res.status == DUVIDOSO:

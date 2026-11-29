@@ -92,6 +92,52 @@ class ExecutiveSummary(BaseModel):
     created_at: datetime | None = None
 
 
+# ------------------------------------------------------------------ Brasil (plano v6, E4)
+
+
+class BrBarrier(BaseModel):
+    """Barreira para vender no Brasil (Anatel ou Inmetro), achada nos títulos do produto."""
+
+    key: str  # anatel | inmetro_brinquedo | inmetro_eletro
+    body: str  # órgão: Anatel | Inmetro
+    label: str
+    reason: str
+    terms: list[str] = []
+
+
+class MarketCountry(BaseModel):
+    country: str
+    ads_active: int = 0
+    creatives: int = 0
+    pages: int = 0
+    first_seen: date | None = None
+    last_seen: date | None = None
+
+
+class ProductMarketGap(BaseModel):
+    """O produto lá fora × no Brasil, contado pelos criativos dele.
+
+    `status` usa as mesmas regras da tela de nichos sensíveis (`so_fora`, `chegando`,
+    `presente`, `saturado_br`); None quando os números não bastam para nenhuma delas.
+    """
+
+    status: str | None = None
+    gap_days: int | None = None
+    home: str = "BR"
+    home_ads_active: int = 0
+    home_creatives: int = 0
+    home_pages: int = 0
+    home_first_seen: date | None = None
+    home_last_seen: date | None = None
+    abroad_ads_active: int = 0
+    abroad_creatives: int = 0
+    abroad_pages: int = 0
+    abroad_first_seen: date | None = None
+    abroad_last_seen: date | None = None
+    abroad_countries: list[str] = []  # com anúncio ativo, do maior para o menor
+    countries: list[MarketCountry] = []
+
+
 # ------------------------------------------------------------------ recomendados
 
 
@@ -119,6 +165,7 @@ class RecommendedItem(BaseModel):
     price_estimated: bool | None = None  # câmbio ou moeda presumidos
     pricing: PricingSummary | None = None
     reg_risk: str | None = None  # baixo | medio | alto
+    br_barriers: list[BrBarrier] = []
     evidence_level: str | None = None  # comprovada | sinal
     is_noise: bool = False
     verdict: RuleVerdict
@@ -153,6 +200,8 @@ class OpportunityDetail(BaseModel):
     saturation: float | None = None
     reg_risk: str | None = None
     reg_risk_terms: list[str] = []
+    br_barriers: list[BrBarrier] = []
+    market_gap: ProductMarketGap | None = None  # None: produto sem criativo com país
     price: float | None = None
     currency: str | None = None
     price_brl: float | None = None

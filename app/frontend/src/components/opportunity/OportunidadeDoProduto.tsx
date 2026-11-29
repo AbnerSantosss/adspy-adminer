@@ -1,5 +1,6 @@
 import { ErrorState } from '@/components/common/ErrorState'
 import { SkeletonBlock } from '@/components/common/Skeleton'
+import { LaForaDoProduto } from '@/components/opportunity/LaForaDoProduto'
 import { OpportunityScore } from '@/components/opportunity/OpportunityScore'
 import { ResumoExecutivo } from '@/components/opportunity/ResumoExecutivo'
 import { Veredito } from '@/components/opportunity/Veredito'
@@ -31,6 +32,13 @@ export function OportunidadeDoProduto({ productId }: { productId: number }) {
         ) : (
           <div className="grid gap-6">
             <OpportunityScore data={data} />
+            <section aria-labelledby="titulo-la-fora" className="border-t pt-5">
+              <h3 id="titulo-la-fora" className="text-sm font-semibold">
+                Lá fora × Brasil
+              </h3>
+              <p className="mb-3 text-xs text-muted-foreground">Contado pelos anúncios deste produto em cada país.</p>
+              <LaForaDoProduto gap={data.market_gap ?? null} />
+            </section>
             <section aria-labelledby="titulo-veredito" className="border-t pt-5">
               <h3 id="titulo-veredito" className="mb-3 text-sm font-semibold">
                 Veredito: vale modelar?

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -12,9 +13,18 @@ from adspy.jobs import queue
 from adspy.jobs.handlers import HANDLERS
 from adspy.modeling import brief_tasks, llm
 from adspy.modeling.brief import (
+    AI_KIT_TITLE,
+    SYSTEM_PROMPT,
+    SYSTEM_PROMPT_AI,
     build_messages,
     generate_brief,
+    normalize_mode,
+    normalize_product,
     product_hash,
+    retry_message,
+    section_titles,
+    structural_problems,
+    system_prompt,
     validate_brief_md,
 )
 from adspy.models import CreativeAnalysis, Job, ModelingBrief, MyProduct
@@ -75,6 +85,39 @@ FULL_MD = """## Roteiro bloco a bloco
 """
 
 NO_SECTIONS_MD = "Aqui vai um roteiro corrido, sem as seções pedidas."
+
+FOTO = "https://exemplo.com.br/fotos/escova-mimo.jpg"
+PRODUCT_IA = {
+    **PRODUCT,
+    "appearance": "escova azul com cabo branco, caixa kraft",
+    "image_url": FOTO,
+}
+_KIT_BLOCOS = (("0–3", "gancho"), ("3–10", "problema"), ("10–20", "solucao"), ("20–25", "chamada"))
+
+
+def _ai_md(itens: int = 4) -> str:
+    """Roteiro do modo `ia`: as 4 primeiras seções de `FULL_MD` e o kit com `itens` blocos."""
+    kit = ["## Kit de vídeo com IA"]
+    for n, (tempo, bloco) in enumerate(_KIT_BLOCOS[:itens], 1):
+        kit += [
+            f"### Bloco {n} · {tempo} s · {bloco}",
+            f"- **Função:** {bloco}.",
+            "- **Imagem de partida:** a escova da foto de referência sobre um sofá cinza, "
+            "luz de janela, vertical 9:16; manter cor azul e cabo branco.",
+            "- **Imagem para vídeo:** a mão passa a escova no tecido, câmera fixa, 3 s.",
+            "- **Modelo indicado:** Seedance, pelo estilo UGC.",
+            "- **Fala:** Seu sofá virou casa de pelo?",
+            "- **Texto na tela:** Pelo no sofá?",
+            "",
+        ]
+    return FULL_MD.split("## Cenas para gravar")[0] + "\n".join(kit)
+
+
+AI_MD = _ai_md()
+
+
+def _sha1(texto: str) -> str:
+    return hashlib.sha1(texto.encode("utf-8")).hexdigest()
 
 
 class FakeClient:
@@ -410,6 +453,197 @@ def test_rota_lista_roteiros_mais_recentes_primeiro(client, db_session):
     item = corpo["items"][0]
     assert item["cost_usd"] == 0.02 and item["my_product"] == {"name": "B"}
     assert set(item) == {
-        "id", "creative_id", "my_product", "output_md", "model", "cost_usd", "created_at"
+        "id", "creative_id", "my_product", "mode", "output_md", "model", "cost_usd",
+        "created_at",
     }
+    assert item["mode"] == "gravar"
     assert client.get("/api/creatives/9999/briefs").status_code == 404
+
+
+# ------------------------------------------------------------------ modo "ia" (plano v6, E1)
+
+
+def test_modo_gravar_continua_igual():
+    """O prompt, o pedido de repetição e o hash do produto do modo de sempre não mudaram."""
+    assert _sha1(SYSTEM_PROMPT) == "f4fe68fd908c9003b5cbeeb18aae2d525b17a86b"
+    assert _sha1(retry_message(["x"])) == "a0d7b291fb67c058166737a8acc68fabfa5ea9b2"
+    assert product_hash({"name": "A"}) == "83117769e2"
+    assert system_prompt() == system_prompt("gravar") == SYSTEM_PROMPT
+    assert AI_KIT_TITLE not in SYSTEM_PROMPT
+
+
+def test_modo_e_campos_novos_do_produto():
+    assert normalize_mode(None) == normalize_mode("") == "gravar"
+    assert normalize_mode(" IA ") == "ia"
+    with pytest.raises(ValueError, match="Modo de roteiro desconhecido"):
+        normalize_mode("filmar")
+
+    # sem os campos novos, o produto gravado e o hash são os de antes
+    assert set(normalize_product(PRODUCT)) == {
+        "name", "audience", "promise", "price", "proof", "notes"
+    }
+    vazio = {**PRODUCT, "appearance": "  ", "image_url": None}
+    assert normalize_product(vazio) == normalize_product(PRODUCT)
+    assert product_hash(vazio) == product_hash(PRODUCT)
+
+    com = normalize_product(PRODUCT_IA)
+    assert com["appearance"] == "escova azul com cabo branco, caixa kraft"
+    assert com["image_url"] == FOTO
+    assert product_hash(PRODUCT_IA) != product_hash(PRODUCT)
+    assert product_hash({**PRODUCT, "image_url": FOTO}) != product_hash(PRODUCT)
+
+
+def test_build_messages_modo_gravar_so_ganha_a_aparencia_quando_informada(db_session):
+    creative = make_creative(db_session, body_text=ORIGINAL_BODY)
+    antes = build_messages(creative, ANATOMY, None, PRODUCT)[1]["content"]
+    fim = "- Observações: (nenhuma)\n\nEscreva o roteiro modelado para este produto."
+    assert antes.endswith(fim)
+    assert "Como é o produto" not in antes and "Foto real" not in antes
+
+    depois = build_messages(creative, ANATOMY, None, PRODUCT_IA)
+    assert depois[0]["content"] == SYSTEM_PROMPT
+    assert "- Como é o produto: escova azul com cabo branco, caixa kraft" in depois[1]["content"]
+    assert FOTO not in depois[1]["content"]
+
+
+def test_build_messages_modo_ia_pede_o_kit_e_as_regras(db_session):
+    creative = make_creative(db_session, body_text=ORIGINAL_BODY)
+    msgs = build_messages(creative, ANATOMY, None, PRODUCT_IA, "ia")
+    system, user = msgs[0]["content"], msgs[1]["content"]
+    assert system == SYSTEM_PROMPT_AI
+    for secao in section_titles("ia"):
+        assert f"## {secao}" in system
+    assert "## Cenas para gravar" not in system
+    for trecho in (
+        "### Bloco N · inicio_s–fim_s s · nome do bloco",
+        "**Imagem de partida:**", "**Imagem para vídeo:**", "**Modelo indicado:**",
+        "**Fala:**", "**Texto na tela:**", "Kling", "Veo", "Seedance", "9:16",
+        "Nunca peça para gerar o produto só por texto",
+        "o produto do vídeo é o que o cliente vai receber",
+        "Nada de rosto, pessoa, marca, frase ou número do anúncio original",
+        "política de anúncios da Meta",
+        "[preencher: como é o produto]",
+    ):
+        assert trecho in system, trecho
+    assert "- Como é o produto: escova azul com cabo branco, caixa kraft" in user
+    assert "- Foto real do produto para usar de referência: sim" in user
+    assert "A estrutura tem 4 blocos: o kit tem 4 itens." in user
+    # o link da foto não vai para a IA de texto, nem o texto original do anúncio
+    assert FOTO not in user and FOTO not in system
+    assert ORIGINAL_BODY not in user and ORIGINAL_HOOK.split()[-1] in user  # só via anatomia
+
+    sem = build_messages(creative, ANATOMY, None, PRODUCT, "ia")[1]["content"]
+    assert "- Como é o produto: (não informado)" in sem
+    assert "o usuário ainda não informou o link" in sem
+
+
+def test_validate_kit_um_item_por_bloco():
+    assert structural_problems(AI_MD, "ia", 4) == []
+    assert validate_brief_md(AI_MD, ANATOMY, mode="ia") == []
+
+    curto = structural_problems(_ai_md(3), "ia", 4)
+    assert curto == [
+        "A seção '## Kit de vídeo com IA' tem 3 de 4 itens: escreva um item '### Bloco N' "
+        "para cada bloco da estrutura original."
+    ]
+    sem_prompt = AI_MD.replace("- **Imagem para vídeo:** a mão passa a escova", "- a mão passa", 1)
+    assert structural_problems(sem_prompt, "ia", 4) == [
+        "Na seção '## Kit de vídeo com IA', cada item precisa da linha 'Imagem para vídeo'."
+    ]
+    # o roteiro de um modo não serve para o outro
+    assert "Faltou a seção '## Kit de vídeo com IA'." in structural_problems(FULL_MD, "ia", 4)
+    assert "Faltou a seção '## Cenas para gravar'." in structural_problems(AI_MD)
+    # kit escrito como lista numerada também conta
+    numerado = AI_MD
+    for n in range(1, 5):
+        numerado = numerado.replace(f"### Bloco {n} ·", f"{n}. Bloco {n} ·")
+    assert structural_problems(numerado, "ia", 4) == []
+    # anatomia sem estrutura: basta um item
+    assert structural_problems(_ai_md(1), "ia", 0) == []
+
+
+def test_generate_modo_ia_grava_o_modo_e_repete_quando_o_kit_vem_curto(db_session, ai_on):
+    creative = make_analyzed(db_session)
+    client = FakeClient(_ai_md(2), AI_MD)
+    brief = generate_brief(db_session, creative.id, PRODUCT_IA, mode="ia", client=client)
+
+    assert len(client.calls) == 2
+    assert client.calls[0]["messages"][0]["content"] == SYSTEM_PROMPT_AI
+    retry = client.calls[1]["messages"][-1]["content"]
+    assert "tem 2 de 4 itens" in retry and "## Kit de vídeo com IA" in retry
+    assert "## Cenas para gravar" not in retry
+    assert brief.mode == "ia" and brief.output_md == AI_MD.strip()
+    assert brief.my_product["appearance"].startswith("escova azul")
+    assert brief.my_product["image_url"] == FOTO
+
+    with pytest.raises(ValueError, match="Modo de roteiro desconhecido"):
+        generate_brief(db_session, creative.id, PRODUCT, mode="filmar", client=client)
+
+
+def test_generate_modo_gravar_grava_o_produto_como_antes(db_session, ai_on):
+    creative = make_analyzed(db_session)
+    brief = generate_brief(db_session, creative.id, PRODUCT, client=FakeClient(FULL_MD))
+    assert brief.mode == "gravar"
+    assert brief.my_product == PRODUCT
+
+
+def test_tarefa_passa_o_modo(db_session, ai_on):
+    creative = make_analyzed(db_session)
+    db_session.commit()
+    llm.set_client_factory(lambda: FakeClient(AI_MD))
+    try:
+        brief_tasks.modeling_brief(
+            db_session, {"creative_id": creative.id, "my_product": PRODUCT_IA, "mode": "ia"}
+        )
+        llm.set_client_factory(lambda: FakeClient(FULL_MD))
+        # tarefa antiga, enfileirada antes da E1: sem `mode`
+        brief_tasks.modeling_brief(db_session, {"creative_id": creative.id, "my_product": PRODUCT})
+    finally:
+        llm.set_client_factory(None)
+    db_session.commit()
+    modos = [b.mode for b in db_session.query(ModelingBrief).order_by(ModelingBrief.id)]
+    assert modos == ["ia", "gravar"]
+
+
+def test_rota_brief_com_modo(client, db_session, ai_on):
+    creative = make_analyzed(db_session)
+    db_session.commit()
+    url = f"/api/creatives/{creative.id}/brief"
+
+    padrao = client.post(url, json={"my_product": PRODUCT})
+    job = db_session.get(Job, padrao.json()["job_id"])
+    assert job.payload["mode"] == "gravar"
+    assert job.dedupe_key == f"brief:{creative.id}:{product_hash(PRODUCT)}"
+
+    ia = client.post(url, json={"my_product": PRODUCT, "mode": "ia"})
+    assert ia.json()["queued"] is True  # mesmo produto, outro modo: outra tarefa
+    job_ia = db_session.get(Job, ia.json()["job_id"])
+    assert job_ia.payload["mode"] == "ia"
+    assert job_ia.dedupe_key == f"brief:{creative.id}:{product_hash(PRODUCT)}:ia"
+    assert client.post(url, json={"my_product": PRODUCT, "mode": "ia"}).json()["queued"] is False
+
+    assert client.post(url, json={"my_product": PRODUCT, "mode": "filmar"}).status_code == 422
+
+    # produto salvo leva a aparência e o link para a tarefa
+    salvo = client.post(url, json={"my_product": PRODUCT_IA, "save": True, "mode": "ia"})
+    assert salvo.status_code == 200
+    row = db_session.query(MyProduct).one()
+    assert row.data["appearance"].startswith("escova azul") and row.data["image_url"] == FOTO
+    por_id = client.post(url, json={"my_product_id": row.id, "mode": "gravar"})
+    carga = db_session.get(Job, por_id.json()["job_id"]).payload
+    assert carga["mode"] == "gravar" and carga["my_product"]["image_url"] == FOTO
+
+
+def test_rota_lista_devolve_o_modo(client, db_session):
+    creative = make_analyzed(db_session)
+    db_session.add_all(
+        [
+            ModelingBrief(creative_id=creative.id, my_product={"name": "A"}, output_md="antigo",
+                          created_at=datetime(2026, 10, 1, tzinfo=UTC)),
+            ModelingBrief(creative_id=creative.id, my_product={"name": "A"}, output_md="kit",
+                          mode="ia", created_at=datetime(2026, 10, 2, tzinfo=UTC)),
+        ]
+    )
+    db_session.commit()
+    itens = client.get(f"/api/creatives/{creative.id}/briefs").json()["items"]
+    assert [(i["output_md"], i["mode"]) for i in itens] == [("kit", "ia"), ("antigo", "gravar")]

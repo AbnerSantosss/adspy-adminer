@@ -3,15 +3,16 @@
 Tarefas (`ai_results.task`):
 - `opportunity_verdict` (produto): modelar, validar ou descartar, com motivos e riscos;
 - `executive_summary` (produto): potencial, por que funciona, riscos, preço e CPA máximo;
-- `translate_adapt` (criativo): tradução do anúncio para o português e adaptação ao Brasil.
+- `translate_adapt` (criativo): tradução do anúncio para o português e adaptação ao Brasil;
+- `vision` (criativo, plano v6 E2): o que aparece no vídeo, quadro a quadro. O pedido leva
+  uma imagem (os quadros do storyboard); o resto fica em `adspy.modeling.vision`.
 
 Regras que não dependem da IA:
 - a mesma pergunta só é paga uma vez: o resultado fica em `ai_results`, identificado pelo
   `input_hash` (sha256 do insumo normalizado, com a versão do pedido dentro). Só `force` refaz;
 - preço recomendado e CPA máximo são sempre copiados da conta em código (`adspy.pricing.calc`),
   nunca da resposta da IA;
-- risco regulatório alto nunca sai como "Recomendado para modelar": cai para "validar" com o risco
-  escrito, ou fica "descartar";
+- o risco regulatório não entra no pedido nem rebaixa o veredito (pedido do usuário, 24/11/2026);
 - frases de garantia ("lucro garantido", "com certeza", "sem risco"...) são suavizadas;
 - criativo marcado "não modelar" (`creative_sensitive.do_not_model`, plano v5) não é traduzido:
   `run_task` levanta `ModelingBlocked` antes de olhar o cache ou chamar a IA (ver
@@ -39,7 +40,7 @@ from sqlalchemy.orm import Session
 
 from adspy.jobs.handlers import register
 from adspy.jobs.scheduler import get_setting, utcnow
-from adspy.modeling import llm
+from adspy.modeling import llm, vision
 from adspy.modeling.compliance import ModelingBlocked, ensure_can_model
 from adspy.models import AiResult, Creative, CreativeAnalysis, Job, Product
 from adspy.pricing import calc
@@ -54,15 +55,17 @@ TASK_VERDICT = "opportunity_verdict"
 TASK_SUMMARY = "executive_summary"
 TASK_TRANSLATE = "translate_adapt"
 PRODUCT_TASKS = (TASK_VERDICT, TASK_SUMMARY)
-CREATIVE_TASKS = (TASK_TRANSLATE,)
+TASK_VISION = vision.TASK
+CREATIVE_TASKS = (TASK_TRANSLATE, TASK_VISION)
 SUBJECT_TASKS: dict[str, tuple[str, ...]] = {"product": PRODUCT_TASKS, "creative": CREATIVE_TASKS}
 
 # Sobe quando o pedido ou o formato de saída mudam: o hash muda e o resultado antigo deixa de
 # valer como atual (continua guardado).
 PROMPT_VERSION: dict[str, str] = {
-    TASK_VERDICT: "veredito-v1",
-    TASK_SUMMARY: "resumo-v1",
+    TASK_VERDICT: "veredito-v2",
+    TASK_SUMMARY: "resumo-v2",
     TASK_TRANSLATE: "traducao-v1",
+    TASK_VISION: "visao-v1",
 }
 
 VERDICTS = ("modelar", "validar", "descartar")
@@ -72,10 +75,6 @@ VERDICT_LABELS: dict[str, str] = {
     "descartar": "Não recomendado",
 }
 POTENTIALS = ("alto", "medio", "baixo")
-REG_RISK_ALERT = (
-    "Risco regulatório alto: promessas de saúde, dinheiro ou resultado podem ser barradas pelo "
-    "Meta e pela Anvisa/Procon. Valide a oferta e o texto antes de investir."
-)
 PT_NOTE = (
     "O anúncio original já está em português; o foco aqui é a adaptação ao público brasileiro."
 )
@@ -198,7 +197,6 @@ def product_input(session: Session, product: Product) -> dict[str, Any]:
             "evidencia": product.evidence_level or "",
             "adequacao_br": _num(product.br_fit),
             "saturacao_br": _num(product.saturation),
-            "risco_regulatorio": product.reg_risk or "",
         },
         "precificacao": {k: pricing.get(k) for k in PRICING_KEYS if k in pricing},
         "criativo_principal": (
@@ -217,7 +215,6 @@ def creative_input(session: Session, creative: Creative) -> dict[str, Any]:
                 "nome": _clip(product.title, ITEM_LIMIT),
                 "categoria": product.category or "",
                 "preco_brl": _num(product.price_brl),
-                "risco_regulatorio": product.reg_risk or "",
             }
             if product is not None
             else None
@@ -238,6 +235,8 @@ def build_input(
     creative = session.get(Creative, subject_id)
     if creative is None:
         raise SubjectNotFound(f"Criativo {subject_id} não encontrado.")
+    if task == TASK_VISION:
+        return _jsonable(vision.vision_input(session, creative))
     return creative_input(session, creative)
 
 
@@ -295,16 +294,13 @@ SYSTEM_PROMPTS: dict[str, str] = {
         "Você avalia produtos de dropshipping para quem vai modelar a oferta no Brasil.\n"
         + _COMMON_RULES
         + "- \"modelar\" só com sinais fortes e conta viável; na dúvida, \"validar\".\n"
-        "- Com risco regulatório alto, nunca \"modelar\": use \"validar\" (dizendo o risco) ou "
-        "\"descartar\".\n"
         "- \"confidence\" vai de 0 a 1 e reflete a força das evidências.\n"
         f"Formato:\n{VERDICT_SCHEMA}"
     ),
     TASK_SUMMARY: (
         "Você escreve o resumo executivo de um produto para quem vai decidir se testa no Brasil.\n"
         + _COMMON_RULES
-        + "- Com risco regulatório alto, nunca \"modelar\" e diga o risco em \"riscos\".\n"
-        f"Formato:\n{SUMMARY_SCHEMA}"
+        + f"Formato:\n{SUMMARY_SCHEMA}"
     ),
     TASK_TRANSLATE: (
         "Você traduz e adapta anúncios de resposta direta para o público brasileiro.\n"
@@ -320,7 +316,9 @@ SYSTEM_PROMPTS: dict[str, str] = {
 }
 
 
-def build_messages(task: str, insumo: dict[str, Any]) -> list[dict[str, str]]:
+def build_messages(task: str, insumo: dict[str, Any]) -> list[dict[str, Any]]:
+    if task == TASK_VISION:  # leva a imagem dos quadros; levanta `vision.NoFrames` sem eles
+        return vision.build_messages(insumo)
     dados = json.dumps(insumo, ensure_ascii=False, indent=1, sort_keys=True)
     return [
         {"role": "system", "content": SYSTEM_PROMPTS[task]},
@@ -404,28 +402,9 @@ def _bool(value: Any) -> bool:
     return bool(value)
 
 
-def _reg_risk_high(insumo: dict[str, Any]) -> bool:
-    oportunidade = insumo.get("oportunidade") or {}
-    produto = insumo.get("produto") or {}
-    risco = oportunidade.get("risco_regulatorio") or produto.get("risco_regulatorio") or ""
-    return str(risco).lower() == "alto"
-
-
-def _with_reg_risk(riscos: list[str]) -> list[str]:
-    if any("regulat" in r.lower() for r in riscos):
-        return riscos
-    return [REG_RISK_ALERT, *riscos][:LIST_LIMIT]
-
-
-def _cap_verdict(verdict: str, insumo: dict[str, Any]) -> str:
-    return "validar" if verdict == "modelar" and _reg_risk_high(insumo) else verdict
-
-
 def _validate_verdict(dados: dict[str, Any], insumo: dict[str, Any]) -> dict[str, Any]:
-    verdict = _cap_verdict(_choice(dados.get("verdict"), VERDICTS, "validar"), insumo)
+    verdict = _choice(dados.get("verdict"), VERDICTS, "validar")
     risks = _items(dados.get("risks"))
-    if _reg_risk_high(insumo):
-        risks = _with_reg_risk(risks)
     return {
         "verdict": verdict,
         "label": VERDICT_LABELS[verdict],
@@ -439,10 +418,8 @@ def _validate_verdict(dados: dict[str, Any], insumo: dict[str, Any]) -> dict[str
 
 def _validate_summary(dados: dict[str, Any], insumo: dict[str, Any]) -> dict[str, Any]:
     pricing = insumo.get("precificacao") or {}
-    veredito = _cap_verdict(_choice(dados.get("veredito"), VERDICTS, "validar"), insumo)
+    veredito = _choice(dados.get("veredito"), VERDICTS, "validar")
     riscos = _items(dados.get("riscos"))
-    if _reg_risk_high(insumo):
-        riscos = _with_reg_risk(riscos)
     return {
         "potencial": _choice(dados.get("potencial"), POTENTIALS, "medio"),
         "por_que_funciona": _items(dados.get("por_que_funciona")),
@@ -491,6 +468,7 @@ _VALIDATORS = {
     TASK_VERDICT: _validate_verdict,
     TASK_SUMMARY: _validate_summary,
     TASK_TRANSLATE: _validate_translate,
+    TASK_VISION: vision.validate_output,
 }
 
 
@@ -551,8 +529,15 @@ def run_task(
     provider = llm.route_for(task)
     model = llm.model_name(provider=provider)
     agora = now or utcnow()
+    mensagens = build_messages(task, insumo)  # antes da IA: sem quadros não gasta nada
+    custo = Decimal("0")
     try:
-        dados, custo = llm.complete_json(build_messages(task, insumo), client=client, task=task)
+        dados, custo = llm.complete_json(mensagens, client=client, task=task)
+        if task == TASK_VISION and vision.is_empty(validate_output(task, dados, insumo)):
+            raise llm.LLMResponseError(
+                f"O modelo {model} não descreveu os quadros. Ele pode não ler imagem: "
+                "escolha outro modelo em Configurações → Inteligência artificial."
+            )
     except llm.LLMError as exc:
         if linha is None:
             linha = AiResult(
@@ -560,6 +545,8 @@ def run_task(
                 prompt_version=PROMPT_VERSION[task], input_hash=hash_, cost_usd=Decimal("0"),
             )
             session.add(linha)
+        # a chamada que respondeu vazio foi cobrada: o custo entra no teto mesmo com erro
+        linha.cost_usd = Decimal(linha.cost_usd or 0) + Decimal(custo)
         if linha.status != "ok":  # um resultado bom nunca é trocado por um erro
             linha.status = "erro"
             linha.error = llm.redact(str(exc))
@@ -617,6 +604,9 @@ def ai_task(session: Session, payload: dict) -> None:
     except ModelingBlocked as exc:
         log.warning("ai_task %s bloqueada: %s", key, exc)
         return  # "não modelar": repetir não muda nada
+    except vision.NoFrames as exc:
+        log.warning("ai_task %s sem quadros: %s", key, exc)
+        return  # sem storyboard: repetir não muda nada
     except llm.NO_RETRY_ERRORS as exc:
         log.warning("ai_task %s não executada: %s", key, exc)
         _no_retry(session, key)  # confirma também a linha de erro

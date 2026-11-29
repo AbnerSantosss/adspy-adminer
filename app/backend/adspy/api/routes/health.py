@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import tomllib
 from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select, text
@@ -22,6 +24,19 @@ log = logging.getLogger(__name__)
 router = APIRouter(tags=["sistema"])
 
 PAUSE_KEY = "collect_paused_until"
+
+
+def _app_version() -> str | None:
+    """Versão do programa, lida do `pyproject.toml` (o pacote roda da pasta, sem instalação)."""
+    try:
+        caminho = Path(__file__).resolve().parents[3] / "pyproject.toml"
+        return str(tomllib.loads(caminho.read_text(encoding="utf-8"))["project"]["version"])
+    except Exception as exc:
+        log.warning("Não foi possível ler a versão do programa: %s", exc)
+        return None
+
+
+APP_VERSION = _app_version()
 
 
 def _parse_dt(value: object) -> datetime | None:
@@ -118,6 +133,7 @@ def health(db: Session = Depends(get_db)):
     pausa = _parse_dt(db.execute(select(Setting.value).where(Setting.key == PAUSE_KEY)).scalar())
     streak = failing_streak(db)
     pendentes = _jobs_by_queue(db, Job.status == "pending")
+    rodando = _jobs_by_queue(db, Job.status == "running")
     falhas = _jobs_by_queue(
         db, Job.status == "failed", Job.finished_at >= datetime.now(UTC) - FAILED_JOBS_WINDOW
     )
@@ -138,6 +154,8 @@ def health(db: Session = Depends(get_db)):
         collect_paused_until=pausa,
         failing_streak=streak,
         pending_jobs=pendentes,
+        running_jobs=rodando,
+        version=APP_VERSION,
         failed_jobs=falhas,
         disk_usage_gb=_disk_usage_gb(db),
         ai=ai,

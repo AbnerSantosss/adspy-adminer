@@ -497,3 +497,63 @@ def test_acoes_sem_landing_dao_409_e_inexistente_404(client, db_session, acao):
     assert r.json() == {"detail": "Este produto ainda não tem página de venda."}
     r = client.post(f"/api/products/9999/{acao}")
     assert r.status_code == 404 and r.json() == {"detail": "Produto não encontrado."}
+
+
+def test_ficha_do_fornecedor(client, db_session):
+    """E3: um salvar grava a ficha, leva o custo para a conta, cria o Meu produto e recalcula."""
+    from adspy.models import MyProduct
+
+    p = make_product(db_session, title="Corretor Postural Pro", price=149.9, currency="BRL")
+    db_session.commit()
+    url = f"/api/products/{p.id}"
+    corpo = {
+        "url": "https://shopee.com.br/corretor-i.1.2", "title": "Corretor Postural",
+        "price_brl": 39.9, "sold_count": 1200, "rating": 4.8,
+        "image_url": " https://cf.shopee.com.br/file/abc ", "supplier_cost_brl": 39.9,
+        "create_my_product": True,
+    }
+    r = client.put(f"{url}/brazil-match", json=corpo)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["sold_count"] == 1200 and d["rating"] == 4.8 and d["supplier_cost_brl"] == 39.9
+    assert d["image_url"] == "https://cf.shopee.com.br/file/abc"
+    meu_id = d["my_product_id"]
+    assert meu_id
+
+    db_session.refresh(p)
+    assert p.pricing_input == {"supplier_cost_brl": 39.9}
+    assert p.pricing["costs"]["supplier"]["estimated"] is False
+    assert p.pricing["costs"]["supplier"]["value"] == 39.9
+    assert p.evidence_level == "comprovada"
+    meu = db_session.get(MyProduct, meu_id)
+    assert meu.name == "Corretor Postural"
+    assert meu.data["image_url"] == "https://cf.shopee.com.br/file/abc"
+    assert "shopee.com.br/corretor-i.1.2" in meu.data["notes"] and "R$ 39,90" in meu.data["notes"]
+
+    # salvar de novo atualiza o mesmo Meu produto e mantém os outros custos informados
+    client.put(f"{url}/pricing", json={"supplier_cost_brl": 39.9, "sale_price_brl": 129.9})
+    novo = {**corpo, "supplier_cost_brl": 35, "title": "Corretor X"}
+    r = client.put(f"{url}/brazil-match", json=novo)
+    assert r.json()["my_product_id"] == meu_id
+    db_session.expire_all()
+    assert db_session.query(MyProduct).count() == 1
+    meu = db_session.get(MyProduct, meu_id)
+    assert meu.name == "Corretor X" and meu.data["price"] == "R$ 129,90"
+    p = db_session.get(type(p), p.id)
+    assert p.pricing_input == {"supplier_cost_brl": 35, "sale_price_brl": 129.9}
+
+    # sem custo e sem marcar: não mexe na conta nem cria produto; sem vendidos volta a "sinal"
+    r = client.put(f"{url}/brazil-match", json={"url": "https://shopee.com.br/x"})
+    assert r.status_code == 200 and r.json()["my_product_id"] == meu_id
+    db_session.expire_all()
+    p = db_session.get(type(p), p.id)
+    assert p.pricing_input == {"supplier_cost_brl": 35, "sale_price_brl": 129.9}
+    assert p.evidence_level == "sinal"
+    assert db_session.query(MyProduct).count() == 1
+
+    for ruim, trecho in (
+        ({"sold_count": -1}, "vendidos"), ({"rating": 5.1}, "0 a 5"),
+        ({"supplier_cost_brl": -1}, "custo"), ({"image_url": "foto.jpg"}, "foto"),
+    ):
+        r = client.put(f"{url}/brazil-match", json={"url": "https://a.b/c", **ruim})
+        assert r.status_code == 422 and trecho in r.json()["detail"], r.text

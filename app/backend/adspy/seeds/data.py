@@ -195,9 +195,8 @@ SETTINGS_DEFAULTS_STATIC: dict[str, object] = {
     },
     # Opportunity Score (plano v4, grupo `oportunidade`; auditoria-filtros-produtos §8)
     "opportunity_weights": {
-        "longevity": 14, "variations": 10, "recurrence": 10, "growth": 8, "similar": 8,
-        "advertisers": 12, "markets": 5, "br_fit": 15, "margin": 8, "saturation": 5,
-        "reg_risk": 5,
+        "longevity": 18, "variations": 13, "recurrence": 0, "growth": 8, "similar": 8,
+        "advertisers": 15, "markets": 5, "br_fit": 15, "margin": 8, "saturation": 5,
     },
     "opportunity_thresholds": {
         "model_min": 70, "validate_min": 50, "min_confidence": 0.45, "recommended_min": 55,
@@ -214,8 +213,11 @@ SETTINGS_DEFAULTS_STATIC: dict[str, object] = {
         "enabled": True,
         "daily_share_pct": 35,
         # fatia da cota sensível por grupo de mercado (mesmos grupos de `markets.GROUPS`)
-        "market_weights": {"br": 40, "us": 20, "latam": 20, "europe": 15, "others": 5},
-        "floor_by_niche_countries": ["BR", "US"],
+        # plano v7: foco em EUA e França (a França está no grupo `europe`)
+        "market_weights": {"br": 25, "us": 35, "latam": 10, "europe": 25, "others": 5},
+        "floor_by_niche_countries": ["BR", "US", "FR"],
+        # países que recebem mais vezes a vez no rodízio das fatias (3 coletas para 1 dos outros)
+        "focus_countries": ["US", "FR"],
         "floor_rotating": True,
         "floor_max_ads": 80,
         "default_max_ads": 100,

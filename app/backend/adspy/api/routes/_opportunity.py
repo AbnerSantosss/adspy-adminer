@@ -13,11 +13,12 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from adspy import taxonomy
 from adspy.jobs.scheduler import get_setting
+from adspy.lexicon.concepts import HOME, cross_market
 from adspy.models import AiResult, Product
 from adspy.pricing import calc
 from adspy.pricing.fx import to_decimal
@@ -113,7 +114,7 @@ def verdict_of(p: Product, lim: Mapping[str, Any]) -> dict | None:
     """Veredito de regra do produto já calculado (None sem nota)."""
     if p.opportunity is None:
         return None
-    return rule_verdict(p.opportunity, p.opp_confidence, p.reg_risk, p.pricing, lim)
+    return rule_verdict(p.opportunity, p.opp_confidence, p.pricing, lim)
 
 
 def rule_summary_of(p: Product, lim: Mapping[str, Any]) -> ExecutiveSummary | None:
@@ -216,3 +217,67 @@ def ai_summary_of(row: AiResult | None) -> ExecutiveSummary | None:
         )
     except ValidationError:
         return None
+
+
+# ------------------------------------------------------------------ lá fora × Brasil (plano v6, E4)
+
+_MARKET_SQL = text("""
+SELECT upper(x.pais) AS country,
+       sum(CASE WHEN c.is_active THEN greatest(c.active_ads, 1) ELSE 0 END) AS ads_active,
+       count(DISTINCT c.id) AS creatives,
+       count(DISTINCT c.page_id) AS pages,
+       min(least(c.start_date, c.first_seen_at::date)) AS first_seen,
+       max(c.last_seen_at::date) AS last_seen
+FROM creatives c
+CROSS JOIN LATERAL unnest(c.countries) AS x(pais)
+WHERE c.product_id = :pid
+  AND coalesce(x.pais, '') <> ''
+  AND upper(x.pais) <> 'GLOBAL'
+GROUP BY 1
+""")
+
+
+def product_market_gap(db: Session, product_id: int, hoje) -> dict[str, Any] | None:
+    """O produto lá fora × no Brasil, contado pelos criativos dele (um país por linha).
+
+    A situação (`so_fora`, `chegando`, `presente`, `saturado_br`) vem de `cross_market`, a mesma
+    regra da tela de nichos sensíveis. Quando nenhuma cabe, os números vêm sem situação.
+    None: o produto não tem criativo com país.
+    """
+    linhas = [dict(r._mapping) for r in db.execute(_MARKET_SQL, {"pid": product_id})]
+    if not linhas:
+        return None
+    for r in linhas:
+        for k in ("ads_active", "creatives", "pages"):
+            r[k] = int(r[k] or 0)
+    linhas.sort(key=lambda x: (x["country"] != HOME, -x["ads_active"], -x["creatives"],
+                               x["country"]))
+    casa = next((x for x in linhas if x["country"] == HOME), None)
+    fora = [x for x in linhas if x["country"] != HOME]
+    primeiras = [x["first_seen"] for x in fora if x["first_seen"]]
+    ultimas = [x["last_seen"] for x in fora if x["last_seen"]]
+    out: dict[str, Any] = {
+        "status": None,
+        "gap_days": None,
+        "home": HOME,
+        "home_ads_active": casa["ads_active"] if casa else 0,
+        "home_creatives": casa["creatives"] if casa else 0,
+        "home_pages": casa["pages"] if casa else 0,
+        "home_first_seen": casa["first_seen"] if casa else None,
+        "home_last_seen": casa["last_seen"] if casa else None,
+        "abroad_ads_active": sum(x["ads_active"] for x in fora),
+        "abroad_creatives": sum(x["creatives"] for x in fora),
+        "abroad_pages": sum(x["pages"] for x in fora),
+        "abroad_first_seen": min(primeiras) if primeiras else None,
+        "abroad_last_seen": max(ultimas) if ultimas else None,
+        "abroad_countries": [x["country"] for x in fora if x["ads_active"] > 0],
+        "countries": linhas,
+    }
+    gaps = cross_market(
+        [{**x, "concept": "produto"} for x in linhas], hoje, merge_translations=False,
+        min_abroad_countries=1,  # um produto num país só já é "só lá fora"
+    )
+    if gaps:
+        out["status"] = gaps[0].status
+        out["gap_days"] = gaps[0].gap_days
+    return out

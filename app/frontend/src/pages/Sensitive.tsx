@@ -7,6 +7,7 @@ import { AnunciantesSensiveis } from '@/components/sensitive/AnunciantesSensivei
 import { CoberturaSensivel } from '@/components/sensitive/CoberturaSensivel'
 import { CriativosSensiveis } from '@/components/sensitive/CriativosSensiveis'
 import { Dicionario } from '@/components/sensitive/Dicionario'
+import { Escalando } from '@/components/sensitive/Escalando'
 import { FiltrosDoTopo, PainelDeFiltros } from '@/components/sensitive/FiltrosSensiveis'
 import { LaForaBrasil } from '@/components/sensitive/LaForaBrasil'
 import { OfertasSensiveis } from '@/components/sensitive/OfertasSensiveis'
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useSensitiveFacets } from '@/hooks/useSensitive'
+import { CHAVES_HOT } from '@/lib/sensitiveHot'
 import {
   contarFiltrosDoPainel,
   filtrosParaApi,
@@ -33,6 +35,15 @@ import {
  * comuns valem para Criativos, Ofertas, Anunciantes e Ângulos. Ver [[plano-v5-nichos-sensiveis]],
  * [[dicionario-nichos-sensiveis]] e [[contrato-api]].
  */
+/** A visão "Escalando agora" guarda país e filtros em chaves próprias: trocar de aba não as apaga. */
+function comChavesHot(novo: URLSearchParams, atual: URLSearchParams): URLSearchParams {
+  for (const c of CHAVES_HOT) {
+    const v = atual.get(c)
+    if (v !== null) novo.set(c, v)
+  }
+  return novo
+}
+
 export default function Sensitive() {
   const [searchParams, setSearchParams] = useSearchParams()
   const f = useMemo(() => lerFiltros(searchParams), [searchParams])
@@ -51,17 +62,17 @@ export default function Sensitive() {
         if (patch.page === undefined) proximo.page = 1
         // Cada visão tem as suas ordens: trocar de visão volta para a ordem padrão.
         if (patch.visao && patch.visao !== antes.visao && patch.sort === undefined) proximo.sort = ''
-        return gravarFiltros(proximo)
+        return comChavesHot(gravarFiltros(proximo), atual)
       })
     },
     [setSearchParams],
   )
 
   const limparDoPainel = useCallback(() => {
-    setSearchParams((atual) => gravarFiltros(limparPainel(lerFiltros(atual))))
+    setSearchParams((atual) => comChavesHot(gravarFiltros(limparPainel(lerFiltros(atual))), atual))
   }, [setSearchParams])
   const limparTodos = useCallback(() => {
-    setSearchParams((atual) => gravarFiltros(limparTudo(lerFiltros(atual))))
+    setSearchParams((atual) => comChavesHot(gravarFiltros(limparTudo(lerFiltros(atual))), atual))
   }, [setSearchParams])
 
   const irParaPagina = useCallback(
@@ -76,6 +87,8 @@ export default function Sensitive() {
 
   function conteudo(visao: VisaoSensivel): ReactNode {
     switch (visao) {
+      case 'escalando':
+        return <Escalando />
       case 'criativos':
         return <CriativosSensiveis f={f} facets={facets} atualizar={atualizar} onLimpar={limparTodos} onPagina={irParaPagina} />
       case 'ofertas':

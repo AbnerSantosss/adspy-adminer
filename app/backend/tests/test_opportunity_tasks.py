@@ -240,7 +240,8 @@ def test_score_opportunities_grava_tudo(db_session):
     assert fatores["advertisers"]["value"] == 4
     assert fatores["variations"]["value"] == 4
     assert fatores["longevity"]["value"] == 42
-    assert fatores["recurrence"]["value"] == 6
+    assert "recurrence" not in fatores and "reg_risk" not in fatores  # fora da nota
+    assert b["inputs"]["recurrence_days"] == 6  # o dado continua guardado
     assert fatores["markets"]["value"] == 2
     assert fatores["similar"]["estimated"] is True  # sem phash
     assert b["inputs"]["store_platform"] == "Shopify"
@@ -299,3 +300,18 @@ def test_rescore_enfileira_classificacao(client, db_session):
     assert [j.payload for j in _jobs(db_session, ot.CLASSIFY_KIND)] == [{"all": True}]
     client.post("/api/settings/rescore")
     assert len(_jobs(db_session, ot.CLASSIFY_KIND)) == 1
+
+
+
+def test_score_opportunities_grava_barreiras_sem_mexer_no_risco(db_session):
+    """E4: barreira vem dos títulos (o texto do anúncio não conta) e fica em `inputs`."""
+    pg = _page(db_session)
+    prod = _product(db_session, title="Fone Bluetooth sem fio")
+    _creative(db_session, pg, prod, title="Squishy anti-stress",
+              body_text="Bata no liquidificador e sirva")
+    ot.score_opportunities(db_session, {"product_ids": [prod.id]})
+    db_session.refresh(prod)
+    barreiras = prod.opp_breakdown["inputs"]["br_barriers"]
+    assert [b["key"] for b in barreiras] == ["anatel", "inmetro_brinquedo"]
+    assert barreiras[0]["terms"] == ["bluetooth"]
+    assert "reg_risk_terms" not in prod.opp_breakdown["inputs"]

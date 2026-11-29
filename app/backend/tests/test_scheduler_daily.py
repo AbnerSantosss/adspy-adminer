@@ -34,7 +34,7 @@ def _fechar(s):
 def test_enfileira_rollup_de_ontem_e_hoje(db_session):
     r = scheduler.tick(db_session, DIA1, daily=True)
     db_session.commit()
-    assert r.daily == 7 and r.total == 0
+    assert r.daily == 10 and r.total == 0
     jobs = _rollups(db_session)
     assert {j.payload["day"] for j in jobs} == {"2026-10-04", "2026-10-05"}
     assert {j.queue for j in jobs} == {"compute"}
@@ -55,6 +55,14 @@ def test_enfileira_revalidacao_e_limpeza_nas_filas_certas(db_session):
     assert jobs["cleanup_media"].queue == "media"
     assert jobs["revalidate_landings"].dedupe_key == "revalidate_landings:2026-10-05"
     assert jobs["cleanup_media"].dedupe_key == "cleanup_media:2026-10-05"
+    # prova de loja (plano v6, E5): catálogo e lista Tranco na fila enrich, nunca na de coleta
+    prova = db_session.execute(
+        select(Job).where(Job.kind.in_(("store_catalog_sync", "tranco_sync")))
+    ).scalars().all()
+    assert {(j.kind, j.queue) for j in prova} == {
+        ("store_catalog_sync", "enrich"), ("tranco_sync", "enrich")
+    }
+    assert all(j.payload == {"day": "2026-10-05"} for j in prova)
 
 
 def test_enfileira_limpeza_de_operacao_na_fila_ops(db_session):
@@ -78,7 +86,7 @@ def test_uma_vez_por_dia(db_session):
     # no dia seguinte, roda de novo (o rollup horário de hoje ainda pendente segura o dedupe)
     r = scheduler.tick(db_session, DIA1 + timedelta(days=1), daily=True)
     db_session.commit()
-    assert r.daily == 6
+    assert r.daily == 8
 
 
 def test_atraso_de_varios_dias_gera_uma_rodada(db_session):
@@ -87,7 +95,7 @@ def test_atraso_de_varios_dias_gera_uma_rodada(db_session):
     _fechar(db_session)
     r = scheduler.tick(db_session, DIA1 + timedelta(days=4), daily=True)
     db_session.commit()
-    assert r.daily == 7
+    assert r.daily == 9
 
 
 def test_roda_fora_da_janela_de_coleta(db_session):
@@ -95,7 +103,7 @@ def test_roda_fora_da_janela_de_coleta(db_session):
     r = scheduler.tick(db_session, madrugada, daily=True)
     db_session.commit()
     assert r.skipped is not None  # a coleta está fora da janela...
-    assert r.daily == 7  # ...mas o rollup é só cálculo local e não espera
+    assert r.daily == 10  # ...mas o rollup é só cálculo local e não espera
 
 
 def test_nao_ha_mais_limpeza_de_tarefas_de_7_dias_no_agendador(db_session):
@@ -126,7 +134,7 @@ def test_tick_com_now_explicito_nao_liga_diarias_por_padrao(db_session):
 def test_tick_sem_now_liga_diarias(db_session):
     r = scheduler.tick(db_session)
     db_session.commit()
-    assert r.daily == 7
+    assert r.daily == 10
 
 
 # ------------------------------------------------------------------ rollup horário

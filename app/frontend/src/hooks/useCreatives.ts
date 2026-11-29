@@ -94,3 +94,59 @@ export function usePageCreatives(pageId: number | null | undefined) {
     staleTime: 60_000,
   })
 }
+
+/**
+ * Recortes do painel "Mais deste anunciante". `growing` = ativos com variações crescendo entre duas
+ * coletas (o mesmo critério do filtro "crescendo" da biblioteca).
+ */
+export type AdvertiserView = 'all' | 'active' | 'growing' | 'inactive'
+/** Ordens do painel "Mais deste anunciante" (as mesmas chaves da rota `/creatives`). */
+export type AdvertiserSort = 'score' | 'growth' | 'newest' | 'days'
+
+/** Quantos anúncios o painel "Mais deste anunciante" pede por vez. */
+export const ADVERTISER_PAGE_SIZE = 24
+
+function filtrosDoRecorte(pageId: number | null, view: AdvertiserView) {
+  return {
+    page_id: pageId,
+    status: view === 'growing' ? 'active' : view,
+    growing: view === 'growing' ? true : null,
+    // Entram também os anúncios que a regra de qualidade deixou de fora: aqui é o retrato do anunciante.
+    include_unqualified: true,
+  }
+}
+
+/**
+ * Uma página dos anúncios de um anunciante, para o painel "Mais deste anunciante". Diferente de
+ * `usePageCreatives`, não para nos 100 primeiros: pagina até o fim e deixa escolher a ordem.
+ */
+export function useAdvertiserCreatives(
+  pageId: number | null,
+  { view, sort, page }: { view: AdvertiserView; sort: AdvertiserSort; page: number },
+) {
+  return useQuery({
+    queryKey: ['creatives', 'do-anunciante', pageId, view, sort, page],
+    queryFn: () =>
+      api<Paginated<CreativeListItem>>(
+        `/creatives${qs({ ...filtrosDoRecorte(pageId, view), sort, page, page_size: ADVERTISER_PAGE_SIZE })}`,
+      ),
+    enabled: pageId !== null,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Quantos anúncios o anunciante tem num recorte (pede um item só; o que interessa é o total). */
+export function useAdvertiserTotal(pageId: number | null, view: AdvertiserView) {
+  return useQuery({
+    queryKey: ['creatives', 'do-anunciante-total', pageId, view],
+    queryFn: async () =>
+      (
+        await api<Paginated<CreativeListItem>>(
+          `/creatives${qs({ ...filtrosDoRecorte(pageId, view), page_size: 1 })}`,
+        )
+      ).total,
+    enabled: pageId !== null,
+    staleTime: 60_000,
+  })
+}

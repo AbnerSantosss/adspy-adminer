@@ -13,6 +13,7 @@ import { PrecificacaoPanel } from '@/components/opportunity/PrecificacaoPanel'
 import { CreativeCard } from '@/components/creative/CreativeCard'
 import { BrazilMatchPanel } from '@/components/product/BrazilMatchPanel'
 import { FunnelPanel } from '@/components/product/FunnelPanel'
+import { StoreProofPanel } from '@/components/product/StoreProofPanel'
 import { ProductImage } from '@/components/product/ProductCardView'
 import { Thermometer } from '@/components/product/Thermometer'
 import { Badge } from '@/components/ui/badge'
@@ -22,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { JobButton } from '@/components/common/JobButton'
 import { useProductActions } from '@/hooks/useProductActions'
 import { useProduct } from '@/hooks/useProducts'
+import { hostDaLoja } from '@/hooks/useStoreProof'
 import { ApiError } from '@/lib/api'
 import { formatNumber, formatPrice, SEM_DADO } from '@/lib/format'
 import { nomeDoProduto } from '@/lib/products'
@@ -252,9 +254,24 @@ export default function ProductDetail() {
       <Reveal as="section" className="mb-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Semelhante no Brasil (para modelar)</CardTitle>
+            <CardTitle className="text-base">Prova de loja</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <StoreProofPanel
+              host={hostDaLoja(data.landing_page?.final_url ?? data.landing_page?.first_url, p.domain)}
+              currency={data.landing_page?.currency}
+            />
+          </CardContent>
+        </Card>
+      </Reveal>
+
+      <Reveal as="section" className="mb-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Fornecedor no Brasil (para modelar)</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Ache na Shopee ou no Mercado Livre um produto parecido para vender por dropshipping e guarde o link aqui.
+              Ache o produto na Shopee, cole o link e anote o que você viu lá. Um salvar só guarda o fornecedor, leva o
+              custo para a conta de preço e recalcula a nota.
             </p>
           </CardHeader>
           <CardContent>

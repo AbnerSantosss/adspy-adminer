@@ -300,6 +300,7 @@ def market_budgets(session: Session, budget: int | None = None) -> dict[str, int
 SENSITIVE_COLLECT_KEY = "sensitive_collect"
 SENSITIVE_COUNTRIES_KEY = "sensitive_countries"
 PRIORITY_NICHES_KEY = "priority_categories"
+FOCUS_FACTOR = 3  # país de `focus_countries` recebe 3 coletas para cada 1 dos outros
 SENSITIVE_PAGE_SHARE = 0.5  # páginas sensíveis: no máximo metade da fatia sensível do grupo
 SENSITIVE_PAGE_FACTOR = 1.5  # max_ads da página sensível = anúncios ativos vistos × 1,5...
 SENSITIVE_PAGE_MAX_ADS = (50, 300)  # ...entre 50 e 300
@@ -431,7 +432,7 @@ def sensitive_budgets(
 ) -> dict[str, int]:
     """Fatia sensível de cada grupo: orçamento × `daily_share_pct` × peso ÷ soma dos pesos.
 
-    Com 15 000 e os padrões: 5 250 no total, BR 2 100, US 1 050, latam 1 050, Europa 787 e
+    Com 15 000 e os padrões: 5 250 no total, US 1 837, BR 1 312, Europa 1 312, latam 525 e
     outros 262. Coleta sensível desligada = tudo zero.
     """
     cfg = cfg if cfg is not None else get_sensitive_config(session)
@@ -818,8 +819,9 @@ def _enqueue_sensitive_keywords(
        tarefa): uma palavra por vaga de `_sensitive_floor`. Entra enquanto o saldo global não
        ficou negativo e o grupo tem fatia sensível.
     2. Fatias: as palavras sensíveis vencidas dos países de `sensitive_countries`, em rodízio
-       por país (menos vezes hoje primeiro; no empate, a mais atrasada), enquanto sobra fatia
-       no grupo e saldo global (estouro máximo de um `max_ads`).
+       por país (menos vezes hoje primeiro; no empate, a mais atrasada; país de
+       `focus_countries` recebe `FOCUS_FACTOR` coletas para cada uma dos outros), enquanto sobra
+       fatia no grupo e saldo global (estouro máximo de um `max_ads`).
     Palavra podada (`auto_paused_at`) só volta depois de `prune_retry_days`.
     """
     teto_piso = sensitive_int(cfg, "floor_max_ads", 1)
@@ -889,8 +891,16 @@ def _enqueue_sensitive_keywords(
     por_pais: dict[str, list[Keyword]] = {}
     for kw in alvos:
         por_pais.setdefault(normalize_country(kw.country), []).append(kw)
+    foco = {
+        normalize_country(c) for c in (cfg.get("focus_countries") or []) if isinstance(c, str)
+    }
+
+    def _turno(c: str) -> tuple[float, int]:
+        # país em foco "gasta" um terço de vez por coleta: recebe três para cada uma dos outros
+        return (vez.get(c, 0) / (FOCUS_FACTOR if c in foco else 1), ordem[por_pais[c][0].id])
+
     while por_pais:
-        pais = min(por_pais, key=lambda c: (vez.get(c, 0), ordem[por_pais[c][0].id]))
+        pais = min(por_pais, key=_turno)
         if plano.left(group_of(pais)) <= 0 or saldo <= 0:
             del por_pais[pais]  # fatia do grupo (ou orçamento) gasta: esperam o próximo tick
             continue
@@ -1201,6 +1211,7 @@ def run_daily_tasks(session: Session, now: datetime | None = None) -> int:
     """Enfileira as tarefas diárias, uma vez por dia civil (fuso do sistema). Devolve quantas.
 
     Hoje: `rollup_day` de ontem (fecha o dia) e de hoje, `revalidate_landings` (fila `enrich`),
+    a prova de loja `store_catalog_sync` e `tranco_sync` (fila `enrich`, plano v6, E5),
     `cleanup_media` (fila `media`), `cleanup_ops` (fila `ops`) e, com a coleta sensível ligada e
     léxico carregado, `sensitive_keywords_sync` (fila `ops`), `rollup_concepts` (fila `compute`) e,
     com 7 dias ou mais desde a última, `mine_lexicon` (fila `compute`), todas com dedupe por dia.
@@ -1226,6 +1237,14 @@ def run_daily_tasks(session: Session, now: datetime | None = None) -> int:
         )
         if job is not None:
             n += 1
+    # prova de loja (plano v6, E5): catálogo Shopify e lista Tranco, na fila enrich
+    for tipo in ("store_catalog_sync", "tranco_sync"):
+        job = queue.enqueue(
+            session, QUEUE_ENRICH, tipo, {"day": hoje.isoformat()},
+            dedupe_key=f"{tipo}:{hoje.isoformat()}", priority=PRIORITY_DAILY,
+        )
+        if job is not None:
+            n += 1
     job = queue.enqueue(
         session, QUEUE_OPS, "cleanup_ops", {},
         dedupe_key=f"cleanup_ops:{hoje.isoformat()}", priority=PRIORITY_DAILY,
@@ -1244,6 +1263,12 @@ def run_daily_tasks(session: Session, now: datetime | None = None) -> int:
     from adspy.lexicon.backfill import enqueue_ai_backfill
 
     if enqueue_ai_backfill(session, hoje) is not None:
+        n += 1
+    # produtos digitais (plano v7): criativos novos todo dia; na segunda-feira, o acervo inteiro
+    # (um criativo antigo pode ter ganhado página de venda ou classificação sensível depois)
+    from adspy.digital.tasks import enqueue_digital_classify
+
+    if enqueue_digital_classify(session, full=hoje.weekday() == 0) is not None:
         n += 1
     # conceitos Lá fora × Brasil todo dia; mineração do léxico 1 vez por semana (plano v5, N4)
     job = queue.enqueue(

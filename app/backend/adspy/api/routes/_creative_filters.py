@@ -48,6 +48,9 @@ LANDING_STATUS_LABELS = {
 }
 EM_ALTA_MAX_DAYS = 14
 EM_ALTA_MIN_ADS = 3
+# "escalando agora": já passou do teste (dias e variações) e continua ganhando variações
+ESCALANDO_MIN_DAYS = 7
+ESCALANDO_MIN_ADS = 3
 
 
 def offer_type_condition(tipo: str):
@@ -423,6 +426,10 @@ QUICK_TABS: dict[str, dict] = {
     "em_alta": {
         "status": "active", "badge": [], "growing": True,
         "min_active_ads": EM_ALTA_MIN_ADS, "max_days": EM_ALTA_MAX_DAYS,
+    },
+    "escalando": {
+        "status": "active", "badge": [], "growing": True,
+        "min_active_ads": ESCALANDO_MIN_ADS, "min_days": ESCALANDO_MIN_DAYS,
     },
     "ascensao": {"status": "active", "badge": ["ascensao"]},
     "validados": {"status": "active", "badge": ["validado"]},

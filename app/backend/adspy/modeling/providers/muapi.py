@@ -1,4 +1,6 @@
-"""muapi.ai: revende os modelos DeepSeek V4 no formato próprio "envia e consulta o resultado".
+"""muapi.ai: revende vários modelos de texto (DeepSeek, GPT, Claude, Gemini e outros) no formato
+próprio "envia e consulta o resultado". `MUAPI_MODELS` são os que valem sem carregar a lista; os
+demais entram pelo botão "carregar modelos" da tela (`catalog.py`).
 
 `MuapiClient` imita o `openai.OpenAI` (`.chat.completions.create(...)` e `.models.list()`) e
 devolve também `.cost_usd` (custo real cobrado, lido da resposta). Movido de `llm.py`, que
@@ -17,9 +19,12 @@ from adspy.config import settings
 from adspy.modeling.providers.base import (
     CAP_JSON,
     CAP_TEXT,
+    CAP_VISION,
     Messages,
     ProviderSpec,
+    image_of,
     response_cost,
+    text_of,
 )
 from adspy.modeling.providers.errors import MuapiError
 
@@ -28,6 +33,10 @@ MUAPI_MODELS = ("deepseek-v4-flash", "deepseek-v4-pro")
 MUAPI_DEFAULT_MAX_TOKENS = 6000
 MUAPI_POLL_INTERVAL_S = 1.5
 MUAPI_TIMEOUT_S = 240.0
+# Envio de arquivo (documentação pública em muapi.ai/docs/file-upload): formulário com o
+# campo `file`; a resposta traz o link em `url` (versões antigas: `file_url` ou `data.url`).
+MUAPI_UPLOAD_PATH = "/upload_file"
+MUAPI_IMAGE_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 MUAPI_JSON_HINT = (
     "Responda somente com um objeto JSON válido, sem texto antes ou depois e sem cerca de código."
 )
@@ -41,17 +50,17 @@ def messages_to_prompt(messages: Messages, *, json: bool = False) -> tuple[str, 
     vira uma transcrição com "Usuário:"/"Assistente:". Em modo JSON a instrução de responder só
     com JSON entra no `system_prompt`, já que o muapi não tem `response_format`.
     """
-    sistema = [m["content"] for m in messages if m.get("role") == "system"]
+    sistema = [text_of(m["content"]) for m in messages if m.get("role") == "system"]
     resto = [m for m in messages if m.get("role") != "system"]
     if json:
         sistema.append(MUAPI_JSON_HINT)
     if len(resto) == 1:
-        prompt = resto[0]["content"]
+        prompt = text_of(resto[0]["content"])
     else:
         partes = []
         for m in resto:
             quem = "Assistente" if m.get("role") == "assistant" else "Usuário"
-            partes.append(f"### {quem}:\n{m['content']}")
+            partes.append(f"### {quem}:\n{text_of(m['content'])}")
         prompt = "\n\n".join(partes)
     return prompt, "\n\n".join(sistema)
 
@@ -72,7 +81,9 @@ class MuapiClient:
     `POST {base}/{modelo}` com `prompt`/`system_prompt` devolve `request_id`; o resultado sai em
     `GET {base}/predictions/{request_id}/result` com `status` (`queued`, `processing`,
     `completed`, `failed`, `cancelled`), `outputs` (lista de textos) e `cost.amount_usd`.
-    A chave vai no cabeçalho `x-api-key`. Expõe `.chat.completions.create(...)` e
+    A chave vai no cabeçalho `x-api-key`. Mensagem com imagem (`image_message`): o arquivo
+    sobe antes por `POST {base}/upload_file` e o link devolvido vai em `image_url`.
+    Expõe `.chat.completions.create(...)` e
     `.models.list()` para ser usado no lugar do `openai.OpenAI`.
     """
 
@@ -90,7 +101,8 @@ class MuapiClient:
 
         self._http = httpx.Client(
             base_url=(base_url or settings.muapi_base_url).rstrip("/"),
-            headers={"x-api-key": api_key, "Content-Type": "application/json"},
+            # sem Content-Type fixo: o httpx põe o certo (JSON ou formulário com arquivo)
+            headers={"x-api-key": api_key},
             timeout=60.0,
             transport=transport,
         )
@@ -115,6 +127,19 @@ class MuapiClient:
             self.balance_usd = None
         return SimpleNamespace(data=[SimpleNamespace(id=m) for m in MUAPI_MODELS])
 
+    def upload_image(self, image: bytes, mime: str = "image/jpeg") -> str:
+        """Sobe a imagem para o armazenamento do muapi e devolve o link público dela."""
+        nome = f"quadros.{MUAPI_IMAGE_EXT.get(mime, 'jpg')}"
+        envio = self._http.post(MUAPI_UPLOAD_PATH, files={"file": (nome, image, mime)})
+        envio.raise_for_status()
+        dados = envio.json() if envio.content else {}
+        dados = dados if isinstance(dados, dict) else {}
+        interno = dados.get("data") if isinstance(dados.get("data"), dict) else {}
+        url = dados.get("url") or dados.get("file_url") or interno.get("url")
+        if not isinstance(url, str) or not url.startswith("http"):
+            raise MuapiError("O muapi não devolveu o link da imagem enviada.")
+        return url
+
     def create(
         self,
         *,
@@ -133,7 +158,17 @@ class MuapiClient:
         }
         if sistema:
             corpo["system_prompt"] = sistema
+        imagem = image_of(messages)
+        if imagem is not None:
+            corpo["image_url"] = self.upload_image(imagem[1], imagem[0])
         envio = self._http.post(f"/{model}", json=corpo)
+        if envio.status_code in (400, 422):
+            # Só DeepSeek e Kimi declaram temperatura e limite de resposta; os outros modelos da
+            # lista aceitam apenas o texto. Pedido recusado na validação não é cobrado: repete
+            # uma vez só com o texto.
+            manter = ("prompt", "system_prompt", "image_url")
+            enxuto = {k: v for k, v in corpo.items() if k in manter}
+            envio = self._http.post(f"/{model}", json=enxuto)
         envio.raise_for_status()
         request_id = str(envio.json().get("request_id") or "")
         if not request_id:
@@ -172,9 +207,9 @@ SPEC = ProviderSpec(
     site="muapi.ai → Access keys",
     key_setting=MUAPI_KEY_SETTING,
     key_hint="64 letras e números",
-    description="Revende os modelos DeepSeek V4 com cobrança por uso. Mostra o saldo da conta "
-    "no teste de conexão.",
-    capabilities=(CAP_TEXT, CAP_JSON),
+    description="Uma chave só para vários modelos (DeepSeek, GPT, Claude, Gemini e outros), com "
+    "cobrança por uso. Mostra o saldo da conta e carrega a lista de modelos pelo botão.",
+    capabilities=(CAP_TEXT, CAP_JSON, CAP_VISION),
     suggested_models=MUAPI_MODELS,
     default_model=MUAPI_MODELS[0],
     free_model=False,  # o modelo vai no caminho da URL: só os conhecidos

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Eye, PencilSimple, ThumbsDown, ThumbsUp } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { SeloVeredito } from '@/components/creative/SeloVeredito'
 import { BandeirasDeRisco, Certeza, SeloDisfarce, SeloNaoModelar } from '@/components/sensitive/SensitiveBits'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -44,9 +45,10 @@ export function RodapeSensivel({ item }: { item: SensitiveCreativeItem }) {
         <Certeza bloco={b} className="shrink-0" />
       </div>
 
-      {b.do_not_model || b.obfuscated || b.risk_flags?.length ? (
+      {b.do_not_model || b.obfuscated || b.risk_flags?.length || item.verdict ? (
         <div className="flex flex-wrap items-center gap-1">
-          {b.do_not_model ? <SeloNaoModelar motivos={motivos} /> : null}
+          {/* "Não modelar" usa os motivos do bloco sensível; os outros dois níveis vêm do veredito. */}
+          {b.do_not_model ? <SeloNaoModelar motivos={motivos} /> : <SeloVeredito veredito={item.verdict} />}
           {b.obfuscated ? <SeloDisfarce /> : null}
           <BandeirasDeRisco flags={b.risk_flags} max={b.do_not_model ? 1 : 2} />
         </div>

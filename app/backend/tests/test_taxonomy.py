@@ -381,3 +381,49 @@ def test_casos_reais(texto, pagina, url, esperado):
     r = classify(texto, pagina, url)
     assert r["category"] == esperado, r
     assert r["is_noise"] is False, r
+
+
+# ------------------------------------------------------------------ aplicativo é ruído
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://itunes.apple.com/app/id6445905219",
+        "https://apps.apple.com/br/app/x/id1",
+        "https://play.google.com/store/apps/details?id=a.b",
+        "https://api-ua.adapty.io/api/v1/attribution/click",
+        "https://w2a.blinkdrama.life/v6/10/fb02.html?x=1",
+        "https://huazxc.com/market/goodnovel/1?lpid=64016",
+        "https://drama.reelshort.com/es/drama/6aa2",
+        "https://www.nuwthlco.com/market/goodreels/t18-12-6/18?lpid=69401",
+        "https://fb.netshort.com/netshort-h5-landing-page/wDyzgx.html",
+        "https://betterme-pilates.com/es/first-page-generated?flow=2434",
+    ],
+)
+def test_link_de_aplicativo_e_ruido(url):
+    r = classify("Emagreça com o plano de dieta", url=url)
+    assert r["is_noise"] is True and "Aplicativo" in r["noise_reason"]
+
+
+def test_titulo_da_loja_de_apps_e_ruido():
+    r = classify(["Assista agora", "DramaBox - Stream Drama Shorts App - App Store"])
+    assert r["is_noise"] is True and "Aplicativo" in r["noise_reason"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://loja.com/products/apple-watch-strap",
+        "https://myapplink.com/products/x",
+        "https://loja.com/products/suporte?ref=play.google.com",
+    ],
+)
+def test_loja_comum_nao_e_aplicativo(url):
+    r = classify("Coleira para cachorro e gato", url=url)
+    assert r["is_noise"] is False
+
+
+def test_texto_que_cita_a_app_store_nao_e_aplicativo():
+    r = classify("Balança inteligente para cachorro e gato, com app disponível na App Store e mais")
+    assert r["is_noise"] is False

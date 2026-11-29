@@ -303,6 +303,8 @@ def _briefs_section(briefs: list[ModelingBrief]) -> list[str]:
         titulo = f"### Roteiro {n} · {_local_stamp(brief.created_at)}"
         if nome:
             titulo += f" · produto: {nome}"
+        if brief.mode == "ia":
+            titulo += " · vídeo com IA"
         linhas += [titulo, "", _shift_headings(brief.output_md.strip()), ""]
     return linhas
 

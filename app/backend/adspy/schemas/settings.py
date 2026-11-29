@@ -43,7 +43,7 @@ class RescoreOut(BaseModel):
 class AiProviderOut(BaseModel):
     """Um fornecedor de IA que a tela pode escolher, com a situação da chave dele."""
 
-    id: str  # "deepseek" | "muapi" | "openai_compat" | "ollama"
+    id: str  # "deepseek" | "muapi" | "openrouter" | "openai_compat" | "ollama"
     label: str
     site: str  # onde pegar a chave
     key_hint: str  # formato esperado da chave
@@ -105,4 +105,41 @@ class AiKeyTestOut(BaseModel):
     model: str
     model_available: bool = True
     provider: str = "deepseek"
+    balance_usd: float | None = None
+
+
+class AiModelOut(BaseModel):
+    """Um modelo da lista carregada do fornecedor (plano v6, E0)."""
+
+    id: str  # o nome que vai na chamada
+    name: str = ""
+    vision: bool | None = None  # aceita imagem; None = o fornecedor não informa
+    free: bool = False
+    price_in_per_m: float | None = None  # US$ por milhão de tokens de entrada
+    price_out_per_m: float | None = None  # US$ por milhão de tokens de saída
+    price_ref_usd: float | None = None  # muapi: preço de referência, sem unidade informada
+    context: int | None = None  # tamanho da janela, em tokens
+
+
+class AiModelsOut(BaseModel):
+    """Lista de modelos guardada para um fornecedor (vazia até o botão de carregar ser usado)."""
+
+    provider: str
+    model: str  # modelo em uso neste fornecedor
+    fetched_at: str | None = None  # quando a lista foi carregada (ISO, UTC)
+    items: list[AiModelOut] = []
+
+
+class AiModelsLoadIn(BaseModel):
+    provider: str | None = Field(default=None, max_length=40)  # None = fornecedor ativo
+    key: str = Field(default="", max_length=500)  # vazia = usa a chave já gravada
+
+
+class AiModelsLoadOut(AiModelsOut):
+    """Resultado de "adicionar a chave e carregar os modelos". Nunca devolve a chave."""
+
+    ok: bool = True
+    loaded: bool = True  # False = chave aceita, mas a lista não veio
+    key_saved: bool = False
+    message: str
     balance_usd: float | None = None

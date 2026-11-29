@@ -27,6 +27,8 @@ interface BlocoIaProps<T> {
   tituloAndamento: string
   /** Texto curto quando ainda não há análise. */
   convite?: string
+  /** Frase curta ao lado do botão (ex.: o custo de cada pedido). */
+  notaDoBotao?: string
   /** Desenha o resultado. */
   children: (saida: T, resultado: AiResult<T>) => ReactNode
   className?: string
@@ -50,6 +52,7 @@ export function BlocoIa<T>({
   rotuloRefazer = 'Refazer com a IA',
   tituloAndamento,
   convite,
+  notaDoBotao,
   children,
   className,
 }: BlocoIaProps<T>) {
@@ -122,7 +125,7 @@ export function BlocoIa<T>({
       ) : null}
 
       {!andamento && !desligada ? (
-        <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <JobButton
             variant={resultado ? 'outline' : 'secondary'}
             size="sm"
@@ -133,6 +136,7 @@ export function BlocoIa<T>({
             {resultado ? <ArrowsClockwise weight="bold" /> : <Sparkle weight="duotone" />}
             {resultado ? rotuloRefazer : rotuloPedir}
           </JobButton>
+          {notaDoBotao ? <span className="text-xs text-muted-foreground">{notaDoBotao}</span> : null}
         </div>
       ) : null}
     </div>

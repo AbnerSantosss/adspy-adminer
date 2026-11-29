@@ -69,6 +69,22 @@ Maior nota no Brasil: 81 (campeão, 14 anunciantes copiando, vídeo arquivado e 
 - API: `app/backend/adspy/api/routes/modelable.py`, schema `app/backend/adspy/schemas/modelable.py`, testes `app/backend/tests/test_api_modelable.py` (12 testes).
 - Tela: `app/frontend/src/pages/Modelable.tsx`, hook `hooks/useModelable.ts`, tipos `ModelableItem`/`ModelableList` em `lib/types.ts`, rota em `App.tsx`, item do menu em `Sidebar.tsx`.
 
+## Veredito de modelagem (23/11/2026)
+
+Cada cartão diz se o anúncio pode ser copiado, com o motivo no balão do selo. A regra fica em `adspy.modeling.verdict` e existe igual em Python e em SQL (o teste `tests/test_verdict.py` trava as duas).
+
+| Veredito | Quando |
+|---|---|
+| Não modelar | bandeira grave: promessa de cura, remédio controlado, celebridade, notícia falsa, deepfake, página disfarçada |
+| Modelar com cuidado | risco médio ou alto do anúncio, produto com princípio ativo de remédio, telemedicina ou formulário de clínica |
+| Dá para modelar | o resto, inclusive o anúncio que não é de nicho sensível |
+
+- A aba **esconde os "não modelar"** por padrão e mostra quantos ficaram de fora, com o botão "Mostrar também".
+- Filtro "Veredito de modelagem": os dois que podem (padrão), só dá para modelar, só com cuidado, só não modelar, todos. Fica na URL (`?veredito=`).
+- O veredito fala de regra (Anvisa e política da Meta). A nota de modelagem continua dizendo se o anúncio vende e se o material está na mão.
+- Não usa IA e não muda nota. Lê o texto do anúncio e da página, não o vídeo.
+- Números do dia: 21.823 produtos na aba, 16.864 "dá para modelar", 5.688 "com cuidado", 5.137 anúncios "não modelar" escondidos.
+
 ## Conexões
 
 - [[criativos-campeoes-e-modelagem]] — de onde vêm nota, selos e a Bancada.

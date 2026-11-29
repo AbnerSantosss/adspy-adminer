@@ -26,7 +26,9 @@ def test_sem_chave_em_lugar_nenhum(client):
     d = client.get("/api/settings/ai-key").json()
     assert (d["configured"], d["source"], d["masked"]) == (False, None, None)
     assert d["model"] == llm.model_name() and d["provider"] == "deepseek"
-    assert [p["id"] for p in d["providers"]] == ["deepseek", "muapi", "openai_compat", "ollama"]
+    assert [p["id"] for p in d["providers"]] == [
+        "deepseek", "muapi", "openrouter", "openai_compat", "ollama",
+    ]
     muapi = d["providers"][1]
     assert muapi["models"] == ["deepseek-v4-flash", "deepseek-v4-pro"]
     assert muapi["model"] == "deepseek-v4-flash" and muapi["configured"] is False

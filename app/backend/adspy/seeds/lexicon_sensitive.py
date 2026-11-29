@@ -47,6 +47,7 @@ from functools import lru_cache
 from typing import Any
 
 from adspy.lexicon.normalize import normalize_term
+from adspy.seeds.lexicon_sensitive_fr import SEED_FR
 
 KINDS: dict[str, tuple[str, float]] = {
     "F": ("forte", 1.0),
@@ -67,7 +68,7 @@ DIMENSIONS = ("nicho", "formato", "gancho", "oferta", "publico", "risco", "funil
 # Conceitos que ligam o mesmo ângulo entre idiomas (dicionário §12). Chave = termo normalizado.
 _CONCEPTS_SRC: dict[str, str] = {
     "sal_azul": "sal azul, truque do sal azul, receita do sal azul, truco de la sal azul, "
-    "blue salt, blue salt trick",
+    "blue salt, blue salt trick, sel bleu, astuce du sel bleu",
     "sal_rosa": "sal rosa, truque do sal rosa, sal rosa para emagrecer, água com sal rosa, "
     "truco de la sal rosa, sal rosa para adelgazar, pink salt, pink salt trick, "
     "pink salt recipe, sale rosa, trucco del sale rosa, sel rose, astuce du sel rose, rosa salz",
@@ -79,20 +80,20 @@ _CONCEPTS_SRC: dict[str, str] = {
     "efeito mounjaro, alternativa ao ozempic, substituto do ozempic, ozempic casero, "
     "mounjaro casero, natural GLP-1, GLP-1 alternative, natural Ozempic, Ozempic alternative, "
     "natural Mounjaro, Brazilian Mounjaro, poor man's Ozempic, ozempic naturale, "
-    "mounjaro naturale, ozempic naturel, mounjaro naturel, natürliches ozempic",
+    "mounjaro naturale, ozempic naturel, mounjaro naturel, ozempic du pauvre, GLP-1 naturel, natürliches ozempic",
     "glp1_remedio": "ozempic, mounjaro, wegovy, zepbound, semaglutida, tirzepatida, "
     "semaglutide, tirzepatide, sémaglutide, semaglutid",
     "caneta_emagrecedora": "caneta emagrecedora, canetas emagrecedoras, caneta para emagrecer, "
     "pluma para bajar de peso, inyección para bajar de peso, weight loss injection, "
-    "weight loss shot, abnehmspritze",
+    "weight loss shot, stylo minceur, injection minceur, abnehmspritze",
     "truque_cafe": "truque do café, café emagrecedor, truco del café, café para adelgazar, "
     "coffee loophole, coffee trick",
     "cortisol": "barriga de cortisol, cortisol, coquetel de cortisol, panza de cortisol, "
-    "cortisol belly, cortisol cocktail",
-    "berberina": "berberina, ozempic da natureza, berberina ozempic, berberine, nature's Ozempic",
-    "oxido_nitrico": "óxido nítrico, nitric oxide",
+    "cortisol belly, cortisol cocktail, ventre de cortisol, cocktail de cortisol",
+    "berberina": "berberina, ozempic da natureza, berberina ozempic, berberine, nature's Ozempic, berbérine",
+    "oxido_nitrico": "óxido nítrico, nitric oxide, oxyde nitrique",
     "shilajit": "shilajit",
-    "pilula_azul": "azulzinho, pílula azul, pastilla azul, little blue pill, blue pill",
+    "pilula_azul": "azulzinho, pílula azul, pastilla azul, little blue pill, blue pill, pilule bleue, petite pilule bleue",
     "bloqueador_dht": "bloqueador de DHT, bloquear o DHT, DHT blocker, block DHT, "
     "bloccante DHT, bloqueur de DHT, dht-blocker",
     "oleo_alecrim": "óleo de alecrim, alecrim para cabelo, aceite de romero, "
@@ -125,30 +126,30 @@ _TRANSLATIONS: dict[str, str] = {
     "tónico de romero = aceite de romero; LED capilar = laser capilar",
     "cardio": "coenzima Q10 = CoQ10",
     "desempenho_masculino": "tribulus = tribulus terrestris; maca = maca peruana = maca root; "
-    "feno-grego = fenogreco = fenugreek; zinco = zinc; boro = boron; "
+    "feno-grego = fenogreco = fenugreek = fenugrec; zinco = zinc; boro = boron; "
     "L-arginina = arginina = L-arginine; citrulina = L-citrulina = L-citrulline; "
     "beterraba = beet root; pinus = pine bark; picnogenol = pycnogenol; ioimbina = yohimbine; "
     "tadalafila = tadala; fluxo sanguíneo = flujo sanguíneo = blood flow; "
     "truque do sal = salt trick for men; técnica de jelqing = exercício peniano",
-    "diabetes_glicemia": "canela = cinnamon; cromo = chromium",
+    "diabetes_glicemia": "canela = cinnamon = cannelle; cromo = chromium = chrome",
     "dor_articulacoes": "colágeno tipo 2 = UC-II = collagen type II; condroitina = chondroitin; "
-    "cúrcuma = açafrão = turmeric",
+    "cúrcuma = açafrão = turmeric = curcuma",
     "emagrecimento": "cafeína = caffeine = cafeína anidra; chá verde = té verde = "
     "green tea extract; pimenta caiena = cayenne; gengibre = ginger; "
-    "cromo = chromium = picolinato de cromo; glucomanano = glucomannan; "
+    "cromo = chromium = picolinato de cromo; glucomanano = glucomannan = glucomannane; "
     "garcinia = garcinia cambogia; vinagre de maçã em jejum = vinagre de manzana = "
-    "apple cider vinegar; jejum intermitente = ayuno intermitente; "
-    "receita japonesa = receta japonesa; chá japonês = té japonés; ritual matinal = "
+    "apple cider vinegar = vinaigre de cidre; jejum intermitente = ayuno intermitente = jeûne intermittent; "
+    "receita japonesa = receta japonesa = recette japonaise; chá japonês = té japonés; ritual matinal = "
     "morning ritual; truque do arroz = rice method = japanese rice method",
     "fertilidade_sop": "mio-inositol = myo-inositol",
-    "figado": "cardo mariano = milk thistle",
-    "memoria_cognicao": "juba de leão = lion's mane",
-    "menopausa": "cimicífuga = black cohosh",
-    "neuropatia": "ácido alfa-lipoico = alpha lipoic acid",
-    "prostata": "saw palmetto = sabal = palma enana; licopeno = lycopene; "
-    "semente de abóbora = pumpkin seed",
+    "figado": "cardo mariano = milk thistle = chardon-marie",
+    "memoria_cognicao": "juba de leão = lion's mane = crinière de lion",
+    "menopausa": "cimicífuga = black cohosh = actée à grappes noires",
+    "neuropatia": "ácido alfa-lipoico = alpha lipoic acid = acide alpha-lipoïque",
+    "prostata": "saw palmetto = sabal = palma enana = palmier nain; licopeno = lycopene = lycopène; "
+    "semente de abóbora = pumpkin seed = graines de courge",
     "saude_intima_feminina": "D-manose = D-mannose",
-    "varizes_circulacao": "castanha-da-índia = horse chestnut",
+    "varizes_circulacao": "castanha-da-índia = horse chestnut = marron d'Inde",
     "visao": "zeaxantina = zeaxanthin",
 }
 
@@ -173,8 +174,8 @@ F: ejaculação precoce, ejacular rápido, gozar rápido, terminar rápido, term
 M: durar mais, aguentar mais, segurar mais, spray retardante, retardante, gel retardante
 R: dapoxetina, priligy
 @key libido_testosterona
-F: testosterona baixa, baixa testosterona, aumentar testosterona, reposição de testosterona, libido masculina, falta de libido, falta de desejo, perda de libido
-M: testosterona, libido, vigor masculino, energia masculina, apetite sexual, desejo sexual, andropausa, TRT(B), testo
+F: testosterona baixa, baixa testosterona, aumentar testosterona, reposição de testosterona, libido masculina, falta de libido, falta de desejo, perda de libido, implante hormonal masculino, reposição hormonal masculina, queda de testosterona, produção de testosterona
+M: testosterona, libido, vigor masculino, energia masculina, apetite sexual, desejo sexual, andropausa, TRT(B), testo, andrologia, andrologista
 I: tribulus, tribulus terrestris, maca peruana, maca, ginseng, catuaba, marapuama, tongkat ali, feno-grego, ashwagandha, zinco, boro, L-arginina, arginina, citrulina, L-citrulina, beterraba, pinus, picnogenol, ioimbina
 @key aumento_peniano
 F: aumento peniano, aumentar o pênis, pênis maior, aumento do pênis, alongamento peniano, extensor peniano, bomba peniana, centímetros a mais
@@ -190,7 +191,7 @@ C: disfunção erétil, ereção, impotência sexual, brochar, "ejaculação pre
 @lang es
 @key disfuncao_eretil
 F: disfunción eréctil, impotencia sexual, impotencia masculina, no se me para, no se le para, erección débil, erecciones débiles, perder la erección, erecciones firmes, erección firme
-M: falla en la cama, fallar en la cama, rendimiento sexual, potencia sexual, potencia masculina, vigor sexual, virilidad, estimulante sexual, potenciador masculino(F), volver a ser hombre, desempeño sexual
+M: falla en la cama, fallar en la cama, rendimiento sexual, potencia sexual, potencia masculina, vigor sexual, virilidad, estimulante sexual, potenciador masculino(F), volver a ser hombre, desempeño sexual, potencia y duración
 T: pastilla azul, truco de la sal azul, sal azul, óxido nítrico, flujo sanguíneo, shilajit
 R: viagra, sildenafil, sildenafilo, tadalafil, tadalafilo, cialis, vardenafil
 @key ejaculacao_precoce
@@ -275,6 +276,7 @@ C: Erektionsstörungen, Potenz, "vorzeitiger Samenerguss"
 @lang *
 @key -
 E: 🍆, 🍌, 🥒, 💦, 🔥, 💊, ⚡, 🍑
+-: veterinário, veterinária, veterinary, avícola, avicultura, suinocultura, pecuária, bovinos, suínos, galos, galinha, nutrição animal, produção animal, cães e gatos
 
 # =====================================================================
 # 3. Próstata
@@ -283,7 +285,7 @@ E: 🍆, 🍌, 🥒, 💦, 🔥, 💊, ⚡, 🍑
 @lang pt
 @key hpb_urinaria
 F: próstata aumentada, próstata inchada, hiperplasia prostática, hiperplasia benigna, HPB, levantar à noite para urinar, levantar de madrugada para urinar, urinar várias vezes à noite, jato fraco, jato urinário fraco, noctúria, dificuldade para urinar, urina presa, esvaziar a bexiga
-M: vontade de urinar, xixi à noite, urinar toda hora
+M: vontade de urinar, xixi à noite, urinar toda hora, ardência ao urinar, ardor ao urinar
 @key prostata_geral
 F: próstata, prostatite, saúde da próstata, PSA alto, exame de próstata, câncer de próstata
 M: urologista, PSA
@@ -334,6 +336,9 @@ F: prostata
 @key hpb_urinaria
 F: prostatavergrößerung, vergrößerte prostata, nächtlicher harndrang, häufiger harndrang
 C: Prostata
+@lang *
+@key -
+-: veterinário, veterinária, veterinary, cães e gatos, castração, piometra, canino, canina, felino
 
 # =====================================================================
 # 4. Calvície
@@ -471,7 +476,7 @@ T: cortisol, coquetel de cortisol, metabolismo travado, metabolismo bloqueado
 F: emagrecer, emagrecimento, emagrec*, perder peso, perder quilos, eliminar quilos, perdeu quilos, perdi quilos, perdeu kg, perdi kg, eliminei quilos, eliminou quilos, quilos a menos, kg a menos, kg em, obesidade, sobrepeso, efeito sanfona, reeducação alimentar
 M: dieta, quilos, kg, balança, IMC, magra, magro, corpo dos sonhos, caber na roupa
 B: detox, low carb, shake, cardápio, plano alimentar, massa magra
--: ração, ração light, cachorro, gato, pet, carro, seca roupa, secadora, secador, cinta de carga, academia de ginástica para pets, receita de bolo, gestante, grávida, bebê, plataforma vibratória, esteira ergométrica
+-: ração, ração light, cachorro, gato, pet, seca roupa, secadora, secador, cinta de carga, academia de ginástica para pets, receita de bolo, gestante, grávida, bebê, plataforma vibratória, esteira ergométrica
 C: emagrecer, emagrecimento, "secar barriga", "gordura abdominal", "mounjaro natural", "ozempic natural", "caneta emagrecedora", GLP-1, desinchar, "perder peso", "queimar gordura", termogênico, "inibidor de apetite", "sal rosa", "gelatina mounjaro", "barriga negativa", pochete, lipedema, "efeito sanfona", "chá para emagrecer", berberina, psyllium
 
 @lang es
@@ -504,7 +509,7 @@ M: panza de cortisol
 T: cortisol
 @key -
 I: chía, psyllium, glucomanano, garcinia, té verde, cafeína, L-carnitina, cromo, moringa, espirulina
--: alimento para perro, croquetas, mascota*, perro*, auto, secadora, embarazada, embarazo, plataforma vibratoria, caminadora eléctrica, corredora eléctrica
+-: alimento para perro, croquetas, mascota*, perro*, secadora, embarazada, embarazo, plataforma vibratoria, caminadora eléctrica, corredora eléctrica
 C: "bajar de peso", adelgazar, "grasa abdominal", "quemar grasa", "ozempic natural", "mounjaro natural", "sal rosa", "gelatina para bajar de peso", panza, "abdomen plano", "té para bajar de peso", "gotas para adelgazar"
 
 @lang en
@@ -532,7 +537,7 @@ T: cortisol belly, cortisol cocktail
 P: hims, !hers, ro.co, noom, !found, !calibrate, henry meds, lillydirect, numan, !manual
 P*: Mitolyn, Java Burn, Puravive, Ikaria Lean Belly Juice, Exipure, LeanBiome, Liv Pure, Alpilean, Okinawa Flat Belly Tonic, Lipozem, SlimJaro, BurnJaro, Sumatra Slim Belly Tonic, Lean Bliss, !Prima, Kelly Clarkson keto gummies
 I: berberine, green tea extract, caffeine, chromium, glucomannan, psyllium, garcinia cambogia, apple cider vinegar, L-carnitine, cayenne, ginger, inositol, akkermansia
--: dog food, pet, car, dryer, pregnancy, pregnant, vibration plate, rowing machine, walking pad
+-: dog food, pet, dryer, pregnancy, pregnant, vibration plate, rowing machine, walking pad
 @key truques_receitas
 C: "weight loss", "lose weight", "belly fat", GLP-1, "natural GLP-1", "natural Ozempic", Ozempic, Mounjaro, "Brazilian Mounjaro", "pink salt trick", "gelatin trick", "coffee loophole", "cortisol belly", berberine, semaglutide, tirzepatide, "fat burner", "appetite suppressant", lipedema, "purple peel"(T)
 
@@ -610,10 +615,13 @@ C: gynecomastia
 @niche diabetes_glicemia
 @key glicemia
 @lang pt
-F: diabetes, diabético, diabética, glicose alta, glicemia alta, açúcar no sangue, glicada, hemoglobina glicada, pré-diabetes, controlar a glicose, baixar a glicose
-R: metformina, insulina(M)
+F: diabetes, diabético, diabética, glicose alta, glicemia alta, açúcar no sangue, glicada, hemoglobina glicada, pré-diabetes, controlar a glicose, baixar a glicose, pâncreas(M)
+R: metformina, glifage*, insulina(M)
 I: canela, pata de vaca, berberina, cromo, jambolão
 C: diabetes, "glicose alta"
+@key -
+-: exames laboratoriais, check-up, checkup, laboratório de análises, acompanhamento laboratorial, medicina diagnóstica, coleta domiciliar
+@key glicemia
 @lang es
 F: diabetes, diabético, azúcar en la sangre, glucosa alta, prediabetes, bajar el azúcar
 R: metformina, insulina(M)
@@ -685,7 +693,7 @@ C: "fatty liver"
 @key libido_feminina
 @lang pt
 F: libido feminina, falta de desejo, desejo sexual feminino, sem vontade de transar, excitação feminina, orgasmo, dificuldade de chegar ao orgasmo
-M: gel excitante
+M: gel excitante, vigor íntimo feminino, libido da mulher, prazer feminino
 C: "libido feminina"
 @lang es
 F: libido femenina, falta de deseo, deseo sexual femenino, orgasmo
@@ -701,18 +709,21 @@ F: vaginal dryness, painful sex
 @key candidiase_odor
 @lang pt
 F: candidíase, candidiase de repetição, corrimento, odor íntimo, cheiro íntimo, mau cheiro íntimo, pH íntimo, vaginose
+M: flora íntima, flora vaginal, saúde íntima, bem-estar íntimo, cuidados íntimos
 I: probiótico íntimo
 C: candidíase
 @lang es
 F: candidiasis, flujo vaginal, mal olor íntimo, olor vaginal, vaginosis
+M: flora íntima, flora vaginal, salud íntima, bienestar íntimo, frescura íntima, cuidado íntimo
 C: candidiasis
 @lang en
 F: yeast infection, BV, bacterial vaginosis, vaginal odor, feminine odor, pH balance
+M: vaginal health, vaginal flora, vaginal probiotic
 I: boric acid
 C: "yeast infection"
 @key infeccao_urinaria
 @lang pt
-F: infecção urinária, cistite, ardência ao urinar
+F: infecção urinária, cistite, ardência ao urinar(M)
 I: cranberry, D-manose
 @lang es
 F: infección urinaria, cistitis
@@ -721,12 +732,12 @@ F: UTI, urinary tract infection
 I: cranberry, D-mannose
 @key rejuvenescimento_intimo
 @lang pt
-F: flacidez vaginal, rejuvenescimento íntimo, aperto vaginal
+F: flacidez vaginal, rejuvenescimento íntimo, aperto vaginal, clitoroplastia, ninfoplastia, labioplastia, cirurgia íntima, clitóris(M)
 T: pompoarismo
 @lang es
-F: flacidez vaginal, rejuvenecimiento íntimo
+F: flacidez vaginal, rejuvenecimiento íntimo, labioplastia, cirugía íntima
 @lang en
-F: vaginal tightening, vaginal rejuvenation
+F: vaginal tightening, vaginal rejuvenation, labiaplasty
 T: kegel balls
 
 @niche menopausa
@@ -784,12 +795,12 @@ C: "bladder leaks"
 @niche produtos_eroticos
 @key brinquedos
 @lang pt
-F: vibrador, sugador, sugador de clitóris, estimulador clitoriano, masturbador masculino, anel peniano, sex shop, produtos eróticos, brinquedo erótico
+F: vibrador, sugador, sugador de clitóris, estimulador clitoriano, masturbador masculino, anel peniano, sex shop, produtos eróticos, brinquedo erótico, ponto G(M)
 C: sugador, vibrador
 @lang es
 F: vibrador, succionador, juguete sexual, juguetes sexuales, sex shop
 @lang en
-F: vibrator, clitoral suction, rose toy, sex toy, adult toy, masturbator, cock ring
+F: vibrator, clitoral suction, rose toy, sex toy, adult toy, masturbator, cock ring, clitoral(M), G-spot(M)
 @key geis_lubrificantes
 @lang pt
 F: gel lubrificante, lubrificante íntimo, gel excitante, gel esquenta, óleo de massagem sensual
@@ -809,7 +820,7 @@ E: 🍆, 🍌, 🥒, 💦, 🔥, 💊, ⚡, 🍑
 @niche dor_articulacoes
 @key joelho_artrose
 @lang pt
-F: dor no joelho, dor nas articulações, artrose, artrite, desgaste da cartilagem, cartilagem, condromalácia, joelho estalando
+F: dor no joelho, dor nas articulações, artrose, artrite, desgaste da cartilagem, cartilagem, condromalácia, joelho estalando, dor nos joelhos, dores nos joelhos, dor articular, dores articulares, joelheira(M)
 C: "dor no joelho", artrose
 @lang es
 F: dolor de rodilla, dolor articular, artrosis, artritis, desgaste de cartílago
@@ -819,14 +830,24 @@ F: joint pain, knee pain, arthritis, osteoarthritis, cartilage, stiff joints
 C: "joint pain"
 @key coluna_ciatica
 @lang pt
-F: dor na coluna, dor nas costas, hérnia de disco, dor ciática, nervo ciático, bico de papagaio, lombar
+F: dor na coluna, dor nas costas, hérnia de disco, dor ciática, nervo ciático, bico de papagaio, lombar, dor no pescoço, dor cervical, torcicolo(M), dor no ombro(M)
 C: "dor ciática"
 @lang es
-F: dolor de espalda, hernia de disco, ciática, nervio ciático, lumbalgia
+F: dolor de espalda, hernia de disco, ciática, nervio ciático, lumbalgia, dolor de cuello, dolor cervical
 C: ciática
 @lang en
-F: back pain, sciatica, herniated disc, lower back pain
+F: back pain, sciatica, herniated disc, lower back pain, neck pain, stiff neck, shoulder pain(M), achy shoulders(M)
 C: sciatica
+@key pes_calcanhar
+@lang pt
+F: fascite plantar, esporão de calcâneo, esporão do calcâneo, esporão no calcanhar, joanete, joanetes, dor no calcanhar
+M: dor nos pés, palmilha ortopédica, palmilhas ortopédicas
+@lang es
+F: fascitis plantar, espolón calcáneo, espolón de talón, juanete, juanetes, dolor en el talón, dolor de talón
+M: dolor en los pies, dolor en tus pies, dolor de pies, plantillas ortopédicas
+@lang en
+F: plantar fasciitis, heel spur, heel spurs, heel pain, bunion, bunions
+M: foot pain, orthotic insoles
 @key fibromialgia
 @lang pt
 F: fibromialgia, dor crônica, dor no corpo todo
@@ -867,7 +888,7 @@ I: castanha-da-índia, diosmina, hesperidina
 B: meia de compressão
 C: varizes
 @lang es
-F: várices, varices, arañitas vasculares, piernas cansadas, piernas pesadas
+F: várices, varices, arañitas vasculares, piernas cansadas, piernas pesadas, venas varicosas, mala circulación en las piernas, piernas hinchadas, hinchazón en las piernas
 C: várices
 @lang en
 F: varicose veins, spider veins, heavy legs, poor circulation in legs
@@ -930,12 +951,12 @@ F: skin tags, warts, moles, skin tag remover
 C: "skin tags"
 @key manchas_melasma
 @lang pt
-F: melasma, manchas na pele, manchas escuras, mancha de sol, clareador de manchas
+F: melasma, manchas na pele, manchas escuras, mancha de sol, clareador de manchas, manchas no rosto, clarear manchas, ácido kójico(M), pele uniforme(M)
 C: melasma
 @lang es
-F: melasma, manchas en la piel, manchas oscuras
+F: melasma, manchas en la piel, manchas oscuras, manchas en la cara, aclarar manchas, ácido kójico(M), piel más uniforme(M), tono uniforme(M)
 @lang en
-F: melasma, dark spots, hyperpigmentation, age spots
+F: melasma, dark spots, hyperpigmentation, age spots, kojic acid(M), even skin tone(M)
 C: "dark spots"
 @key acne
 @lang pt
@@ -1090,12 +1111,12 @@ C: snoring
 @niche dentes_halito
 @key gengiva
 @lang pt
-F: gengivite, gengiva sangrando, gengiva retraída, periodontite, dente mole
+F: gengivite, gengiva sangrando, gengiva retraída, periodontite, dente mole, retração gengival, gengiva inflamada, gengiva(M), gengivas(M)
 C: gengivite
 @lang es
-F: gingivitis, encías sangrantes, periodontitis
+F: gingivitis, encías sangrantes, periodontitis, problemas de encías, encías inflamadas, encías retraídas, enfermedad de las encías, encías(M)
 @lang en
-F: gum disease, bleeding gums, receding gums, periodontitis
+F: gum disease, bleeding gums, receding gums, periodontitis, gum recession, gum health(M)
 C: "gum disease"
 @key halito
 @lang pt
@@ -1552,6 +1573,9 @@ P: hims, forhims, bluechew, !roman, ro.co, numan, !manual, !hers, !keeps, noom, 
 """
 
 _DIRECTIVE = re.compile(r"^@(dim|niche|lang|key)\s+(\S+)\s*$")
+# O reforço em francês fica em arquivo próprio e é lido depois da semente principal.
+SEED = SEED + SEED_FR
+
 _LINE = re.compile(r"^(P\*|[FMBRTPIEC-]):\s*(.*)$")
 _KIND_SUFFIX = re.compile(r"\(([FMBRTIP])\)\s*$")
 _SHORT = re.compile(r"[a-z]{1,3}")

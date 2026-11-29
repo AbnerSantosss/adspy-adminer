@@ -149,8 +149,9 @@ def test_recommended_filtros(client, db_session):
     base = "/api/products/recommended"
     assert ids(client.get(base, params={"category": "calvicie,pet"})) == [a.id, b.id]
     assert ids(client.get(base, params={"evidence": "comprovada"})) == [a.id]
-    assert ids(client.get(base, params={"max_risk": "medio"})) == [a.id, b.id]
-    assert ids(client.get(base, params={"max_risk": "baixo"})) == [a.id]
+    # o risco regulatório não filtra mais: o parâmetro antigo é ignorado
+    assert ids(client.get(base, params={"max_risk": "baixo"})) == ids(client.get(base))
+    assert {b.id, c.id} <= set(ids(client.get(base)))
     assert ids(client.get(base, params={"min_br_fit": 0.5})) == [a.id, c.id]
     assert ids(client.get(base, params={"max_saturation": 0.5})) == [a.id, c.id]
     assert ids(client.get(base, params={"has_price": False})) == [c.id]
@@ -399,3 +400,75 @@ def test_filtros_v4_em_creatives(client, db_session):
     assert card["price_brl"] == 149.9 and card["evidence_level"] == "sinal"
     contagem = client.get("/api/creatives/counts", params={"category": "pet"}).json()["counts"]
     assert contagem["todos"] == 2
+
+
+
+# ------------------------------------------------------------------ Brasil (plano v6, E4)
+
+BARREIRA = {"key": "anatel", "body": "Anatel", "label": "Precisa de homologação da Anatel",
+            "reason": "Resolução 715/2019", "terms": ["bluetooth"]}
+
+
+def _com(p, db, *, fatores=None, **inputs):
+    b = dict(p.opp_breakdown)
+    if fatores is not None:
+        b["factors"] = fatores
+    b["inputs"] = {**b["inputs"], **inputs}
+    p.opp_breakdown = b
+    db.flush()
+    return p
+
+
+def test_recommended_pronto_para_o_brasil(client, db_session):
+    fora = ["US", "BR"]
+    a = scored(db_session, 80, countries=fora)
+    scored(db_session, 79, countries=["BR"])  # só no Brasil
+    scored(db_session, 78, countries=["US"], saturation=0.8)  # saturado
+    scored(db_session, 77, countries=["MX"], price_brl=10)  # margem não fecha
+    r = scored(db_session, 76, countries=["US"], reg_risk="alto")  # risco alto não trava
+    # barreira é só aviso: não tira o produto do filtro
+    f = _com(scored(db_session, 75, countries=fora), db_session, br_barriers=[BARREIRA])
+    _com(scored(db_session, 74, countries=fora), db_session, pages_br=5)  # muito anunciado aqui
+    _com(scored(db_session, 73, countries=fora), db_session, fatores=[
+        {"key": "advertisers", "value": 1}, {"key": "longevity", "value": 10},
+    ])  # sem sinal de campeão
+    b = _com(scored(db_session, 72, countries=fora), db_session, fatores=[
+        {"key": "advertisers", "value": 3}, {"key": "longevity", "value": 5},
+    ])
+    scored(db_session, 50, countries=fora)  # nota baixa
+    base = "/api/products/recommended"
+    assert ids(client.get(base, params={"ready_br": True})) == [a.id, r.id, f.id, b.id]
+    pronto = {"ready_br": True, "min_opportunity": 40}
+    assert ids(client.get(base, params=pronto)) == [a.id, r.id, f.id, b.id]
+    assert f.id in ids(client.get(base))
+    item = next(i for i in client.get(base).json()["items"] if i["id"] == f.id)
+    assert item["br_barriers"][0]["key"] == "anatel"
+    assert item["br_barriers"][0]["terms"] == ["bluetooth"]
+
+
+def test_opportunity_detail_la_fora_e_barreiras(client, db_session):
+    p = _com(scored(db_session, 61), db_session, br_barriers=[BARREIRA])
+    d = client.get(f"/api/products/{p.id}/opportunity").json()
+    assert d["br_barriers"][0]["label"] == "Precisa de homologação da Anatel"
+    g = d["market_gap"]
+    assert g["status"] is None and g["home_creatives"] == 1 and g["abroad_creatives"] == 0
+
+    _creative(db_session, p, countries=["US"], start_date=today() - timedelta(days=100))
+    _creative(db_session, p, countries=["GB", "US"], start_date=today() - timedelta(days=90),
+              active_ads=5)
+    g = client.get(f"/api/products/{p.id}/opportunity").json()["market_gap"]
+    assert g["status"] == "chegando" and g["gap_days"] == 90
+    assert g["home_creatives"] == 1 and g["abroad_creatives"] == 3
+    assert g["abroad_ads_active"] == 11 and g["abroad_countries"] == ["US", "GB"]
+    assert [c["country"] for c in g["countries"]] == ["BR", "US", "GB"]
+
+    sem = Product(product_key="semcriativo.com/p", domain="semcriativo.com", opportunity=60.0)
+    db_session.add(sem)
+    db_session.flush()
+    assert client.get(f"/api/products/{sem.id}/opportunity").json()["market_gap"] is None
+
+    # um produto num país só, sem Brasil, já é "só lá fora" (o nicho exige 2 países)
+    _creative(db_session, sem, countries=["US"], active_ads=12)
+    g = client.get(f"/api/products/{sem.id}/opportunity").json()["market_gap"]
+    assert g["status"] == "so_fora" and g["home_creatives"] == 0
+    assert g["abroad_countries"] == ["US"]

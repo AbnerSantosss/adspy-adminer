@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MotivoIa } from '@/components/common/ErrorState'
-import { ApiError, getAiProviders, getAiResults, runProductAi, runTranslateAdapt } from '@/lib/api'
+import { ApiError, getAiProviders, getAiResults, runProductAi, runTranslateAdapt, runVision } from '@/lib/api'
 import type { AiErrorKind, AiResultsOut, AiTaskId, ProductAiTask } from '@/lib/types'
 
 /**
@@ -53,6 +53,14 @@ export function useRunProductAi(productId: number) {
 }
 
 /** Pede a tradução e adaptação para o Brasil de um criativo. */
+export function useRunVision(creativeId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ force = false }: { force?: boolean } = {}) => runVision(creativeId, force),
+    onSuccess: () => invalidarResultados(qc, 'creative', creativeId),
+  })
+}
+
 export function useRunTranslateAdapt(creativeId: number) {
   const qc = useQueryClient()
   return useMutation({

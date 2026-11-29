@@ -52,6 +52,10 @@ class ModelingBrief(Base):
         BigInteger, ForeignKey("creatives.id", ondelete="CASCADE"), nullable=False
     )
     my_product: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    # "gravar" (cenas para gravar) ou "ia" (kit de vídeo com IA): plano v6, E1
+    mode: Mapped[str] = mapped_column(
+        Text, nullable=False, default="gravar", server_default=text("'gravar'")
+    )
     output_md: Mapped[str] = mapped_column(Text, nullable=False)
     model: Mapped[str | None] = mapped_column(Text)
     cost_usd: Mapped[Decimal] = mapped_column(

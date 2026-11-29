@@ -5,7 +5,14 @@ from __future__ import annotations
 from datetime import timedelta
 
 from adspy.api.routes.creatives import today
-from adspy.models import Creative, CreativeAnalysis, LandingPage, Page, Product
+from adspy.models import (
+    Creative,
+    CreativeAnalysis,
+    CreativeSensitive,
+    LandingPage,
+    Page,
+    Product,
+)
 
 _seq = {"n": 0}
 
@@ -103,7 +110,9 @@ def ids(resp) -> list[int]:
 def test_lista_vazia(client):
     resp = client.get("/api/modelable")
     assert resp.status_code == 200
-    assert resp.json() == {"items": [], "total": 0, "ready_total": 0, "page": 1, "page_size": 24}
+    assert resp.json() == {
+        "items": [], "total": 0, "ready_total": 0, "page": 1, "page_size": 24, "blocked_hidden": 0,
+    }
 
 
 def test_so_ativo_qualificado_e_nao_descartado(client, db_session):
@@ -256,3 +265,150 @@ def test_ordenacoes_e_paginacao(client, db_session):
     assert (pagina["total"], len(pagina["items"]), pagina["page"]) == (2, 1, 2)
     assert client.get("/api/modelable?sort=x").status_code == 422
     assert client.get("/api/modelable?page_size=101").status_code == 422
+
+
+# --------------------------------------------------------------------------- veredito
+
+
+def classificar(db, creative, **kw) -> CreativeSensitive:
+    """Linha de `creative_sensitive` do criativo (o que a regra dos nichos sensíveis gravou)."""
+    dados = {
+        "creative_id": creative.id,
+        "niches": ["desempenho_masculino"],
+        "subniches": [],
+        "primary_niche": "desempenho_masculino",
+        "score": 0.9,
+        "status": "sensivel",
+        "lexicon_version": 1,
+    }
+    dados.update(kw)
+    cs = CreativeSensitive(**dados)
+    db.add(cs)
+    db.flush()
+    return cs
+
+
+def vereditos(resp) -> dict[int, dict]:
+    assert resp.status_code == 200, resp.text
+    return {i["id"]: i["verdict"] for i in resp.json()["items"]}
+
+
+def test_nao_modelar_aparece_com_o_selo(client, db_session):
+    """Nada fica escondido: a lista mostra todo tipo de anúncio e o filtro é opcional."""
+    limpo = completo(db_session)
+    bloqueado = completo(db_session)
+    classificar(
+        db_session, bloqueado, do_not_model=True, reg_risk="alto", risk_flags=["promessa_cura"]
+    )
+
+    resp = client.get("/api/modelable")
+    assert sorted(ids(resp)) == sorted([limpo.id, bloqueado.id])
+    corpo = resp.json()
+    assert (corpo["total"], corpo["ready_total"], corpo["blocked_hidden"]) == (2, 2, 0)
+
+    todos = client.get("/api/modelable", params={"verdict": "todos"})  # valor antigo: igual
+    assert sorted(ids(todos)) == sorted([limpo.id, bloqueado.id])
+    assert todos.json()["blocked_hidden"] == 0
+    assert todos.json()["total"] == 2
+    assert vereditos(resp)[bloqueado.id] == {
+        "level": "nao", "label": "Não modelar", "reasons": ["promessa de cura"],
+    }
+
+    so_bloqueados = client.get("/api/modelable", params={"verdict": "nao"})
+    assert ids(so_bloqueados) == [bloqueado.id]
+    assert so_bloqueados.json()["blocked_hidden"] == 0
+    assert ids(client.get("/api/modelable", params={"verdict": "pode"})) == [limpo.id]
+
+
+def test_filtro_de_veredito_escolhe_o_melhor_criativo_do_nivel(client, db_session):
+    """Sem filtro vale o melhor criativo do produto; com filtro, o melhor daquele nível."""
+    produto = make_product(db_session)
+    melhor = completo(db_session, product_id=produto.id, score=95)
+    segundo = completo(db_session, product_id=produto.id, score=40)
+    classificar(db_session, melhor, do_not_model=True, risk_flags=["desvio_pagina"])
+
+    assert ids(client.get("/api/modelable")) == [melhor.id]
+    assert ids(client.get("/api/modelable", params={"verdict": "pode"})) == [segundo.id]
+    assert ids(client.get("/api/modelable", params={"verdict": "nao"})) == [melhor.id]
+
+
+def test_niveis_e_motivos_no_cartao(client, db_session):
+    sem_linha = completo(db_session)
+    baixo = completo(db_session)
+    classificar(db_session, baixo, reg_risk="baixo", funnel_type="loja")
+    medio = completo(db_session)
+    classificar(db_session, medio, reg_risk="medio", status="duvidoso")
+    alto = completo(db_session)
+    classificar(db_session, alto, reg_risk="alto", risk_flags=["glp1"])
+    consulta = completo(db_session)
+    classificar(db_session, consulta, reg_risk="baixo", funnel_type="telemedicina")
+    remedio = completo(db_session, product_id=make_product(db_session, reg_risk="alto").id)
+
+    v = vereditos(client.get("/api/modelable"))
+    assert v[sem_linha.id] == {"level": "pode", "label": "Dá para modelar", "reasons": []}
+    assert v[baixo.id]["level"] == "pode"
+    # risco regulatório médio ou alto não muda mais o veredito, nem o do produto
+    sem_motivo = {"level": "pode", "label": "Dá para modelar", "reasons": []}
+    assert v[medio.id] == sem_motivo
+    assert v[alto.id] == sem_motivo
+    assert v[remedio.id] == sem_motivo
+    assert v[consulta.id]["level"] == "cuidado"
+    assert "telemedicina" in v[consulta.id]["reasons"][0]
+
+    pode = client.get("/api/modelable", params={"verdict": "pode"})
+    assert sorted(ids(pode)) == sorted([sem_linha.id, baixo.id, medio.id, alto.id, remedio.id])
+    assert pode.json()["total"] == 5
+    cuidado = client.get("/api/modelable", params={"verdict": "cuidado"})
+    assert ids(cuidado) == [consulta.id]
+    assert {x["level"] for x in vereditos(cuidado).values()} == {"cuidado"}
+
+
+def test_prontos_agora_conta_o_nao_modelar(client, db_session):
+    completo(db_session)
+    bloqueado = completo(db_session)
+    classificar(db_session, bloqueado, do_not_model=True)
+    make_creative(db_session, score=50)  # não pronto
+
+    corpo = client.get("/api/modelable").json()
+    assert (corpo["total"], corpo["ready_total"], corpo["blocked_hidden"]) == (3, 2, 0)
+    so_prontos = client.get("/api/modelable", params={"ready": "true"}).json()
+    assert (so_prontos["total"], so_prontos["ready_total"]) == (2, 2)
+
+
+def test_nada_fica_escondido_com_outros_filtros(client, db_session):
+    video = completo(db_session)
+    classificar(db_session, video, do_not_model=True)
+    imagem = completo(db_session, display_format="IMAGE")
+    classificar(db_session, imagem, do_not_model=True)
+
+    tudo = client.get("/api/modelable").json()
+    assert (tudo["total"], tudo["blocked_hidden"]) == (2, 0)
+    so_imagem = client.get("/api/modelable", params={"format": "image"})
+    assert ids(so_imagem) == [imagem.id] and so_imagem.json()["blocked_hidden"] == 0
+
+
+def test_veredito_vai_nas_outras_grades(client, db_session):
+    """A Biblioteca (`GET /creatives`) leva o mesmo veredito, sem esconder ninguém."""
+    limpo = completo(db_session)
+    bloqueado = completo(db_session)
+    classificar(db_session, bloqueado, do_not_model=True, risk_flags=["celebridade"])
+
+    resp = client.get("/api/creatives")
+    v = vereditos(resp)
+    assert v[limpo.id]["level"] == "pode"
+    assert v[bloqueado.id] == {
+        "level": "nao", "label": "Não modelar", "reasons": ["uso de pessoa pública"],
+    }
+
+
+def test_texto_conta_letras_e_nao_bytes(client, db_session):
+    """39 letras com acento passam de 40 bytes e mesmo assim não pontuam; a nota do banco bate
+    com a do cartão nos dois lados do corte e num texto bem longo."""
+    curto = make_creative(db_session, score=50, body_text="ã" * 39)
+    no_corte = make_creative(db_session, score=50, body_text="ã" * 40)
+    longo = make_creative(db_session, score=50, body_text="texto " * 400)
+
+    resp = client.get("/api/modelable", params={"min_score": 28})
+    assert sorted(ids(resp)) == sorted([no_corte.id, longo.id])
+    notas = {i["id"]: i["modeling_score"] for i in client.get("/api/modelable").json()["items"]}
+    assert (notas[curto.id], notas[no_corte.id], notas[longo.id]) == (26, 28, 28)

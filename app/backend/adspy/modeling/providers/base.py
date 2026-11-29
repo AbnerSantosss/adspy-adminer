@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import base64
 import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -21,7 +22,8 @@ from adspy.modeling.providers.errors import classify_error
 
 log = logging.getLogger(__name__)
 
-Messages = list[dict[str, str]]
+# `content` é texto ou, na mensagem com imagem, a lista de partes no formato da OpenAI.
+Messages = list[dict[str, Any]]
 
 CAP_TEXT = "text"
 CAP_JSON = "json"
@@ -34,6 +36,47 @@ CAP_VISION = "vision"
 PRICE_INPUT_PER_M = Decimal("0.27")
 PRICE_OUTPUT_PER_M = Decimal("1.10")
 _CENT = Decimal("0.00001")
+
+
+def image_message(text: str, image: bytes, mime: str = "image/jpeg") -> dict[str, Any]:
+    """Mensagem de usuário com texto e uma imagem, no formato da OpenAI (data URL)."""
+    dados = base64.b64encode(image).decode("ascii")
+    return {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": text},
+            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{dados}"}},
+        ],
+    }
+
+
+def text_of(content: Any) -> str:
+    """Só o texto de um `content` (texto puro ou lista de partes)."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            str(p.get("text") or "")
+            for p in content
+            if isinstance(p, dict) and p.get("type") == "text"
+        )
+    return ""
+
+
+def image_of(messages: Messages) -> tuple[str, bytes] | None:
+    """`(mime, bytes)` da primeira imagem em data URL das mensagens (None se não houver)."""
+    for m in messages:
+        partes = m.get("content")
+        if not isinstance(partes, list):
+            continue
+        for p in partes:
+            if not isinstance(p, dict) or p.get("type") != "image_url":
+                continue
+            url = str((p.get("image_url") or {}).get("url") or "")
+            cabeca, sep, dados = url.partition(";base64,")
+            if sep and cabeca.startswith("data:"):
+                return cabeca[5:], base64.b64decode(dados)
+    return None
 
 
 def estimate_cost(usage: Any) -> Decimal:

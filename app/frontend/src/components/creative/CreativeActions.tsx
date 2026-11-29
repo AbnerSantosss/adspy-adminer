@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { DotsThree, Flask, FolderPlus, Heart, ShieldSlash, Trophy } from '@phosphor-icons/react'
+import { CardsThree, DotsThree, Flask, FolderPlus, Heart, ShieldSlash, Trophy } from '@phosphor-icons/react'
 import { CollectionPicker } from '@/components/creative/CollectionPicker'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useCreativeActions } from '@/hooks/useCreativeActions'
 import { useSendToPipeline } from '@/hooks/usePipeline'
+import { useAdvertiserSheet } from '@/lib/advertiserSheet'
 import { cn } from '@/lib/utils'
 
 interface FavoriteButtonProps {
@@ -71,6 +72,8 @@ export function FavoriteButton({ id, favorite, className, withLabel }: FavoriteB
 interface CreativeMenuProps {
   id: number
   notChampion: boolean
+  /** Página que anuncia. Com ela, o menu ganha "Mais deste anunciante". */
+  page?: { id: number; name: string } | null
   className?: string
 }
 
@@ -78,10 +81,18 @@ interface CreativeMenuProps {
  * Menu "⋯" do cartão. Até o primeiro uso é só o botão; o menu de verdade (com as mutations e o
  * seletor de coleção) é montado no primeiro clique ou tecla e continua montado dali em diante.
  */
-export function CreativeMenu({ id, notChampion, className }: CreativeMenuProps) {
+export function CreativeMenu({ id, notChampion, page, className }: CreativeMenuProps) {
   const [montado, setMontado] = useState<'mouse' | 'teclado' | null>(null)
   if (montado) {
-    return <MenuMontado id={id} notChampion={notChampion} className={className} abertoPorTeclado={montado === 'teclado'} />
+    return (
+      <MenuMontado
+        id={id}
+        notChampion={notChampion}
+        page={page}
+        className={className}
+        abertoPorTeclado={montado === 'teclado'}
+      />
+    )
   }
   return (
     <Button
@@ -106,7 +117,14 @@ export function CreativeMenu({ id, notChampion, className }: CreativeMenuProps) 
   )
 }
 
-function MenuMontado({ id, notChampion, className, abertoPorTeclado }: CreativeMenuProps & { abertoPorTeclado: boolean }) {
+function MenuMontado({
+  id,
+  notChampion,
+  page,
+  className,
+  abertoPorTeclado,
+}: CreativeMenuProps & { abertoPorTeclado: boolean }) {
+  const abrirAnunciante = useAdvertiserSheet()
   const { naoEhCampeao } = useCreativeActions(id)
   const { enviar } = useSendToPipeline()
   const [aberto, setAberto] = useState(true)
@@ -131,6 +149,12 @@ function MenuMontado({ id, notChampion, className, abertoPorTeclado }: CreativeM
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent ref={conteudo} align="end">
+        {page ? (
+          <DropdownMenuItem onSelect={() => abrirAnunciante({ id: page.id, name: page.name })}>
+            <CardsThree weight="duotone" className="size-4" />
+            Mais deste anunciante
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onSelect={() => setColecaoAberta(true)}>
           <FolderPlus weight="duotone" className="size-4" />
           Adicionar à coleção

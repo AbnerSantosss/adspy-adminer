@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { ArrowRight, Broadcast, Fire, Flask, FolderSimple, GearSix, Lightning, MagicWand, ShieldCheck, SquaresFour, Stack, Storefront, Target, UsersThree, type Icon } from '@phosphor-icons/react'
+import { ArrowRight, BookOpenText, Broadcast, Fire, Flask, FolderSimple, GearSix, Lightning, MagicWand, ShieldCheck, SquaresFour, Stack, Storefront, Target, UsersThree, type Icon } from '@phosphor-icons/react'
+import { useHealth } from '@/hooks/useHealth'
+import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const grupos: { label: string; items: { to: string; label: string; icon: Icon; end?: boolean }[] }[] = [
@@ -10,6 +12,7 @@ const grupos: { label: string; items: { to: string; label: string; icon: Icon; e
     { to: '/produtos', label: 'Produtos quentes', icon: Fire },
     { to: '/recomendados', label: 'Recomendados', icon: Target },
     { to: '/sensiveis', label: 'Nichos sensíveis', icon: ShieldCheck },
+    { to: '/digitais', label: 'Produtos digitais', icon: BookOpenText },
     { to: '/lojas', label: 'Lojas vencedoras', icon: Storefront },
   ] },
   { label: 'Analisar e criar', items: [
@@ -23,6 +26,17 @@ const grupos: { label: string; items: { to: string; label: string; icon: Icon; e
     { to: '/config', label: 'Configurações', icon: GearSix },
   ] },
 ]
+
+/** Versão do programa (vem do servidor) e quando a interface em uso foi compilada. */
+function VersaoDoApp() {
+  const { data } = useHealth()
+  const versao = data?.version ? `Versão ${data.version}` : 'Versão'
+  return (
+    <p className="mt-3 text-2xs tabular-nums text-muted-foreground" title="Versão do programa e data em que esta interface foi compilada">
+      {versao} · interface de {formatDateTime(__COMPILADO_EM__)}
+    </p>
+  )
+}
 
 /** topo: bloco extra logo abaixo da marca (a gaveta do menu usa para o seletor de Mercado). */
 export function Sidebar({ className, onNavigate, topo }: { className?: string; onNavigate?: () => void; topo?: ReactNode }) {
@@ -48,6 +62,7 @@ export function Sidebar({ className, onNavigate, topo }: { className?: string; o
           <span>Encontre um criativo e transforme em um novo roteiro.</span>
         </NavLink>
         <div className="workspace-profile"><span className="profile-avatar">AB</span><span><strong>Abner</strong><small>Workspace pessoal</small></span><span className="local-dot" title="Aplicativo local" /></div>
+        <VersaoDoApp />
       </div>
     </aside>
   )

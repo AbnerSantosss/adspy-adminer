@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { Skeleton } from '@/components/common/Skeleton'
 import { Button } from '@/components/ui/button'
 import { usePageCreatives } from '@/hooks/useCreatives'
+import { useAdvertiserSheet } from '@/lib/advertiserSheet'
 import { formatNumber } from '@/lib/format'
 import type { CreativeListItem, PageFull, PageRef } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -75,6 +76,7 @@ function Item({ c, atual }: { c: CreativeListItem; atual: boolean }) {
 export function CompetitorCreatives({ page, currentId, className }: CompetitorCreativesProps) {
   const { data, isPending, isError } = usePageCreatives(page?.id)
   const navigate = useNavigate()
+  const abrirAnunciante = useAdvertiserSheet()
   const listaRef = useRef<HTMLDivElement>(null)
 
   const itens = ordenar(data?.items ?? [])
@@ -201,18 +203,19 @@ export function CompetitorCreatives({ page, currentId, className }: CompetitorCr
         )}
       </div>
 
-      {data && data.total > itens.length ? (
-        <p className="text-2xs text-muted-foreground">
-          Mostrando os {itens.length} de maior nota.{' '}
-          <Link to={linkLista} className="hover:underline">
-            Ver todos
-          </Link>
-        </p>
-      ) : (
-        <Link to={linkLista} className="text-2xs text-muted-foreground hover:underline">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
+        {data && data.total > itens.length ? <span>Mostrando os {itens.length} de maior nota.</span> : null}
+        <button
+          type="button"
+          onClick={() => abrirAnunciante({ id: page.id, name: page.name })}
+          className="rounded-sm font-medium text-foreground underline-offset-2 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Ver todos e os que estão crescendo
+        </button>
+        <Link to={linkLista} className="hover:underline">
           Abrir na lista com filtros
         </Link>
-      )}
+      </p>
     </div>
   )
 }

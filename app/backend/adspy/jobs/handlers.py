@@ -21,6 +21,7 @@ HANDLER_MODULES = [
     "adspy.scoring.tasks",
     "adspy.scoring.opportunity_tasks",
     "adspy.enrich.tasks",
+    "adspy.enrich.store_proof",
     "adspy.lexicon.tasks",
     "adspy.lexicon.backfill",
     "adspy.lexicon.keywords",
@@ -29,6 +30,7 @@ HANDLER_MODULES = [
     "adspy.modeling.opportunity_ai",
     "adspy.modeling.sensitive_ai",
     "adspy.ops.tasks",
+    "adspy.digital.tasks",
 ]
 
 

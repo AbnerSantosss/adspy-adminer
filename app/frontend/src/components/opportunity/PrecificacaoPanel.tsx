@@ -28,7 +28,7 @@ interface Campo {
 
 const PRINCIPAIS: Campo[] = [
   { key: 'sale_price_brl', rotulo: 'Preço de venda', unidade: 'R$', ajuda: 'Quanto você pretende cobrar. Vazio: usa o preço da loja convertido para reais.' },
-  { key: 'supplier_cost_brl', rotulo: 'Fornecedor (custo do produto)', unidade: 'R$', custo: 'supplier', ajuda: 'Vazio: estima uma fração do preço de venda.' },
+  { key: 'supplier_cost_brl', rotulo: 'Fornecedor (custo do produto)', unidade: 'R$', custo: 'supplier', ajuda: 'Vem da ficha do fornecedor quando você salva uma. Vazio: estima uma fração do preço de venda.' },
   { key: 'shipping_brl', rotulo: 'Frete', unidade: 'R$', custo: 'shipping' },
   { key: 'gateway_pct', rotulo: 'Gateway de pagamento', unidade: '%', custo: 'gateway', max: 100 },
   { key: 'gateway_fixed_brl', rotulo: 'Taxa fixa do gateway', unidade: 'R$', custo: 'gateway' },

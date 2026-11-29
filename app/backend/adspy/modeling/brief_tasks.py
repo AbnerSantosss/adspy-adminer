@@ -1,6 +1,7 @@
 """Tarefa `modeling_brief` (fila `analyze`): roteiro modelado para o produto do usuário.
 
-Payload: `{"creative_id": N, "my_product": {name, audience, promise, price, proof, notes}}`.
+Payload: `{"creative_id": N, "my_product": {name, audience, promise, price, proof, notes,
+appearance?, image_url?}, "mode": "gravar" | "ia"}`. Sem `mode` vale `gravar`.
 Enfileirada com `max_attempts=2` por `POST /api/creatives/{id}/brief`.
 
 IA desligada, teto de gasto atingido ou criativo sem anatomia não melhoram com nova tentativa:
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from adspy.jobs.handlers import register
 from adspy.modeling import llm
-from adspy.modeling.brief import generate_brief
+from adspy.modeling.brief import MODE_RECORD, generate_brief
 from adspy.models import Job
 
 log = logging.getLogger(__name__)
@@ -50,7 +51,12 @@ def _stop_retrying(session: Session, creative_id: int) -> None:
 def modeling_brief(session: Session, payload: dict) -> None:
     creative_id = int(payload["creative_id"])
     try:
-        brief = generate_brief(session, creative_id, dict(payload.get("my_product") or {}))
+        brief = generate_brief(
+            session,
+            creative_id,
+            dict(payload.get("my_product") or {}),
+            mode=payload.get("mode") or MODE_RECORD,
+        )
     except (*llm.NO_RETRY_ERRORS, ValueError) as exc:
         log.warning("Roteiro do criativo %s não gerado: %s", creative_id, exc)
         _stop_retrying(session, creative_id)
@@ -60,5 +66,6 @@ def modeling_brief(session: Session, payload: dict) -> None:
         _stop_retrying(session, creative_id)
         raise llm.LLMError(llm.INVALID_KEY_MESSAGE) from exc
     log.info(
-        "Roteiro #%s do criativo %s gravado (US$ %s)", brief.id, creative_id, brief.cost_usd
+        "Roteiro #%s do criativo %s gravado (modo %s, US$ %s)",
+        brief.id, creative_id, brief.mode, brief.cost_usd,
     )

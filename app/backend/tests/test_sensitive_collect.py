@@ -762,8 +762,32 @@ def test_coleta_sensivel_desligada_deixa_as_sensiveis_esperando(db_session):
 
 def test_fatias_sensiveis_com_o_orcamento_padrao(db_session):
     fatias = scheduler.sensitive_budgets(db_session)
-    assert fatias == {"br": 2100, "us": 1050, "latam": 1050, "europe": 787, "others": 262}
-    assert sum(fatias.values()) == 5249  # 5 250 com o arredondamento de cada grupo
+    # plano v7: foco em EUA e França (a França está no grupo `europe`)
+    assert fatias == {"br": 1312, "us": 1837, "latam": 525, "europe": 1312, "others": 262}
+    assert sum(fatias.values()) == 5248  # 5 250 com o arredondamento de cada grupo
+
+
+def test_pais_em_foco_recebe_tres_coletas_para_cada_uma_dos_outros(db_session, monkeypatch):
+    """Plano v7: dentro da fatia do grupo, a França (em foco) passa na frente da Alemanha."""
+    s = db_session
+    for i in range(9):
+        mk_sens(s, f"mot clé {i}", "FR", "pele")
+        mk_sens(s, f"stichwort {i}", "DE", "pele")
+    # sem piso, só a fatia da Europa: 800 anúncios = 8 coletas de 100
+    sens_cfg(
+        s, daily_share_pct=100, floor_by_niche_countries=[], floor_rotating=False,
+        market_weights={"br": 0, "us": 0, "latam": 0, "europe": 100, "others": 0},
+        focus_countries=["FR"],
+    )
+    scheduler.set_setting(s, scheduler.SENSITIVE_COUNTRIES_KEY, ["FR", "DE"])
+    monkeypatch.setattr(settings, "collect_daily_ad_budget", 800)
+    s.commit()
+    scheduler.tick(s, AGORA)
+    s.commit()
+    ids = [j.payload["keyword_id"] for j in jobs(s)]
+    paises = [s.get(Keyword, i).country for i in ids]
+    assert paises.count("FR") == 6
+    assert paises.count("DE") == 2
 
 
 def _simula_dia(s, inicio: datetime) -> list[tuple[Keyword, int, Job]]:
@@ -797,8 +821,8 @@ def test_simulacao_de_um_dia_com_15_mil_anuncios(db_session):
     i = 0
     for pais in TODOS:
         for nicho in PRIO:
-            # BR tem palavras para mais que a sua fatia (2 100); os outros, 4 por nicho
-            for n in range(8 if pais == "BR" else 4):
+            # BR, US e FR têm palavras para mais que a sua fatia; os outros, 4 por nicho
+            for n in range(8 if pais in ("BR", "US", "FR") else 4):
                 mk_sens(s, f"{nicho} {pais} {n}", pais, nicho,
                         next_run_at=inicio + timedelta(hours=12 + i % 10))
                 i += 1
@@ -815,18 +839,19 @@ def test_simulacao_de_um_dia_com_15_mil_anuncios(db_session):
     print(f"\nsensível por grupo: {uso_sens} (fatias {fatias})")
     print(f"geral por grupo: {uso_geral}; total do dia: {total}")
 
-    assert total <= 15000 + 100  # estouro máximo de um max_ads sensível
+    # cada grupo pode estourar a sua fatia sensível em um max_ads (100): 5 grupos
+    assert total <= 15000 + 500
     assert total >= 15000 - 500
     for g in GROUPS:  # cada grupo usa a sua fatia sensível (estouro máximo de um max_ads)
         assert fatias[g] - 100 <= uso_sens[g] <= fatias[g] + 100, g
 
-    # piso: todo país teve coleta sensível; BR e US, uma por nicho prioritário
+    # piso: todo país teve coleta sensível; BR, US e FR, uma por nicho prioritário
     sensiveis = [(kw, job) for kw, _, job in feitas if kw.source == "dicionario"]
     assert {kw.country for kw, _ in sensiveis} == set(TODOS)
-    for pais in ("BR", "US"):
+    for pais in ("BR", "US", "FR"):
         assert {kw.sens_niche for kw, _ in sensiveis if kw.country == pais} == set(PRIO)
     pisos = [job for _, job in sensiveis if job.priority == scheduler.PRIORITY_KEYWORD_FLOOR]
-    assert len(pisos) == 2 * 3 + 13 and all(j.payload["max_ads"] == 80 for j in pisos)
+    assert len(pisos) == 3 * 3 + 12 and all(j.payload["max_ads"] == 80 for j in pisos)
     # e todo país teve também a sua coleta geral
     assert {kw.country for kw, _, _ in feitas if kw.source == "manual"} == set(TODOS)
     # nenhuma palavra rodou duas vezes

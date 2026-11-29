@@ -31,3 +31,6 @@ class ModelableList(BaseModel):
     ready_total: int  # quantos dos `total` já estão prontos (vídeo + transcrição)
     page: int
     page_size: int
+    # anúncios "não modelar" que os filtros pegariam e a lista deixou de fora (0 = nenhum,
+    # ou a lista já está mostrando os bloqueados)
+    blocked_hidden: int = 0

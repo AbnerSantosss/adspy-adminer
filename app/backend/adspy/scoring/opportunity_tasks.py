@@ -463,10 +463,15 @@ def product_signals(
         countries=paises, languages=idiomas, price_brl=price_brl, store_platform=plataforma,
         category=prod.category, priority_categories=priority_categories, text=textos,
     )
-    risco, risco_termos = opportunity.reg_risk(
+    risco, _ = opportunity.reg_risk(
         textos + [landing.text_excerpt if landing else None], prod.category
     )
     saturacao = opportunity.saturation(paginas_br, longevidade, pausa)
+    # só títulos: o texto longo do anúncio dava falso alarme (ver `br_barriers`)
+    barreiras = opportunity.br_barriers(
+        [prod.title, landing.title if landing else None] + [c.title for c in usados[:MAX_TEXTS]],
+        prod.category,
+    )
 
     sinais = {
         "longevity_days": longevidade,
@@ -479,7 +484,7 @@ def product_signals(
         "br_fit": fit,
         "cpa_max": pricing.get("cpa_max") if pricing.get("sale_price") is not None else None,
         "saturation": saturacao if usados else None,
-        "reg_risk": risco,
+        "reg_risk": risco,  # só dado gravado: não entra na nota
         "brazil_match": prod.brazil_match,
         "eu_reach": eu_reach or None,
     }
@@ -499,8 +504,10 @@ def product_signals(
         "store_platform": plataforma,
         "category": prod.category,
         "br_fit_reasons": fit_motivos,
-        "reg_risk_terms": risco_termos,
+        "br_barriers": barreiras,
         "eu_reach": eu_reach or None,
+        # saiu da nota (mede a coleta, não o anúncio); fica guardado como dado
+        "recurrence_days": sinais["recurrence_days"],
     }
     return sinais, pricing, inputs
 

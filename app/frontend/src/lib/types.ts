@@ -98,6 +98,18 @@ export interface CreativeListItem {
   opportunity?: number | null
   price_brl?: number | null
   evidence_level?: EvidenceLevel | null
+  /** Veredito de modelagem (regra do servidor): dá para modelar, com cuidado ou não modelar. */
+  verdict?: ModelingVerdict | null
+}
+
+export type ModelingVerdictLevel = 'pode' | 'cuidado' | 'nao'
+
+export interface ModelingVerdict {
+  level: ModelingVerdictLevel
+  /** "Dá para modelar", "Modelar com cuidado" ou "Não modelar". */
+  label: string
+  /** Por que não é "dá para modelar" (vazio quando é). */
+  reasons: string[]
 }
 
 export type SignalKey = 'longevity' | 'variations' | 'growth' | 'replication' | (string & {})
@@ -270,16 +282,23 @@ export interface BrazilTerm {
   mercado_livre_url: string
 }
 
-/** Produto parecido no Brasil escolhido à mão (para modelar). */
+/** Ficha do fornecedor no Brasil, preenchida à mão (os números são os que o usuário viu na loja). */
 export interface BrazilMatchIn {
   url: string
   title?: string | null
   price_brl?: number | null
   note?: string | null
+  sold_count?: number | null
+  rating?: number | null
+  image_url?: string | null
+  supplier_cost_brl?: number | null
+  /** Só na ida: cria (ou atualiza) o "Meu produto" ligado à ficha. */
+  create_my_product?: boolean
 }
 
 export interface BrazilMatch extends BrazilMatchIn {
   saved_at: string
+  my_product_id?: number | null
 }
 
 export interface ProductDetail {
@@ -429,15 +448,24 @@ export interface MyProduct {
   price: string | null
   proof: string | null
   notes: string | null
+  /** Como é o produto por fora (cor, formato, embalagem): entra nos prompts de vídeo com IA. */
+  appearance: string | null
+  /** Link da foto real do produto, a referência que vai para o gerador de vídeo. */
+  image_url: string | null
 }
 
 export type MyProductInput = Omit<MyProduct, 'id'>
+
+/** Como o vídeo do roteiro vai ser feito: gravado pelo usuário ou gerado com IA. */
+export type BriefMode = 'gravar' | 'ia'
 
 /** Roteiro modelado pela IA a partir de um criativo. */
 export interface Brief {
   id: number
   creative_id: number
   my_product: Partial<MyProductInput> | null
+  /** `ia`: a última seção é o kit de vídeo com IA no lugar das cenas para gravar. */
+  mode: BriefMode
   output_md: string
   model: string | null
   cost_usd: number | null
@@ -610,6 +638,14 @@ export interface CollectRun {
   error: string | null
 }
 
+/** Resposta de "buscar anúncios novos agora" (`POST /ops/collect-now`). */
+export interface CollectNowResult {
+  keywords: number
+  pages: number
+  /** Motivo de nada ter entrado na fila (ex.: coleta em pausa). */
+  skipped?: string | null
+}
+
 export interface HealthAlert {
   level: 'erro' | 'aviso'
   code: string
@@ -624,7 +660,11 @@ export interface HealthStatus {
   collect_paused_until?: string | null
   failing_streak?: number
   pending_jobs?: Record<string, number>
+  /** Tarefas em execução agora, por fila. */
+  running_jobs?: Record<string, number>
   failed_jobs?: Record<string, number>
+  /** Versão do programa (backend). */
+  version?: string | null
   disk_usage_gb?: number | null
   ai?: AiStatus
   paths?: { media_dir?: string | null; export_dir?: string | null; models_dir?: string | null }
@@ -650,7 +690,7 @@ export interface HealthStatus {
  * Fornecedor da IA de texto: a DeepSeek direta, o muapi.ai (revende os modelos DeepSeek V4), qualquer
  * API compatível com a da OpenAI (OpenRouter, Groq...) ou o Ollama (IA local, no próprio computador).
  */
-export type AiProviderId = 'deepseek' | 'muapi' | 'openai_compat' | 'ollama'
+export type AiProviderId = 'deepseek' | 'muapi' | 'openrouter' | 'openai_compat' | 'ollama'
 
 /** Tarefas de IA que podem ir para fornecedores diferentes (roteamento). */
 export type AiTaskId =
@@ -658,6 +698,8 @@ export type AiTaskId =
   | 'translate_adapt'
   | 'opportunity_verdict'
   | 'executive_summary'
+  /** Plano v6 (E2): a IA olha os quadros do vídeo. */
+  | 'vision'
   /** Plano v5: roteiro em conformidade para criativo de nicho sensível. */
   | 'compliant_script'
 
@@ -772,6 +814,32 @@ export interface AiTranslateOutput {
   riscos_culturais: string[]
 }
 
+export interface AiVisionScene {
+  /** Número do quadro do storyboard (começa em 1) */
+  quadro: number
+  tempo_s: number | null
+  enquadramento: string
+  o_que_aparece: string
+  produto: string
+  texto_na_tela: string
+}
+
+/** O que a IA viu nos quadros do vídeo (tarefa `vision`). */
+export interface AiVisionOutput {
+  resumo_visual: string
+  estilo: string
+  estilo_label: string
+  cenario: string
+  pessoas: string
+  produto_visivel: string
+  gancho_visual: string
+  cenas: AiVisionScene[]
+  como_filmar: string[]
+  quadros_vistos: number
+  /** Limite fixo: a IA viu quadros parados, sem movimento nem som */
+  aviso: string
+}
+
 export interface AiResult<T = Record<string, unknown>> {
   id: number
   subject_type: 'product' | 'creative'
@@ -845,6 +913,41 @@ export interface AiKeyTestResult {
   model_available: boolean
   provider: AiProviderId
   /** Saldo no fornecedor, quando ele informa (muapi) */
+  balance_usd: number | null
+}
+
+/** Um modelo da lista carregada do fornecedor (plano v6, E0). */
+export interface AiModel {
+  id: string
+  name: string
+  /** Aceita imagem; `null` = o fornecedor não informa */
+  vision: boolean | null
+  free: boolean
+  /** US$ por milhão de tokens de entrada e de saída (OpenRouter) */
+  price_in_per_m: number | null
+  price_out_per_m: number | null
+  /** Preço de referência publicado pelo muapi, em US$ (a lista não diz a unidade) */
+  price_ref_usd: number | null
+  /** Tamanho do contexto, em tokens */
+  context: number | null
+}
+
+/** `GET /settings/ai-models?provider=`: a lista guardada (vazia até a primeira carga). */
+export interface AiModels {
+  provider: AiProviderId
+  /** Modelo em uso neste fornecedor */
+  model: string
+  fetched_at: string | null
+  items: AiModel[]
+}
+
+/** `POST /settings/ai-models/load`: confere a chave, grava (se veio uma) e carrega a lista. */
+export interface AiModelsLoadResult extends AiModels {
+  ok: boolean
+  /** false = a chave foi aceita, mas a lista não veio */
+  loaded: boolean
+  key_saved: boolean
+  message: string
   balance_usd: number | null
 }
 
@@ -1169,7 +1272,12 @@ export interface ModelableItem extends CreativeListItem {
 export interface ModelableList extends Paginated<ModelableItem> {
   /** Quantos dos `total` já estão prontos (vídeo + transcrição). */
   ready_total: number
+  /** Sempre 0: a lista não esconde mais os "não modelar". Fica por compatibilidade. */
+  blocked_hidden?: number
 }
+
+/** Filtro de veredito da aba: vazio mostra tudo; `todos` é o valor antigo, com o mesmo efeito. */
+export type ModelableVerdictFilter = '' | ModelingVerdictLevel | 'todos'
 
 // ------------------------------------------------------------------ oportunidade (plano v4 T1/T4)
 
@@ -1243,6 +1351,49 @@ export interface ExecutiveSummary {
   created_at: string | null
 }
 
+/** Barreira para vender no Brasil (Anatel ou Inmetro), achada nos títulos. Não entra na nota. */
+export interface BrBarrier {
+  key: 'anatel' | 'inmetro_brinquedo' | 'inmetro_eletro' | (string & {})
+  /** Órgão: Anatel ou Inmetro */
+  body: string
+  label: string
+  reason: string
+  /** Termos achados nos títulos */
+  terms: string[]
+}
+
+/** Um país na comparação lá fora × Brasil do produto. */
+export interface MarketCountry {
+  country: string
+  ads_active: number
+  creatives: number
+  pages: number
+  first_seen: string | null
+  last_seen: string | null
+}
+
+/** O produto lá fora × no Brasil, contado pelos criativos dele. */
+export interface ProductMarketGap {
+  /** null: os números não bastam para dar uma situação */
+  status: SensitiveGapStatus | null
+  /** Dias entre a primeira vez lá fora e no Brasil (negativo: o Brasil saiu na frente). */
+  gap_days: number | null
+  home: string
+  home_ads_active: number
+  home_creatives: number
+  home_pages: number
+  home_first_seen: string | null
+  home_last_seen: string | null
+  abroad_ads_active: number
+  abroad_creatives: number
+  abroad_pages: number
+  abroad_first_seen: string | null
+  abroad_last_seen: string | null
+  /** Países com anúncio ativo, do maior para o menor */
+  abroad_countries: string[]
+  countries: MarketCountry[]
+}
+
 export interface RecommendedItem {
   id: number
   title: string | null
@@ -1270,6 +1421,7 @@ export interface RecommendedItem {
   price_estimated: boolean | null
   pricing: PricingSummary | null
   reg_risk: RegRisk | null
+  br_barriers: BrBarrier[]
   evidence_level: EvidenceLevel | null
   is_noise: boolean
   verdict: RuleVerdict
@@ -1392,6 +1544,9 @@ export interface OpportunityDetail {
   saturation: number | null
   reg_risk: RegRisk | null
   reg_risk_terms: string[]
+  br_barriers: BrBarrier[]
+  /** null: nenhum criativo do produto tem país */
+  market_gap: ProductMarketGap | null
   price: number | null
   currency: string | null
   price_brl: number | null
@@ -1946,4 +2101,39 @@ export interface AiCompliantScriptOutput {
   alertas?: string[]
   conforme?: boolean
   nao_modelar?: string[]
+}
+
+/** Prova de loja (plano v6, E5): lista Tranco e catálogo Shopify. É sinal, não número de vendas. */
+export interface StoreProof {
+  domain: string
+  platform: string | null
+  tranco: {
+    checked_day: string | null
+    /** false: endereço de plataforma; a posição seria dela, não da loja. */
+    applicable: boolean
+    rank: number | null
+    best_rank: number | null
+    trend: 'subindo' | 'caindo' | 'estavel' | null
+    series: { day: string; rank: number }[]
+  }
+  catalog: {
+    tracked_since: string | null
+    last_day: string | null
+    ok: boolean | null
+    error: string | null
+    products_count: number | null
+    truncated: boolean
+    days_read: number
+    new_count: number
+    price_changes: number
+    restocks: number
+    events: {
+      kind: 'novo' | 'preco' | 'voltou'
+      day: string
+      handle: string
+      title: string | null
+      price: string | number | null
+      prev_price: string | number | null
+    }[]
+  }
 }

@@ -21,7 +21,6 @@ import {
   MERCADOS,
   MIDIAS,
   NICHOS,
-  NIVEIS_RISCO,
   NOVOS_DESDE,
   OFERTAS,
   opcoesDoGrupo,
@@ -591,19 +590,6 @@ export function PainelDeFiltros({
             {CERTEZAS.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
-              </option>
-            ))}
-          </Select>
-        </Campo>
-        <Campo rotulo="Risco de regra até">
-          <Select
-            value={f.max_reg_risk}
-            onChange={(e) => atualizar({ max_reg_risk: e.target.value as FiltrosSensiveis['max_reg_risk'] })}
-          >
-            <option value="">Qualquer</option>
-            {NIVEIS_RISCO.map((n) => (
-              <option key={n.value} value={n.value}>
-                {n.label}
               </option>
             ))}
           </Select>

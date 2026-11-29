@@ -24,8 +24,9 @@ Como casa:
 - a categoria precisa somar `MIN_RAW` (um termo médio, ou dois fracos) para ser escolhida.
 
 Ruído:
-- forte (sempre): catálogo dinâmico (`{{product.`) e link-lixo (`clickbank.com/start`, login,
-  cadastro, área do cliente);
+- forte (sempre): catálogo dinâmico (`{{product.`), link-lixo (`clickbank.com/start`, login,
+  cadastro, área do cliente) e aplicativo (link para loja de apps, link de instalação,
+  plataforma de série ou livro por app, ou título de página da App Store/Google Play);
 - por disputa: categoria de ruído (serviço local, imóveis, finanças/apostas, infoproduto) com
   score >= `NOISE_MIN` e mais forte que a melhor categoria de produto;
 - fraco: página de serviço (Real Estate, Doctor, Medical Service, Education, Financial Service e
@@ -514,6 +515,22 @@ _JUNK_URL = re.compile(
     re.IGNORECASE,
 )
 _CATALOG = re.compile(r"\{\{\s*product\.", re.IGNORECASE)
+# Aplicativo: loja de apps, link de atribuição de instalação e plataformas de série ou livro
+# por app. Não é produto físico para modelar (sempre ruído).
+_APP_URL = re.compile(
+    r"^https?://(?:[a-z0-9-]+\.)*(?:"
+    r"itunes\.apple\.com|apps\.apple\.com|play\.google\.com|onelink\.me|adjust\.com|"
+    r"adapty\.io|appsflyer\.com|app\.link|"
+    r"blinkdrama\.life|hotsdrama\.com|reelshort\.com|mydramawave\.com|dramawavew2a\.com|"
+    r"dramabox\.com|goodnovel\.com|goodshort\.com|buenovela\.com|pocketfm\.com|"
+    r"netshort\.com|walk-fit\.io|betterme-[a-z0-9-]+\.com"
+    r")(?:[/:?#]|$)|/market/(?:goodnovel|buenovela|goodshort|goodreels)/",
+    re.IGNORECASE,
+)
+# Título que a própria loja de apps dá à página ("Nome - App Store", "Nome - Apps on Google Play").
+_APP_TITLE = re.compile(
+    r"[-–|]\s*app store\s*$|[-–|]\s*apps? (?:on|no|en) google play\s*$", re.IGNORECASE
+)
 # Plataformas de venda de infoproduto: link para elas soma `URL_BONUS` à categoria `infoproduto`.
 _INFO_HOSTS = (
     "hotmart.com", "kiwify.com.br", "kiwify.app", "eduzz.com", "monetizze.com.br",
@@ -705,6 +722,11 @@ def is_junk_url(url: str | None) -> bool:
     return bool(url) and bool(_JUNK_URL.search(url.strip()))
 
 
+def is_app_link(url: str | None) -> bool:
+    """Link que leva a um aplicativo (loja de apps, instalação, série ou livro por app)."""
+    return bool(url) and bool(_APP_URL.search(url.strip()))
+
+
 def classify(
     text: str | Iterable[str | None] | None,
     page_categories: Iterable[str] | None = None,
@@ -766,6 +788,8 @@ def classify(
         motivo = "Catálogo dinâmico ({{product.…}}), sem produto definido"
     elif is_junk_url(url):
         motivo = "Link não leva a um produto (login, cadastro ou página genérica)"
+    elif is_app_link(url) or any(_APP_TITLE.search(t.strip()) for t in principais):
+        motivo = "Aplicativo (link para loja de apps ou instalação)"
     else:
         ruido = sorted(
             ((k, v) for k, v in brutos.items() if k in NOISE_CATEGORIES),

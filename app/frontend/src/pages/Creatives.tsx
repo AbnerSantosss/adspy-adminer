@@ -128,11 +128,11 @@ export default function Creatives() {
               <TooltipTrigger asChild>
                 <TabsTrigger
                   value={a.value}
-                  className="group cursor-pointer gap-1.5 rounded-lg border border-border bg-card px-2.5 py-2 shadow-sm hover:border-primary/50 hover:bg-accent data-[state=active]:border-primary/60 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                  className="group cursor-pointer gap-1.5 rounded-lg border border-border bg-card px-2.5 py-2 shadow-sm hover:border-primary/50 hover:bg-accent aria-selected:border-primary/60 aria-selected:bg-primary/10 aria-selected:text-primary aria-selected:shadow-sm"
                 >
                   {a.label}
                   {contagens && typeof contagens[a.value] === 'number' ? (
-                    <span className="text-xs tabular-nums text-muted-foreground group-data-[state=active]:text-primary">
+                    <span className="text-xs tabular-nums text-muted-foreground group-aria-selected:text-primary">
                       {formatNumber(contagens[a.value])}
                     </span>
                   ) : null}

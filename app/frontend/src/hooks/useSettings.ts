@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiJson } from '@/lib/api'
-import type { AiKeyStatus, AiKeyTestResult, AiProviderId, JobQueued, SettingItem } from '@/lib/types'
+import type {
+  AiKeyStatus,
+  AiKeyTestResult,
+  AiModels,
+  AiModelsLoadResult,
+  AiProviderId,
+  JobQueued,
+  SettingItem,
+} from '@/lib/types'
 
 // ------------------------------------------------------------------ chave da IA
 
@@ -45,6 +53,39 @@ export function useDeleteAiKey() {
 export function useTestAiKey() {
   return useMutation({
     mutationFn: (body: AiKeyInput) => apiJson.post<AiKeyTestResult>('/settings/ai-key/test', body),
+  })
+}
+
+/** Lista de modelos guardada para o fornecedor (vazia até a primeira carga). */
+export function useAiModels(provider: AiProviderId) {
+  return useQuery({
+    queryKey: ['ai-models', provider],
+    queryFn: () => api<AiModels>(`/settings/ai-models?provider=${provider}`),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
+/**
+ * Confere a chave no fornecedor, grava (quando veio uma chave) e carrega a lista de modelos.
+ * Sem `key`, usa a chave já gravada. Não gasta créditos.
+ */
+export function useLoadAiModels() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AiKeyInput) =>
+      apiJson.post<AiModelsLoadResult>('/settings/ai-models/load', body),
+    onSuccess: (r) => {
+      const lista: AiModels = {
+        provider: r.provider,
+        model: r.model,
+        fetched_at: r.fetched_at,
+        items: r.items,
+      }
+      qc.setQueryData(['ai-models', r.provider], lista)
+      invalidarChave(qc)
+      qc.invalidateQueries({ queryKey: ['ai-providers'] })
+    },
   })
 }
 

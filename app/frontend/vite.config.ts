@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react()],
+  // data e hora em que a interface foi compilada: aparece no rodapé do menu, ao lado da versão
+  define: { __COMPILADO_EM__: JSON.stringify(new Date().toISOString()) },
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, 'src') },
   },

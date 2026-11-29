@@ -16,9 +16,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from adspy.api.routes._sensitive_query import TREE_NICHES
 from adspy.lexicon import tasks as st
 from adspy.lexicon.classify import (
     DUVIDOSO,
+    LEAD_WORDS,
     LONE_CONCEPT_MAX_CHARS,
     PAGE_ONLY_STRONG,
     SENSIVEL,
@@ -27,6 +29,7 @@ from adspy.lexicon.classify import (
     classify_sensitive,
     merged_cfg,
     niche_support,
+    page_negative_exempt,
 )
 from adspy.lexicon.static import static_lexicon
 from adspy.seeds import lexicon_sensitive as ls
@@ -106,14 +109,15 @@ def test_precisao_geral_na_base_real(amostra):
 
 def test_cobertura_na_base_real_nao_cai(amostra):
     """Precisão não pode vir de largar tudo: os positivos rotulados seguem achados no nicho certo
-    (sensíveis, ou duvidosos que a IA e a revisão resolvem). Medido no N1b: 62% e 83%."""
+    (sensíveis, ou duvidosos que a IA e a revisão resolvem). Medido no N1b: 62% e 83%; depois do
+    N2 (plano v6): 80% e 95%."""
     positivos = [(r, res) for _k, r, res in amostra if r]
     sensivel = sum(res.status == SENSIVEL and res.primary_niche in r for r, res in positivos)
     com_duvida = sum(
         res.status in (SENSIVEL, DUVIDOSO) and res.primary_niche in r for r, res in positivos
     )
-    assert sensivel / len(positivos) >= 0.58
-    assert com_duvida / len(positivos) >= 0.78
+    assert sensivel / len(positivos) >= 0.76
+    assert com_duvida / len(positivos) >= 0.91
 
 
 def test_falsos_positivos_por_nicho(amostra):
@@ -187,6 +191,91 @@ def test_campos_de_catalogo_nao_contam_como_texto_do_anunciante():
 def test_mesmo_conceito_em_varios_idiomas_conta_uma_vez(lex, cfg):
     res = classificar({"ad": "Finasterida, finasteride e finasterid"}, lex, cfg)
     assert niche_support(res.hits)["calvicie"][:2] == (1, 1)
+
+
+# --------------------------------------------------------------------------- regras do N2 (v6)
+
+ENCHE = "Pós-graduação em treinamento de força para personal trainers. "
+
+
+def test_anuncio_longo_que_abre_com_o_problema_e_sensivel(lex, cfg):
+    """Conceito forte na abertura diz do que o anúncio trata; no meio do texto é só menção."""
+    abre = "Emagrecimento de verdade começa aqui. " + ENCHE * 12
+    assert len(abre) >= LONE_CONCEPT_MAX_CHARS
+    res = classificar({"ad": abre}, lex, cfg)
+    assert res.status == SENSIVEL and res.primary_niche == "emagrecimento"
+    forte = next(h for h in res.hits if h.niche == "emagrecimento" and h.kind == "forte")
+    assert 0 <= forte.pos < LEAD_WORDS
+    # o mesmo termo depois da abertura: duvidoso (a esteira que cita "bajar de peso" lá no meio)
+    meio = ENCHE * 6 + "Módulo de emagrecimento incluso. " + ENCHE * 6
+    res = classificar({"ad": meio}, lex, cfg)
+    assert res.status == DUVIDOSO
+    forte = next(h for h in res.hits if h.niche == "emagrecimento" and h.kind == "forte")
+    assert forte.pos >= LEAD_WORDS
+
+
+def test_conceito_forte_no_texto_do_link_sustenta_anuncio_longo(lex, cfg):
+    longo = ENCHE * 12
+    res = classificar({"ad": longo, "link_description": "Programa de emagrecimento"}, lex, cfg)
+    assert res.status == SENSIVEL and res.primary_niche == "emagrecimento"
+
+
+def test_negativo_so_da_pagina_nao_desconta_de_nicho_bem_sustentado(lex, cfg):
+    """Página de loja cita "secador" em algum canto; isso não derruba anúncio de queda de cabelo."""
+    pagina = "Queda de cabelo e calvície têm solução. Leve também o secador."
+    res = classificar({"ad": "Tratamento para queda de cabelo", "landing": pagina}, lex, cfg)
+    assert any(h.kind == "negativo" and h.niche == "calvicie" for h in res.hits)
+    assert res.status == SENSIVEL and res.primary_niche == "calvicie"
+    # negativo no texto do próprio anunciante continua valendo
+    res = classificar({"ad": "Secador para quem tem queda de cabelo", "landing": pagina}, lex, cfg)
+    assert res.status == DUVIDOSO
+
+
+def test_quando_o_negativo_da_pagina_deixa_de_descontar():
+    # anunciante cita um conceito forte do nicho
+    assert page_negative_exempt({"x": (2, 2, True)}, {"x": 1}, 200) == {"x"}
+    # anúncio sem texto próprio: a página decide
+    assert page_negative_exempt({"x": (2, 2, False)}, {}, 10) == {"x"}
+    assert page_negative_exempt({"x": (2, 2, False)}, {}, None) == {"x"}
+    # página com sinal de sobra
+    assert page_negative_exempt({"x": (PAGE_ONLY_STRONG, 3, False)}, {}, 200) == {"x"}
+    # dois fortes só na página, atrás de anúncio com texto próprio: o negativo vale
+    assert page_negative_exempt({"x": (2, 2, False)}, {}, 200) == set()
+    # um forte só não basta
+    assert page_negative_exempt({"x": (1, 3, True)}, {"x": 1}, 200) == set()
+
+
+def test_nicho_com_conceito_forte_passa_na_frente_de_sinais_medios():
+    notas = {"a": 0.9, "b": 0.9}
+    assert _pick(notas, {}, ["a", "b"], {}, fortes={"b": 1}) == "b"
+    # o corpo do anúncio continua mandando
+    assert _pick(notas, {}, ["a", "b"], {"a": 1.0}, fortes={"b": 1}) == "a"
+
+
+def test_contexto_veterinario_nao_e_desempenho_masculino(lex, cfg):
+    texto = "Nutrição animal: suplemento para aumentar testosterona e libido de galos reprodutores"
+    res = classificar({"ad": texto}, lex, cfg)
+    assert any(h.kind == "negativo" and h.niche == "desempenho_masculino" for h in res.hits)
+    assert res.status != SENSIVEL
+
+
+def test_subnicho_pes_e_calcanhar(lex, cfg):
+    res = classificar({"ad": "Palmilha para fascite plantar e esporão de calcâneo"}, lex, cfg)
+    assert res.status == SENSIVEL and res.primary_niche == "dor_articulacoes"
+    assert res.primary_subniche == "pes_calcanhar"
+    assert "pes_calcanhar" in TREE_NICHES["dor_articulacoes"]
+
+
+def test_carro_nao_e_negativo_de_emagrecimento(lex, cfg):
+    """ "No carro", "in the car" e "auto" aparecem em qualquer história longa."""
+    casos = [
+        ("Emagrecimento sem dieta maluca: voltei a caber no banco do carro", "pt"),
+        ("Weight loss program: I cried in the car after seeing the scale", "en"),
+    ]
+    for texto, idioma in casos:
+        res = classificar({"ad": texto}, lex, cfg, lang=idioma)
+        assert not any(h.kind == "negativo" and h.niche == "emagrecimento" for h in res.hits)
+        assert res.status == SENSIVEL and res.primary_niche == "emagrecimento"
 
 
 # --------------------------------------------------------------------------- conceitos da semente

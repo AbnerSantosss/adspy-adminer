@@ -242,7 +242,7 @@ def test_roteamento_manda_a_tarefa_para_outro_fornecedor(db_session):
 
 
 def test_veredito_invalido_vira_validar_e_confianca_em_porcentagem():
-    insumo = {"oportunidade": {"risco_regulatorio": "baixo"}}
+    insumo = {"oportunidade": {}}
     r = oai.validate_output(oai.TASK_VERDICT, {"verdict": "talvez", "confidence": 85,
                                                "br_potential": "Médio"}, insumo)
     assert r["verdict"] == "validar" and r["label"] == "Interessante, mas exige validação"
@@ -253,15 +253,13 @@ def test_veredito_invalido_vira_validar_e_confianca_em_porcentagem():
                           "br_adaptation", "confidence"}
 
 
-def test_risco_regulatorio_alto_nunca_recomenda_modelar():
+def test_risco_regulatorio_nao_rebaixa_o_veredito_da_ia():
+    """O risco saiu da conta: mesmo que venha no insumo, não troca "modelar" por "validar"."""
     insumo = {"oportunidade": {"risco_regulatorio": "alto"}}
     r = oai.validate_output(oai.TASK_VERDICT, VEREDITO, insumo)
-    assert r["verdict"] == "validar" and r["risks"][0] == oai.REG_RISK_ALERT
-    descarte = oai.validate_output(oai.TASK_VERDICT, {**VEREDITO, "verdict": "descartar"},
-                                   insumo)
-    assert descarte["verdict"] == "descartar"
+    assert r["verdict"] == "modelar" and r["risks"] == ["Concorrência no Brasil"]
     resumo = oai.validate_output(oai.TASK_SUMMARY, {"veredito": "modelar"}, insumo)
-    assert resumo["veredito"] == "validar" and oai.REG_RISK_ALERT in resumo["riscos"]
+    assert resumo["veredito"] == "modelar" and resumo["riscos"] == []
 
 
 def test_linguagem_de_garantia_e_suavizada():
@@ -474,9 +472,11 @@ def test_providers_sem_nenhuma_informacao_de_chave(client, db_session):
     assert r.status_code == 200
     d = r.json()
     assert d["active"] == "deepseek" and d["enabled"] is True
-    assert [p["id"] for p in d["items"]] == ["deepseek", "muapi", "openai_compat", "ollama"]
+    assert [p["id"] for p in d["items"]] == [
+        "deepseek", "muapi", "openrouter", "openai_compat", "ollama",
+    ]
     assert "sk-outra-chave-da-tela-1234" not in r.text and CHAVE not in r.text
     assert "1234" not in r.text and "masked" not in r.text and "source" not in r.text
-    ollama = d["items"][3]
+    ollama = d["items"][4]
     assert ollama["local"] is True and ollama["paid"] is False and ollama["needs_key"] is False
     assert {t["id"] for t in d["tasks"]} == set(llm.TASKS)

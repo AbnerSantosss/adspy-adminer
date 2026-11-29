@@ -76,7 +76,8 @@ export interface CreativeFilters {
   maxPriceBrl: number | null
 }
 
-export const PAGE_SIZE = 48
+/** 24 por página: a grade fecha em 2, 3, 4 ou 6 colunas e a página não pesa. */
+export const PAGE_SIZE = 24
 
 export const DEFAULT_FILTERS: CreativeFilters = {
   q: '',
@@ -409,6 +410,8 @@ export function moreFilterCount(f: CreativeFilters): number {
 
 export const EM_ALTA_MAX_DIAS = 14
 export const EM_ALTA_MIN_VARIACOES = 3
+export const ESCALANDO_MIN_DIAS = 7
+export const ESCALANDO_MIN_VARIACOES = 3
 
 type PatchDeAba = Pick<
   CreativeFilters,
@@ -427,6 +430,7 @@ const BASE: PatchDeAba = {
 
 const ABAS: Record<AbaRapida, PatchDeAba> = {
   campeoes: { ...BASE, badge: ['campeao'] },
+  escalando: { ...BASE, growing: true, minAds: ESCALANDO_MIN_VARIACOES, minDays: ESCALANDO_MIN_DIAS },
   em_alta: { ...BASE, growing: true, minAds: EM_ALTA_MIN_VARIACOES, maxDays: EM_ALTA_MAX_DIAS },
   ascensao: { ...BASE, badge: ['ascensao'] },
   validados: { ...BASE, badge: ['validado'] },
@@ -440,6 +444,7 @@ const ABAS: Record<AbaRapida, PatchDeAba> = {
 const ORDEM_DE_TESTE: AbaRapida[] = [
   'agressivas',
   'vsl_agressiva',
+  'escalando',
   'em_alta',
   'campeoes',
   'ascensao',

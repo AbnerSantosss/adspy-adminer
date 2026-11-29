@@ -187,9 +187,12 @@ def test_health_banco_vazio(client):
     ai, paths = d.pop("ai"), d.pop("paths")
     budget, disk = d.pop("budget"), d.pop("disk")
     backup, digest = d.pop("backup"), d.pop("digest")
+    versao = d.pop("version")
+    assert isinstance(versao, str) and versao.count(".") == 2
     assert d == {
         "status": "ok", "db": True, "last_collect_at": None, "last_collect_status": None,
         "collect_paused_until": None, "failing_streak": 0, "pending_jobs": {}, "failed_jobs": {},
+        "running_jobs": {},
         "disk_usage_gb": 0.0, "detail": None, "error_rate_7d": 0.0, "runs_7d": 0,
         "smtp_enabled": False, "alerts": [], "failed_landings": 0,
     }
@@ -294,6 +297,7 @@ def test_health_contagem_de_tarefas_por_fila(client, db_session):
     db_session.commit()
     d = client.get("/api/health").json()
     assert d["pending_jobs"] == {"collect": 1, "media": 2}
+    assert d["running_jobs"] == {"media": 1}
     assert d["failed_jobs"] == {"enrich": 1}
     assert d["status"] == "degraded"
 

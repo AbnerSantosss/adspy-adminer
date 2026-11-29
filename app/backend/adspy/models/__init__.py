@@ -11,6 +11,7 @@ from adspy.models.creatives import (
     Product,
     ProductDailyStat,
 )
+from adspy.models.digital import CreativeDigital
 from adspy.models.modeling import (
     Collection,
     CollectionItem,
@@ -27,6 +28,7 @@ from adspy.models.sensitive import (
     LexiconSuggestion,
     LexiconTerm,
 )
+from adspy.models.store import StoreCatalogItem, StoreSnapshot
 from adspy.models.system import DomainRule, Job, SavedFilter, Setting, TechSignature
 
 __all__ = [
@@ -41,6 +43,7 @@ __all__ = [
     "ConceptMarket",
     "Creative",
     "CreativeAnalysis",
+    "CreativeDigital",
     "CreativeSensitive",
     "CreativeSnapshot",
     "DomainRule",
@@ -59,5 +62,7 @@ __all__ = [
     "ProductDailyStat",
     "SavedFilter",
     "Setting",
+    "StoreCatalogItem",
+    "StoreSnapshot",
     "TechSignature",
 ]

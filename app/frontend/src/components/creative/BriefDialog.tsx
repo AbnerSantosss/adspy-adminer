@@ -16,9 +16,10 @@ import { MyProductFields } from '@/components/myproducts/MyProductFields'
 import { AvisoNaoModelar } from '@/components/sensitive/RoteiroConforme'
 import { useMyProducts } from '@/hooks/useMyProducts'
 import { Skeleton } from '@/components/common/Skeleton'
-import { limparProduto, PRODUTO_VAZIO } from '@/lib/myProducts'
+import { erroDoLinkDaFoto, limparProduto, PRODUTO_VAZIO } from '@/lib/myProducts'
+import { cn } from '@/lib/utils'
 import type { PedidoDeRoteiro } from '@/hooks/useCreativeAi'
-import type { MyProductInput } from '@/lib/types'
+import type { BriefMode, MyProductInput } from '@/lib/types'
 
 interface BriefDialogProps {
   open: boolean
@@ -36,6 +37,34 @@ interface BriefDialogProps {
 
 const NOVO = 'novo'
 
+/** Os dois jeitos de fazer o vídeo: o que muda é a última seção do roteiro. */
+const MODOS: ReadonlyArray<{ valor: BriefMode; rotulo: string; explica: string }> = [
+  {
+    valor: 'gravar',
+    rotulo: 'Vou gravar',
+    explica: 'O roteiro termina com a lista de cenas para você filmar.',
+  },
+  {
+    valor: 'ia',
+    rotulo: 'Vou gerar com IA',
+    explica:
+      'O roteiro termina com um kit: para cada bloco, um prompt de imagem e um de vídeo para colar no gerador. Nenhum vídeo é gerado aqui.',
+  },
+]
+
+/** O que falta no produto para o kit de vídeo com IA sair completo (não impede o pedido). */
+function avisoDoKit(aparencia: string | null | undefined, foto: string | null | undefined): string | null {
+  const semAparencia = !(aparencia ?? '').trim()
+  const semFoto = !(foto ?? '').trim()
+  if (semAparencia && semFoto)
+    return 'Falta dizer como é o produto e informar o link da foto. Sem isso, o kit sai com “[preencher: como é o produto]” no lugar da aparência.'
+  if (semAparencia)
+    return 'Falta dizer como é o produto. Sem isso, o kit sai com “[preencher: como é o produto]” no lugar da aparência.'
+  if (semFoto)
+    return 'Falta o link da foto. Os prompts pedem a foto real como referência: tenha a foto em mãos na hora de gerar.'
+  return null
+}
+
 /** "Modelar para o meu produto": escolhe um produto salvo ou preenche um novo e pede o roteiro à IA. */
 export function BriefDialog({
   open,
@@ -50,6 +79,7 @@ export function BriefDialog({
   const [escolha, setEscolha] = useState<string>(NOVO)
   const [form, setForm] = useState<MyProductInput>(PRODUTO_VAZIO)
   const [salvar, setSalvar] = useState(false)
+  const [modo, setModo] = useState<BriefMode>('gravar')
 
   const lista = produtos ?? []
   // Sem produto salvo, só resta o formulário.
@@ -58,12 +88,19 @@ export function BriefDialog({
 
   const limpo = limparProduto(form)
   const nomeFaltando = !usandoSalvo && limpo.name === ''
+  const linkInvalido = !usandoSalvo && erroDoLinkDaFoto(limpo.image_url) !== null
   const bloqueio = motivoIaBloqueada ?? (!temAnatomia ? 'Analise o criativo antes de modelar. A análise fica na aba Anatomia.' : null)
+
+  const modoAtual = MODOS.find((m) => m.valor === modo) ?? MODOS[0]
+  const faltaNoKit =
+    modo === 'ia' && !linkInvalido
+      ? avisoDoKit(salvo ? salvo.appearance : limpo.appearance, salvo ? salvo.image_url : limpo.image_url)
+      : null
 
   async function confirmar() {
     const pedido: PedidoDeRoteiro = usandoSalvo
-      ? { my_product_id: Number(escolha) }
-      : { my_product: limpo, save: salvar }
+      ? { my_product_id: Number(escolha), mode: modo }
+      : { my_product: limpo, save: salvar, mode: modo }
     const ok = await onConfirm(pedido)
     if (ok) {
       onOpenChange(false)
@@ -110,6 +147,36 @@ export function BriefDialog({
             ) : null}
 
             <div className="grid gap-4">
+              <div className="grid gap-1.5">
+                <span id="brief-modo-rotulo" className="text-sm font-medium">
+                  Como o vídeo vai ser feito?
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="brief-modo-rotulo"
+                  aria-describedby="brief-modo-explica"
+                  className="inline-flex w-fit max-w-full rounded-md bg-muted p-0.5"
+                >
+                  {MODOS.map((m) => (
+                    <button
+                      key={m.valor}
+                      type="button"
+                      aria-pressed={modo === m.valor}
+                      onClick={() => setModo(m.valor)}
+                      className={cn(
+                        'rounded px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        modo === m.valor ? 'bg-background shadow' : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {m.rotulo}
+                    </button>
+                  ))}
+                </div>
+                <p id="brief-modo-explica" className="text-xs text-muted-foreground">
+                  {modoAtual.explica}
+                </p>
+              </div>
+
               {carregandoProdutos ? (
                 <div className="grid gap-1.5" role="status" aria-label="Carregando os seus produtos…">
                   <Skeleton className="h-4 w-28" />
@@ -145,6 +212,7 @@ export function BriefDialog({
                       ['Preço', salvo.price],
                       ['Prova', salvo.proof],
                       ['Observações', salvo.notes],
+                      ['Como é', salvo.appearance],
                     ] as const
                   ).map(([rotulo, valor]) =>
                     valor ? (
@@ -154,6 +222,21 @@ export function BriefDialog({
                       </div>
                     ) : null,
                   )}
+                  {salvo.image_url ? (
+                    <div className="flex gap-2">
+                      <dt className="w-24 shrink-0 text-muted-foreground">Foto</dt>
+                      <dd className="min-w-0">
+                        <a
+                          href={salvo.image_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium underline underline-offset-2"
+                        >
+                          Abrir a foto
+                        </a>
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
               ) : (
                 <>
@@ -164,18 +247,33 @@ export function BriefDialog({
                   </label>
                 </>
               )}
+
+              {faltaNoKit ? (
+                <p role="status" className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                  {faltaNoKit}{' '}
+                  {salvo ? (
+                    <Link to="/config" className="font-medium underline" onClick={() => onOpenChange(false)}>
+                      Completar em Configurações
+                    </Link>
+                  ) : null}
+                </p>
+              ) : null}
             </div>
 
             <DialogFooter>
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
-              <Button onClick={confirmar} disabled={enfileirando || nomeFaltando || !!bloqueio}>
+              <Button onClick={confirmar} disabled={enfileirando || nomeFaltando || linkInvalido || !!bloqueio}>
                 <Sparkle weight="duotone" />
                 {enfileirando ? 'Enviando…' : 'Gerar roteiro'}
               </Button>
             </DialogFooter>
-            {nomeFaltando ? <p className="-mt-2 text-right text-xs text-muted-foreground">Dê um nome ao produto para continuar.</p> : null}
+            {nomeFaltando ? (
+              <p className="-mt-2 text-right text-xs text-muted-foreground">Dê um nome ao produto para continuar.</p>
+            ) : linkInvalido ? (
+              <p className="-mt-2 text-right text-xs text-muted-foreground">Corrija o link da foto para continuar.</p>
+            ) : null}
           </>
         )}
       </DialogContent>

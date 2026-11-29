@@ -6,6 +6,10 @@ Junta dois sinais em uma nota de 0 a 100 (ver `[[aba-para-modelar]]` na wiki):
 - **dá para modelar** (até 40 pontos): formato, vídeo arquivado, transcrição, anatomia da IA,
   página de venda lida, preço e funil conhecidos, texto do anúncio.
 
+Cada cartão leva o **veredito** (`adspy.modeling.verdict`): dá para modelar, com cuidado ou não
+modelar. A lista mostra todo tipo de anúncio, com o selo do veredito em cada cartão; nada fica
+escondido. `verdict=pode|cuidado|nao` filtra por nível; vazio ou `todos` não filtra.
+
 Entra só criativo ativo, qualificado e não marcado como "não é campeão". Quando vários criativos
 apontam para o mesmo produto, fica o de maior nota (um por produto), para a lista não repetir a
 mesma oferta dez vezes.
@@ -30,7 +34,16 @@ from adspy.api.routes._shared import (
 )
 from adspy.api.routes.creatives import _card_data, _card_select
 from adspy.db import get_db
-from adspy.models import Creative, CreativeAnalysis, LandingPage, Page
+from adspy.modeling.verdict import LEVELS, level_sql, verdicts_for
+from adspy.models import (
+    Creative,
+    CreativeAnalysis,
+    CreativeSensitive,
+    LandingPage,
+    Page,
+    Product,
+)
+from adspy.schemas.creatives import ModelingVerdict
 from adspy.schemas.modelable import ModelableCard, ModelableList, ModelingBreakdown
 
 router = APIRouter(tags=["para modelar"])
@@ -85,10 +98,25 @@ def _modeling_points_sql():
         ),
         else_=0,
     )
-    texto = case(
-        (func.length(func.coalesce(Creative.body_text, "")) >= MIN_TEXTO, PESO_TEXTO), else_=0
-    )
+    texto = case((_long_text_sql(), PESO_TEXTO), else_=0)
     return formato + video + transcricao + anatomia + pagina + preco + funil + texto
+
+
+def _long_text_sql():
+    """Texto do anúncio com `MIN_TEXTO` letras ou mais.
+
+    Contar letras (`length`) obriga o banco a abrir o texto inteiro de cada anúncio, e isso sozinho
+    custava mais que todo o resto da consulta. O tamanho em bytes sai do cabeçalho, sem abrir o
+    texto, e resolve quase todos os casos: uma letra em UTF-8 ocupa de 1 a 4 bytes, então menos de
+    `MIN_TEXTO` bytes nunca chega e `4 × MIN_TEXTO` bytes ou mais sempre chega. Só a faixa do meio
+    conta as letras. O resultado é o mesmo de `len(body_text) >= MIN_TEXTO` em `_breakdown`."""
+    corpo = func.coalesce(Creative.body_text, "")
+    octetos = func.octet_length(corpo)
+    return case(
+        (octetos < MIN_TEXTO, False),
+        (octetos >= 4 * MIN_TEXTO, True),
+        else_=func.length(corpo) >= MIN_TEXTO,
+    )
 
 
 def _ready_condition():
@@ -168,12 +196,17 @@ def _conditions(
     q: str | None,
     min_days: int,
     ready: bool,
+    verdict: str | None = None,
 ) -> list:
+    """`verdict`: `pode|cuidado|nao` fica só com o nível; None ou `todos` não filtra (a lista
+    mostra todo tipo de anúncio; o "não modelar" aparece com o selo)."""
     conds = [
         Creative.is_active.is_(True),
         Creative.qualified.is_(True),
         Creative.not_champion.is_(False),
     ]
+    if verdict in LEVELS:
+        conds.append(level_sql() == verdict)
     paises = market_codes(country)
     if paises:
         conds.append(country_condition(Creative.countries, paises))
@@ -194,13 +227,29 @@ def _conditions(
     return conds
 
 
+def _joined(stmt):
+    """As tabelas que as condições e a nota usam. O veredito entra aqui, antes de escolher o
+    melhor de cada produto: se o melhor é "não modelar", o seguinte assume o lugar."""
+    return (
+        stmt.select_from(Creative)
+        .join(Page, Page.id == Creative.page_id)
+        .outerjoin(LandingPage, LandingPage.id == Creative.landing_page_id)
+        .outerjoin(CreativeAnalysis, CreativeAnalysis.creative_id == Creative.id)
+        .outerjoin(Product, Product.id == Creative.product_id)
+        .outerjoin(CreativeSensitive, CreativeSensitive.creative_id == Creative.id)
+    )
+
+
 def _ranked(conds: list, min_score: int):
-    """Subconsulta: id, nota e posição dentro do produto (1 = melhor do produto)."""
+    """Subconsulta: id, nota e posição dentro do produto (1 = melhor do produto). Leva também o
+    que a ordenação usa (`score`, `start_date`), para a página ser cortada aqui dentro."""
     nota = cast(func.round(_sale_points_sql() + _modeling_points_sql()), Integer)
-    base = (
+    base = _joined(
         select(
             Creative.id.label("id"),
             nota.label("nota"),
+            Creative.score.label("score"),
+            Creative.start_date.label("start_date"),
             CreativeAnalysis.transcript.is_not(None).label("has_transcript"),
             CreativeAnalysis.anatomy.is_not(None).label("has_anatomy"),
             func.row_number()
@@ -210,32 +259,24 @@ def _ranked(conds: list, min_score: int):
             )
             .label("rn"),
         )
-        .select_from(Creative)
-        .join(Page, Page.id == Creative.page_id)
-        .outerjoin(LandingPage, LandingPage.id == Creative.landing_page_id)
-        .outerjoin(CreativeAnalysis, CreativeAnalysis.creative_id == Creative.id)
-        .where(*conds)
-    ).subquery("ranqueados")
+    ).where(*conds).subquery("ranqueados")
     melhores = select(base).where(base.c.rn == 1)
     if min_score > 0:
         melhores = melhores.where(base.c.nota >= min_score)
     return melhores.subquery("melhores")
 
 
-def _order_by(sort: str, melhores):
+def _order_by(sort: str, m):
+    """Ordem da lista, só com colunas de `m` (a subconsulta de `_ranked` ou a página dela)."""
     match sort:
         case "score":
-            return (Creative.score.desc(), melhores.c.nota.desc(), Creative.id.desc())
+            return (m.c.score.desc(), m.c.nota.desc(), m.c.id.desc())
         case "newest":
-            return (
-                Creative.start_date.desc().nulls_last(), melhores.c.nota.desc(), Creative.id.desc()
-            )
+            return (m.c.start_date.desc().nulls_last(), m.c.nota.desc(), m.c.id.desc())
         case "days":
-            return (
-                Creative.start_date.asc().nulls_last(), melhores.c.nota.desc(), Creative.id.desc()
-            )
+            return (m.c.start_date.asc().nulls_last(), m.c.nota.desc(), m.c.id.desc())
         case _:
-            return (melhores.c.nota.desc(), Creative.score.desc(), Creative.id.desc())
+            return (m.c.nota.desc(), m.c.score.desc(), m.c.id.desc())
 
 
 @router.get("/modelable", response_model=ModelableList)
@@ -247,16 +288,20 @@ def list_modelable(
     min_days: int = Query(0, ge=0, description="Dias mínimos no ar"),
     min_score: int = Query(0, ge=0, le=100, description="Nota de modelagem mínima"),
     ready: bool = Query(False, description="Só os prontos agora (vídeo arquivado e transcrito)"),
+    verdict: Literal["pode", "cuidado", "nao", "todos"] | None = Query(
+        None, description="Veredito de modelagem; vazio ou 'todos' = mostra tudo"
+    ),
     sort: Literal["modeling", "score", "newest", "days"] = "modeling",
     page: int = Query(1, ge=1),
     page_size: int = Query(24, ge=1, le=100),
     db: Session = Depends(get_db),
 ) -> ModelableList:
     hoje = today()
-    conds = _conditions(
-        country=country or [], offer_type=offer_type, format=format or [], q=q,
-        min_days=min_days, ready=ready,
-    )
+    filtros = {
+        "country": country or [], "offer_type": offer_type, "format": format or [], "q": q,
+        "min_days": min_days, "ready": ready,
+    }
+    conds = _conditions(**filtros, verdict=verdict)
     melhores = _ranked(conds, min_score)
     total = db.execute(select(func.count()).select_from(melhores)).scalar_one()
     if ready:
@@ -265,21 +310,33 @@ def list_modelable(
         prontos = _ranked([*conds, _ready_condition()], min_score)
         ready_total = db.execute(select(func.count()).select_from(prontos)).scalar_one()
 
-    rows = db.execute(
-        _card_select()
-        .join(melhores, melhores.c.id == Creative.id)
-        .add_columns(melhores.c.has_transcript, melhores.c.has_anatomy)
+    # corta a página antes de montar os cartões: as tabelas do cartão entram só para os
+    # `page_size` anúncios da página, não para a lista inteira
+    pagina = (
+        select(melhores)
         .order_by(*_order_by(sort, melhores))
         .offset((page - 1) * page_size)
         .limit(page_size)
+        .subquery("pagina")
+    )
+    rows = db.execute(
+        _card_select()
+        .join(pagina, pagina.c.id == Creative.id)
+        .add_columns(pagina.c.has_transcript, pagina.c.has_anatomy)
+        .order_by(*_order_by(sort, pagina))
     ).all()
 
+    blocked_hidden = 0  # nada fica escondido: o "não modelar" aparece com o selo
+
+    vereditos = verdicts_for(db, [row[0].id for row in rows])
     items: list[ModelableCard] = []
     for row in rows:
         creative, _page, _product, landing, _thumb, has_transcript, has_anatomy = row
         nota, detalhe = _breakdown(creative, landing, bool(has_transcript), bool(has_anatomy))
         dados = _card_data(row[:5], hoje)
         dados["has_analysis"] = bool(has_anatomy)
+        v = vereditos.get(creative.id)
+        dados["verdict"] = ModelingVerdict(**v) if v else None
         items.append(
             ModelableCard(
                 **dados,
@@ -290,5 +347,6 @@ def list_modelable(
             )
         )
     return ModelableList(
-        items=items, total=total, ready_total=ready_total, page=page, page_size=page_size
+        items=items, total=total, ready_total=ready_total, blocked_hidden=blocked_hidden,
+        page=page, page_size=page_size,
     )

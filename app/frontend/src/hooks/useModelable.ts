@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, qs } from '@/lib/api'
-import type { ModelableList, ModelableSortKey } from '@/lib/types'
+import type { ModelableList, ModelableSortKey, ModelableVerdictFilter } from '@/lib/types'
 
 export const MODELABLE_PAGE_SIZE = 24
 
@@ -13,6 +13,8 @@ export interface ModelableParams {
   minDays?: number
   minScore?: number
   ready?: boolean
+  /** Vazio = esconde os "não modelar". */
+  verdict?: ModelableVerdictFilter
   sort?: ModelableSortKey
   page?: number
 }
@@ -27,6 +29,7 @@ export function useModelable(p: ModelableParams) {
     min_days: p.minDays || undefined,
     min_score: p.minScore || undefined,
     ready: p.ready ? 'true' : undefined,
+    verdict: p.verdict || undefined,
     sort: p.sort ?? 'modeling',
     page: p.page ?? 1,
     page_size: MODELABLE_PAGE_SIZE,

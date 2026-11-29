@@ -18,7 +18,6 @@ import {
   OFERTAS,
   porcentoDaCerteza,
   PUBLICOS,
-  ROTULO_NIVEL,
   rotuloCampo,
   rotuloChaveDaDimensao,
   rotuloConceito,
@@ -140,12 +139,10 @@ export function DetalhesDaClassificacao({ v, className }: { v: ClassificacaoVist
           </Linha>
         ) : null}
 
-        <Linha rotulo="Risco">
-          {v.reg_risk ? (
-            <span className="mr-1 text-sm">{ROTULO_NIVEL[v.reg_risk].replace(/^r/, 'R')}</span>
-          ) : (
-            <span className="mr-1 text-sm text-muted-foreground">Sem bandeira de risco</span>
-          )}
+        <Linha rotulo="Bandeiras">
+          {v.risk_flags.length === 0 ? (
+            <span className="mr-1 text-sm text-muted-foreground">Nenhuma bandeira</span>
+          ) : null}
           <BandeirasDeRisco flags={v.risk_flags} max={12} />
         </Linha>
 

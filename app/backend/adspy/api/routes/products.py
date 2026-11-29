@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
+from adspy.api.routes._opportunity import live_pricing
 from adspy.api.routes._shared import (
     country_condition,
     enqueue_manual,
@@ -25,11 +26,13 @@ from adspy.models import (
     Creative,
     LandingPage,
     MediaAsset,
+    MyProduct,
     Page,
     Product,
     ProductDailyStat,
 )
 from adspy.schemas.keywords import JobQueued
+from adspy.schemas.modeling import clean_image_url
 from adspy.schemas.products import (
     BrazilMatch,
     BrazilMatchIn,
@@ -41,6 +44,7 @@ from adspy.schemas.products import (
     ProductPatch,
     TopCreative,
 )
+from adspy.scoring.opportunity_tasks import score_product_ids
 from adspy.scoring.product import band_of
 from adspy.seeds.data import NICHES
 
@@ -393,9 +397,51 @@ def _brazil_match_of(p: Product) -> BrazilMatch | None:
     return BrazilMatch(**dados)
 
 
+def _brl(valor: float) -> str:
+    return "R$ " + f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _recalcular(db: Session, p: Product) -> None:
+    """Conta de preço e nota de oportunidade com os dados de agora (produto oculto não tem nota)."""
+    db.flush()
+    if p.hidden:
+        p.pricing = live_pricing(db, p)
+    else:
+        score_product_ids(db, [p.id])
+
+
+def _meu_produto_da_ficha(db: Session, p: Product, ficha: dict, anterior_id: int | None) -> int:
+    """Cria o "Meu produto" da ficha, ou atualiza o que já foi criado por ela."""
+    venda = (p.pricing_input or {}).get("sale_price_brl")
+    partes = [f"Fornecedor: {ficha['url']}"]
+    if ficha.get("supplier_cost_brl") is not None:
+        partes.append(f"Custo por unidade: {_brl(ficha['supplier_cost_brl'])}")
+    dados = {
+        "price": _brl(float(venda)) if venda else None,
+        "image_url": ficha.get("image_url"),
+        "notes": ". ".join(partes) + ".",
+    }
+    dados = {k: v for k, v in dados.items() if v is not None}
+    nome = ficha.get("title") or " ".join((p.title or "").split()) or "Produto sem nome"
+    row = db.get(MyProduct, anterior_id) if anterior_id else None
+    if row is None:
+        row = MyProduct(name=nome, data=dados)
+        db.add(row)
+    else:
+        row.name = nome
+        row.data = {**(row.data or {}), **dados}
+    db.flush()
+    return row.id
+
+
 @router.put("/products/{product_id}/brazil-match", response_model=BrazilMatch)
 def save_brazil_match(product_id: int, body: BrazilMatchIn, db: Session = Depends(get_db)):
-    """Guarda o produto parecido no Brasil que o usuário escolheu (link, título, preço em R$)."""
+    """Guarda a ficha do fornecedor: link, preço, vendidos, nota, foto e custo por unidade.
+
+    Num salvar só: grava o semelhante no Brasil, leva o custo para a precificação, cria o
+    "Meu produto" quando pedido e recalcula a conta e a nota. Os números são os que o usuário
+    digitou; o app não confere na loja.
+    """
     url = body.url.strip()
     if not url.startswith(("http://", "https://")):
         raise HTTPException(
@@ -403,15 +449,41 @@ def save_brazil_match(product_id: int, body: BrazilMatchIn, db: Session = Depend
         )
     if body.price_brl is not None and body.price_brl < 0:
         raise HTTPException(status_code=422, detail="O preço em reais não pode ser negativo.")
+    if body.supplier_cost_brl is not None and body.supplier_cost_brl < 0:
+        raise HTTPException(status_code=422, detail="O custo por unidade não pode ser negativo.")
+    if body.sold_count is not None and body.sold_count < 0:
+        raise HTTPException(
+            status_code=422, detail="A quantidade de vendidos não pode ser negativa."
+        )
+    if body.rating is not None and not 0 <= body.rating <= 5:
+        raise HTTPException(status_code=422, detail="A nota da loja vai de 0 a 5.")
+    try:
+        foto = clean_image_url(body.image_url)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422, detail="O link da foto precisa começar com http:// ou https://."
+        ) from exc
     p = _get_product(db, product_id)
-    p.brazil_match = {
+    anterior = p.brazil_match if isinstance(p.brazil_match, dict) else {}
+    ficha = {
         "url": url,
         "title": " ".join((body.title or "").split()) or None,
         "price_brl": body.price_brl,
         "note": (body.note or "").strip() or None,
+        "sold_count": body.sold_count,
+        "rating": body.rating,
+        "image_url": foto,
+        "supplier_cost_brl": body.supplier_cost_brl,
+        "my_product_id": anterior.get("my_product_id"),
         "saved_at": datetime.now(UTC).isoformat(),
     }
+    if body.supplier_cost_brl is not None:
+        p.pricing_input = {**(p.pricing_input or {}), "supplier_cost_brl": body.supplier_cost_brl}
+    if body.create_my_product:
+        ficha["my_product_id"] = _meu_produto_da_ficha(db, p, ficha, ficha["my_product_id"])
+    p.brazil_match = ficha
     p.updated_at = func.now()
+    _recalcular(db, p)
     db.commit()
     db.refresh(p)
     return _brazil_match_of(p)
@@ -419,10 +491,12 @@ def save_brazil_match(product_id: int, body: BrazilMatchIn, db: Session = Depend
 
 @router.delete("/products/{product_id}/brazil-match", status_code=204)
 def clear_brazil_match(product_id: int, db: Session = Depends(get_db)):
-    """Esquece o produto parecido no Brasil."""
+    """Esquece a ficha do fornecedor. O custo já levado para a precificação e o "Meu produto"
+    criado ficam como estão."""
     p = _get_product(db, product_id)
     p.brazil_match = None
     p.updated_at = func.now()
+    _recalcular(db, p)
     db.commit()
     return None
 

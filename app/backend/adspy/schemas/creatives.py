@@ -38,6 +38,14 @@ class Funnel(BaseModel):
     cloaker_suspect: bool = False
 
 
+class ModelingVerdict(BaseModel):
+    """Veredito de modelagem do cartão (`adspy.modeling.verdict`)."""
+
+    level: str  # pode | cuidado | nao
+    label: str
+    reasons: list[str] = []
+
+
 class CreativeCard(BaseModel):
     """Item da grade de criativos (`GET /creatives`)."""
 
@@ -90,6 +98,8 @@ class CreativeCard(BaseModel):
     opportunity: float | None = None
     price_brl: float | None = None
     evidence_level: str | None = None  # comprovada | sinal
+    # dá para modelar, com cuidado ou não modelar; None = a rota não calculou
+    verdict: ModelingVerdict | None = None
 
 
 class CreativeList(BaseModel):

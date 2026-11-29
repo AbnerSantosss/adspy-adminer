@@ -1,4 +1,5 @@
 import { Input, Textarea } from '@/components/ui/input'
+import { erroDoLinkDaFoto } from '@/lib/myProducts'
 import type { MyProductInput } from '@/lib/types'
 
 interface MyProductFieldsProps {
@@ -8,10 +9,14 @@ interface MyProductFieldsProps {
   idPrefix: string
 }
 
-/** Os seis campos que descrevem o produto do usuário. Usado no diálogo de roteiro e em Configurações. */
+/**
+ * Os campos que descrevem o produto do usuário. Usado no diálogo de roteiro e em Configurações.
+ * Quem usa confere o link da foto com `erroDoLinkDaFoto` antes de enviar.
+ */
 export function MyProductFields({ value, onChange, idPrefix }: MyProductFieldsProps) {
   const set = (campo: keyof MyProductInput, v: string) => onChange({ ...value, [campo]: v })
   const campo = (id: string) => `${idPrefix}-${id}`
+  const erroDoLink = erroDoLinkDaFoto(value.image_url)
   return (
     <div className="grid gap-3">
       <div className="grid gap-1.5">
@@ -82,6 +87,46 @@ export function MyProductFields({ value, onChange, idPrefix }: MyProductFieldsPr
           rows={2}
           placeholder="Tom de voz, o que não pode ser dito, diferenciais…"
         />
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor={campo('aparencia')} className="text-sm font-medium">
+          Como é o produto
+        </label>
+        <Textarea
+          id={campo('aparencia')}
+          value={value.appearance ?? ''}
+          onChange={(e) => set('appearance', e.target.value)}
+          rows={2}
+          placeholder="Ex.: escova azul com cabo branco, caixa kraft com o logo em preto"
+          aria-describedby={campo('aparencia-ajuda')}
+        />
+        <p id={campo('aparencia-ajuda')} className="text-xs text-muted-foreground">
+          Cor, formato, embalagem e rótulo. Entra nos prompts quando o vídeo for gerado com IA.
+        </p>
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor={campo('foto')} className="text-sm font-medium">
+          Link da foto do produto
+        </label>
+        <Input
+          id={campo('foto')}
+          type="url"
+          inputMode="url"
+          value={value.image_url ?? ''}
+          onChange={(e) => set('image_url', e.target.value)}
+          placeholder="https://…"
+          aria-invalid={!!erroDoLink}
+          aria-describedby={campo('foto-ajuda')}
+        />
+        {erroDoLink ? (
+          <p id={campo('foto-ajuda')} role="alert" className="text-xs text-danger">
+            {erroDoLink}
+          </p>
+        ) : (
+          <p id={campo('foto-ajuda')} className="text-xs text-muted-foreground">
+            Foto real, de frente e bem iluminada. É a referência que você envia ao gerador de vídeo.
+          </p>
+        )}
       </div>
     </div>
   )

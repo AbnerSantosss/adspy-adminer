@@ -3,12 +3,18 @@
 Tudo puro (sem banco): quem chama junta os sinais e grava o resultado.
 
 `compute(signals, weights) -> dict`:
-- cada fator vira um número de 0 a 1 (`factor`); dado ausente vale 0,5 e sai `estimated: True`;
-- `points = peso × fator`; `score = 100 × Σ points ÷ Σ pesos` (0 a 100; com os pesos padrão,
-  que somam 100, é a soma direta dos pontos);
-- `delta = peso × (fator − 0,5)` na mesma escala: quanto o fator puxou a nota para cima ou para
-  baixo a partir da base 50. A soma dos deltas é `score − 50`;
-- `confidence = Σ pesos com dado real ÷ Σ pesos`;
+- cada fator vira um número de 0 a 1 (`factor`); dado ausente sai `estimated: True` e não
+  entra na média (plano v6, E7);
+- a média é só dos fatores com dado real: `média = 100 × Σ(peso × fator) ÷ R`, com `R` = soma
+  dos pesos reais. Para a nota com pouco dado não disparar, a distância até 50 encolhe pela
+  raiz da confiança: `score = 50 + (média − 50) × √(R ÷ T)`, com `T` = soma de todos os pesos.
+  Sem dado real nenhum, a nota é 50;
+- `delta = peso × (fator − 0,5) × 100 ÷ √(R × T)` para fator real e 0 para estimado: quanto o
+  fator puxou a nota a partir da base 50. A soma dos deltas é `score − 50`;
+- `points = peso × 50 ÷ T + delta`; a soma dos pontos é a nota;
+- fator com peso 0 não entra na conta nem na lista (hoje: recorrência, que media a coleta e
+  não o anúncio);
+- `confidence = R ÷ T`;
 - `ups` / `downs`: os 3 fatores reais que mais subiram / baixaram a nota, com `explain` em
   português simples ("No ar há 42 dias", "Só 1 anunciante: pouca validação");
 - `evidence_level`: `comprovada` só com evidência externa (`brazil_match.sold_count` ou
@@ -18,10 +24,13 @@ Sinais (`signals`, todos opcionais; None = ausente):
 `longevity_days`, `variations`, `recurrence_days` (dias vistos ativo nos últimos 14),
 `growth_pct` (crescimento real em 7 dias, %), `similar` (cópias do criativo: tamanho do maior
 grupo de mídia menos 1), `advertisers` (anunciantes distintos), `markets` (países), `br_fit` (0-1),
-`cpa_max` (R$), `saturation` (0-1), `reg_risk` (`baixo|medio|alto`), `brazil_match` (dict) e
-`eu_reach` (soma do alcance publicado na UE).
+`cpa_max` (R$), `saturation` (0-1), `brazil_match` (dict) e `eu_reach` (soma do alcance
+publicado na UE). O risco regulatório não entra na nota (pedido do usuário, 24/11/2026):
+`reg_risk(...)` continua existindo só como dado gravado.
 
 Auxiliares puras: `br_fit(...)`, `saturation(...)`, `reg_risk(...)` e `evidence_level(...)`.
+`br_barriers(...)` (plano v6, E4) lista as barreiras para vender no Brasil (Anatel, Inmetro):
+sinal à parte, gravado em `inputs`, que não entra na nota nem no risco.
 """
 
 from __future__ import annotations
@@ -36,8 +45,8 @@ NEUTRAL = 0.5
 TOP_N = 3
 
 DEFAULT_WEIGHTS: dict[str, float] = {
-    "longevity": 14, "variations": 10, "recurrence": 10, "growth": 8, "similar": 8,
-    "advertisers": 12, "markets": 5, "br_fit": 15, "margin": 8, "saturation": 5, "reg_risk": 5,
+    "longevity": 18, "variations": 13, "recurrence": 0, "growth": 8, "similar": 8,
+    "advertisers": 15, "markets": 5, "br_fit": 15, "margin": 8, "saturation": 5,
 }
 LABELS: dict[str, str] = {
     "longevity": "Tempo no ar",
@@ -50,7 +59,6 @@ LABELS: dict[str, str] = {
     "br_fit": "Adequação ao Brasil",
     "margin": "Margem viável",
     "saturation": "Saturação no Brasil",
-    "reg_risk": "Risco regulatório",
 }
 # fator -> chave do sinal em `signals`
 SIGNAL_OF: dict[str, str] = {
@@ -64,9 +72,8 @@ SIGNAL_OF: dict[str, str] = {
     "br_fit": "br_fit",
     "margin": "cpa_max",
     "saturation": "saturation",
-    "reg_risk": "reg_risk",
 }
-RISK_FACTOR = {"baixo": 1.0, "medio": 0.5, "alto": 0.0}
+LONGEVITY_REF_DAYS = 180  # tempo no ar que já vale fator 1
 RISK_LEVELS = ("baixo", "medio", "alto")
 MARGIN_REF_BRL = 60.0  # CPA máximo que já vale fator 1
 ADVERTISERS_PEAK = 8  # acima disso a concorrência pesa (sino, pico entre 3 e 8 páginas)
@@ -111,13 +118,11 @@ def advertisers_factor(n: float) -> float:
 
 def factor_of(key: str, value: Any) -> float | None:
     """Fator 0-1 de um sinal; None se o sinal está ausente ou inválido."""
-    if key == "reg_risk":
-        return RISK_FACTOR.get(value) if isinstance(value, str) else None
     v = _num(value)
     if v is None:
         return None
     if key == "longevity":
-        return _clip(math.log1p(max(v, 0)) / math.log(91))
+        return _clip(math.log1p(max(v, 0)) / math.log(LONGEVITY_REF_DAYS + 1))
     if key == "variations":
         return _clip(math.log1p(max(v, 0)) / math.log(31))
     if key == "recurrence":
@@ -153,7 +158,6 @@ def explain_of(key: str, value: Any, factor: float | None) -> str:
             "br_fit": "Adequação ao Brasil não calculada",
             "margin": "Sem preço: margem desconhecida",
             "saturation": "Saturação no Brasil desconhecida",
-            "reg_risk": "Risco regulatório não avaliado",
         }.get(key, "Dado ausente")
     v = _num(value)
     if key == "longevity":
@@ -208,12 +212,6 @@ def explain_of(key: str, value: Any, factor: float | None) -> str:
         if factor <= 0.35:
             return "Mercado saturado no Brasil"
         return "Saturação média no Brasil"
-    if key == "reg_risk":
-        return {
-            "baixo": "Risco regulatório baixo",
-            "medio": "Risco regulatório médio: alegação de suplemento",
-            "alto": "Risco regulatório alto: princípio ativo de remédio",
-        }[value]
     return ""
 
 
@@ -238,33 +236,36 @@ def compute(signals: Mapping[str, Any], weights: Mapping[str, Any] | None = None
     for chave, padrao in DEFAULT_WEIGHTS.items():
         bruto = _num((weights or {}).get(chave, padrao))
         pesos[chave] = max(bruto, 0.0) if bruto is not None else float(padrao)
+    pesos = {chave: peso for chave, peso in pesos.items() if peso > 0}
     total = sum(pesos.values())
-    escala = 100.0 / total if total > 0 else 0.0
+    lidos = {chave: factor_of(chave, signals.get(SIGNAL_OF[chave])) for chave in pesos}
+    real = sum(peso for chave, peso in pesos.items() if lidos[chave] is not None)
+    # cada ponto de fator acima ou abaixo de 0,5 vale `peso × escala` pontos de nota
+    escala = 100.0 / math.sqrt(real * total) if real > 0 else 0.0
+    base = NEUTRAL * 100.0 / total if total > 0 else 0.0
 
     fatores: list[dict] = []
-    real = 0.0
-    soma = 0.0
+    desvio = 0.0
     for chave, peso in pesos.items():
         valor = signals.get(SIGNAL_OF[chave])
-        fator = factor_of(chave, valor)
+        fator = lidos[chave]
         estimado = fator is None
         usado = NEUTRAL if estimado else fator
-        if not estimado:
-            real += peso
-        soma += peso * usado
+        delta = peso * (usado - NEUTRAL) * escala
+        desvio += delta
         fatores.append({
             "key": chave,
             "label": LABELS[chave],
             "weight": peso,
             "value": valor if not isinstance(valor, float) else round(valor, 3),
             "factor": round(usado, 3),
-            "points": round(peso * usado * escala, 2),
-            "delta": round(peso * (usado - NEUTRAL) * escala, 2),
+            "points": round(peso * base + delta, 2),
+            "delta": round(delta, 2),
             "estimated": estimado,
             "explain": explain_of(chave, valor, fator),
         })
 
-    score = round(soma * escala, 1) if total > 0 else NEUTRAL * 100
+    score = round(NEUTRAL * 100 + desvio, 1)
     reais = [f for f in fatores if not f["estimated"]]
     ups = sorted((f for f in reais if f["delta"] > 0), key=lambda f: -f["delta"])[:TOP_N]
     downs = sorted((f for f in reais if f["delta"] < 0), key=lambda f: f["delta"])[:TOP_N]
@@ -424,3 +425,107 @@ def risk_at_most(level: str | None, maximo: str) -> bool:
     """`level` é no máximo `maximo` na ordem baixo < medio < alto (None conta como baixo)."""
     nivel = RISK_LEVELS.index(level) if level in RISK_LEVELS else 0
     return nivel <= RISK_LEVELS.index(maximo)
+
+
+# ------------------------------------------------------------------ barreiras para vender no Brasil
+
+# Plano v6, E4. Produto que precisa de homologação da Anatel ou de selo do Inmetro para ser vendido
+# aqui. É só aviso: aparece na tela, não muda a nota e não tira o produto de nenhuma lista.
+# Fontes conferidas em 23/11/2026:
+# - Anatel: Resolução 715/2019 (homologação obrigatória para vender produto de telecomunicação) e
+#   Ato 14448/2017 (radiação restrita: Wi-Fi, Bluetooth).
+# - Inmetro: Portaria 302/2021 (brinquedo para menores de 14 anos, selo obrigatório) e Portaria
+#   148/2022 (eletrodoméstico e similar ligado na tomada, certificação compulsória).
+BR_BARRIERS: tuple[dict[str, Any], ...] = (
+    {
+        "key": "anatel",
+        "body": "Anatel",
+        "label": "Precisa de homologação da Anatel",
+        "reason": (
+            "Aparelho com Bluetooth, Wi-Fi ou rádio só pode ser vendido no Brasil com homologação "
+            "da Anatel (Resolução 715/2019). Peça ao fornecedor o número da homologação."
+        ),
+        "terms": [
+            "bluetooth", "wifi", "wi fi", "smartwatch*", "smart watch*", "earbud*", "drone*",
+            "walkie talkie*", "radio comunicador*", "transmissor*", "fm transmitter*",
+            "gps tracker*", "rastreador gps", "airtag*", "air tag*", "homologacao anatel",
+            "camera de seguranca*", "cameras de seguranca*", "camara de seguridad*",
+            "camaras de seguridad*", "security camera*", "baba eletronica*", "baby monitor*",
+        ],
+    },
+    {
+        "key": "inmetro_brinquedo",
+        "body": "Inmetro",
+        "label": "Brinquedo: precisa do selo do Inmetro",
+        "reason": (
+            "Brinquedo para menores de 14 anos só pode ser vendido com o selo do Inmetro "
+            "(Portaria 302/2021). Confira se o fornecedor já tem o selo."
+        ),
+        "terms": [
+            "brinquedo", "brinquedos", "juguete", "juguetes", "toy", "toys", "pelucia*",
+            "boneca", "bonecas", "massinha de modelar", "slime", "squishy", "squishies",
+        ],
+    },
+    {
+        "key": "inmetro_eletro",
+        "body": "Inmetro",
+        "label": "Eletrodoméstico: precisa de certificação do Inmetro",
+        "reason": (
+            "Eletrodoméstico ligado na tomada precisa de certificação do Inmetro (Portaria "
+            "148/2022). Aparelho só a pilha ou com USB pode ficar fora: confira com o fornecedor."
+        ),
+        "terms": [
+            "eletrodomestico*", "electrodomestico*", "air fryer*", "airfryer*", "fritadeira*",
+            "freidora*", "frediora*", "liquidificador*", "licuadora*", "blender*", "batedeira*",
+            "cafeteira*", "cafetera*", "coffee maker*", "chaleira eletrica*",
+            "secador de cabelo*", "secadora de pelo*", "hair dryer*", "chapinha*",
+            "prancha alisadora*", "escova secadora*", "plancha de pelo*", "hair straightener*",
+            "flat iron*", "ventilador*", "aspirador*", "aspiradora*", "vacuum cleaner*",
+            "processador de alimentos", "sanduicheira*", "panela eletrica*", "rice cooker*",
+            "ferro de passar*", "umidificador*", "humidificador*", "humidifier*", "aquecedor*",
+            "space heater*",
+        ],
+    },
+)
+# trechos que parecem barreira e não são (tirados do texto antes de procurar)
+_NOT_BARRIER = term_regex([
+    "sex toy*", "adult toy*", "brinquedo* adulto*", "brinquedo* sexua*", "brinquedo* eroti*",
+    "juguete* sexua*", "juguete* adulto*", "dog toy*", "cat toy*", "pet toy*", "chew toy*",
+    "brinquedo* para cachorro*", "brinquedo* para cao*", "brinquedo* para caes*",
+    "brinquedo* para gato*", "brinquedo* para pet*", "brinquedo* pet", "juguete* para perro*",
+    "juguete* para gato*", "juguete* para mascota*",
+])
+_BARRIER_REGEX = [(b, term_regex(b["terms"])) for b in BR_BARRIERS]
+# o que não é produto físico não passa por Anatel nem Inmetro
+NO_BARRIER_CATEGORIES = frozenset({"infoproduto", "servico_local", "imoveis", "financas_apostas"})
+
+
+def br_barriers(
+    titles: str | Iterable[str | None] | None, category: str | None = None
+) -> list[dict[str, Any]]:
+    """Barreiras para vender no Brasil (Anatel e Inmetro), cada uma com os termos que pesaram.
+
+    `titles`: nome do produto, título da loja e títulos dos anúncios. O texto longo do anúncio
+    fica de fora de propósito: ele fala de tudo (receita com liquidificador, chá "melhor que
+    coffee maker") e enchia a lista de falso alarme. Brinquedo de pet e de adulto não conta como
+    brinquedo infantil; brinquedo de pet nem é procurado na categoria pet. Lista vazia: nenhuma.
+    """
+    if category in NO_BARRIER_CATEGORIES:
+        return []
+    if isinstance(titles, str) or titles is None:
+        norm = normalize(titles or "")
+    else:
+        norm = normalize(" | ".join(t for t in titles if t))
+    if _NOT_BARRIER is not None:
+        norm = _NOT_BARRIER.sub(" ", norm)
+    out = []
+    for b, regex in _BARRIER_REGEX:
+        if regex is None:
+            continue
+        if b["key"] == "inmetro_brinquedo" and category == "pet":
+            continue
+        termos = sorted({m.group(0) for m in regex.finditer(norm)})
+        if termos:
+            dados = {k: b[k] for k in ("key", "body", "label", "reason")}
+            out.append({**dados, "terms": termos})
+    return out

@@ -3,14 +3,20 @@
 Contrato usado por `analyze.py`, `brief.py`, `opportunity_ai.py` e pelas rotas:
 
 - **Fornecedores** (`adspy.modeling.providers`): `deepseek` (API da DeepSeek), `muapi`
-  (muapi.ai, DeepSeek V4 no formato "envia e consulta"), `openai_compat` (qualquer serviço
-  compatível com a OpenAI: endereço + chave + modelo) e `ollama` (local, sem chave, custo 0).
+  (muapi.ai, vários modelos no formato "envia e consulta"), `openrouter` (OpenRouter, centenas de
+  modelos no formato da OpenAI), `openai_compat` (qualquer serviço compatível com a OpenAI:
+  endereço + chave + modelo) e `ollama` (local, sem chave, custo 0).
+- **Lista de modelos** (plano v6, E0): o botão "carregar modelos" da tela busca o catálogo do
+  fornecedor (`providers/catalog.py`) e grava em `ai_model_catalog_<fornecedor>` (lista rica, só
+  para a tela) e em `ai_model_ids` (só os nomes, dos fornecedores que não aceitam modelo
+  digitado). `ai_model_ids` é lido junto com o resto para o worker aceitar o modelo escolhido.
 - **Configurações no banco** (tabela `settings`, gravadas pela tela): `ai_provider` (ativo),
   `ai_model` (`{fornecedor: modelo}`), `ai_base_url` (`{fornecedor: endereço}`, só compatível e
   Ollama), uma chave por fornecedor (`ai_api_key` para a DeepSeek, `ai_api_key_muapi`,
-  `ai_api_key_openai_compat`; o Ollama não usa), `ai_on` (interruptor; sem a linha, ligado),
-  `ai_monthly_cap_usd` e `ai_routing` (`{tarefa: "padrao" | fornecedor}`). Sem escolha na tela,
-  valem `LLM_PROVIDER`, `LLM_MODEL`, `MUAPI_MODEL`, `DEEPSEEK_API_KEY` e `MUAPI_API_KEY` do `.env`.
+  `ai_api_key_openrouter`, `ai_api_key_openai_compat`; o Ollama não usa), `ai_on` (interruptor;
+  sem a linha, ligado), `ai_monthly_cap_usd` e `ai_routing` (`{tarefa: "padrao" | fornecedor}`).
+  Sem escolha na tela, valem `LLM_PROVIDER`, `LLM_MODEL`, `MUAPI_MODEL`, `DEEPSEEK_API_KEY` e
+  `MUAPI_API_KEY` do `.env`.
 - `is_enabled()`: interruptor ligado e o fornecedor tem o que precisa (chave e endereço).
   `check_available(session, task=...)` e `status(session)` leem o banco e guardam tudo em memória
   para as chamadas sem sessão (`complete`, cliente).
@@ -47,7 +53,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from adspy.config import settings
-from adspy.jobs.scheduler import get_setting
+from adspy.jobs.scheduler import get_setting, set_setting
 from adspy.modeling.providers import SPECS, ChatProvider, ProviderSpec
 from adspy.modeling.providers.base import (  # noqa: F401 - reexportados (nomes antigos)
     PRICE_INPUT_PER_M,
@@ -99,6 +105,10 @@ BASE_URL_SETTING = "ai_base_url"  # endereço por fornecedor: {"ollama": "http:/
 ENABLED_SETTING = "ai_on"
 CAP_SETTING = "ai_monthly_cap_usd"
 ROUTING_SETTING = "ai_routing"  # {tarefa: "padrao" | fornecedor}
+# nomes dos modelos carregados pelo botão da tela, por fornecedor: {"muapi": ["gpt-5-mini", ...]}
+CATALOG_IDS_SETTING = "ai_model_ids"
+CATALOG_SETTING_PREFIX = "ai_model_catalog_"  # + fornecedor: {"fetched_at": ..., "items": [...]}
+CATALOG_MAX_ITEMS = 1500
 API_KEY_SETTING = SPECS["deepseek"].key_setting or "ai_api_key"  # chave da DeepSeek (nome mantido)
 MUAPI_API_KEY_SETTING = SPECS["muapi"].key_setting or "ai_api_key_muapi"
 COMPAT_API_KEY_SETTING = SPECS["openai_compat"].key_setting or "ai_api_key_openai_compat"
@@ -109,13 +119,14 @@ TASKS: dict[str, str] = {
     "translate_adapt": "Tradução e adaptação para o Brasil",
     "opportunity_verdict": "Veredito da oportunidade",
     "executive_summary": "Resumo executivo do produto",
+    "vision": "O que aparece no vídeo",
 }
 ROUTE_DEFAULT = "padrao"
 
 # número fixo da trava de transação (`pg_advisory_xact_lock`) do teto de gasto com IA
 BUDGET_LOCK_KEY = 7_340_001
 
-Messages = list[dict[str, str]]
+Messages = list[dict[str, Any]]
 Provider = ProviderSpec  # nome antigo
 PROVIDERS: dict[str, ProviderSpec] = SPECS
 DEFAULT_PROVIDER = "deepseek"
@@ -169,6 +180,7 @@ _db_keys: dict[str, str] = {}
 _db_base_urls: dict[str, str] = {}
 _db_enabled: bool = True
 _db_routing: dict[str, str] = {}
+_db_catalog_ids: dict[str, frozenset[str]] = {}
 
 
 def provider_ids() -> list[str]:
@@ -185,11 +197,22 @@ def _str_dict(value: Any) -> dict[str, str]:
     return {p: v for p, v in value.items() if p in PROVIDERS and isinstance(v, str)}
 
 
+def _catalog_ids(value: Any) -> dict[str, frozenset[str]]:
+    """`ai_model_ids` do banco, só com fornecedor conhecido e nome de modelo bem formado."""
+    if not isinstance(value, dict):
+        return {}
+    return {
+        pid: frozenset(m for m in nomes if isinstance(m, str) and valid_model_name(m))
+        for pid, nomes in value.items()
+        if pid in PROVIDERS and isinstance(nomes, list)
+    }
+
+
 def _settings_keys() -> list[str]:
     chaves = [p.key_setting for p in PROVIDERS.values() if p.key_setting]
     return [
         PROVIDER_SETTING, MODEL_SETTING, BASE_URL_SETTING, ENABLED_SETTING, ROUTING_SETTING,
-        *chaves,
+        CATALOG_IDS_SETTING, *chaves,
     ]
 
 
@@ -200,6 +223,7 @@ def refresh_db_key(session: Session) -> str:
     houver).
     """
     global _db_provider, _db_models, _db_keys, _db_base_urls, _db_enabled, _db_routing
+    global _db_catalog_ids
     linhas = dict(
         session.execute(
             select(Setting.key, Setting.value).where(Setting.key.in_(_settings_keys()))
@@ -228,18 +252,21 @@ def refresh_db_key(session: Session) -> str:
         {t: r for t, r in rotas.items() if t in TASKS and isinstance(r, str)}
         if isinstance(rotas, dict) else {}
     )
+    _db_catalog_ids = _catalog_ids(linhas.get(CATALOG_IDS_SETTING))
     return _db_keys.get(active_provider(), "")
 
 
 def forget_db_key() -> None:
     """Esquece o que foi lido do banco (testes e remoção pela tela)."""
     global _db_provider, _db_models, _db_keys, _db_base_urls, _db_enabled, _db_routing
+    global _db_catalog_ids
     _db_provider = ""
     _db_models = {}
     _db_keys = {}
     _db_base_urls = {}
     _db_enabled = True
     _db_routing = {}
+    _db_catalog_ids = {}
 
 
 def active_provider(session: Session | None = None) -> str:
@@ -259,7 +286,7 @@ def _env_key(provider: str) -> str:
     elif provider == "deepseek":
         env = settings.deepseek_api_key
     else:
-        return ""  # compatível e Ollama: só pela tela
+        return ""  # OpenRouter, compatível e Ollama: só pela tela
     return env.strip() if looks_like_api_key(env) else ""
 
 
@@ -325,11 +352,50 @@ def available_models(provider: str | None = None) -> list[str]:
 
 
 def model_allowed(provider: str, model: str) -> bool:
-    """Modelo aceito para o fornecedor: da lista, ou digitado quando o fornecedor permite."""
+    """Modelo aceito: da lista fixa, do catálogo carregado pela tela, ou digitado se permitido."""
     model = model.strip()
-    if model in available_models(provider):
+    if model in available_models(provider) or model in _db_catalog_ids.get(provider, ()):
         return True
     return PROVIDERS[provider].free_model and valid_model_name(model)
+
+
+def catalog_setting(provider: str) -> str:
+    return CATALOG_SETTING_PREFIX + provider
+
+
+def save_catalog(
+    session: Session, provider: str, items: list[dict[str, Any]], now: datetime | None = None
+) -> dict[str, Any]:
+    """Grava a lista de modelos carregada do fornecedor e devolve o que ficou gravado.
+
+    Nomes fora do formato aceito (`valid_model_name`) ficam de fora. Para fornecedor que não
+    aceita modelo digitado, os nomes também vão para `ai_model_ids`, que todo processo lê.
+    Quem chama faz o commit e o `refresh_db_key`.
+    """
+    limpos = [
+        i for i in items if isinstance(i, dict) and valid_model_name(str(i.get("id") or ""))
+    ][:CATALOG_MAX_ITEMS]
+    gravado = {
+        "fetched_at": (now or datetime.now(UTC)).isoformat(timespec="seconds"),
+        "items": limpos,
+    }
+    set_setting(session, catalog_setting(provider), gravado)
+    if not PROVIDERS[provider].free_model:
+        nomes = get_setting(session, CATALOG_IDS_SETTING, {}) or {}
+        nomes = dict(nomes) if isinstance(nomes, dict) else {}
+        nomes[provider] = [i["id"] for i in limpos]
+        set_setting(session, CATALOG_IDS_SETTING, nomes)
+    return gravado
+
+
+def load_catalog(session: Session, provider: str) -> dict[str, Any]:
+    """Lista de modelos gravada para o fornecedor: `{"fetched_at": str | None, "items": [...]}`."""
+    valor = get_setting(session, catalog_setting(provider), None)
+    if not isinstance(valor, dict) or not isinstance(valor.get("items"), list):
+        return {"fetched_at": None, "items": []}
+    itens = [i for i in valor["items"] if isinstance(i, dict) and isinstance(i.get("id"), str)]
+    quando = valor.get("fetched_at")
+    return {"fetched_at": quando if isinstance(quando, str) else None, "items": itens}
 
 
 def model_name(session: Session | None = None, provider: str | None = None) -> str:
@@ -469,6 +535,11 @@ def check_available(
     motivo = disabled_message(provider, task)
     if motivo:
         raise LLMDisabledError(motivo)
+    if task == "vision" and "vision" not in PROVIDERS[provider].capabilities:
+        raise LLMDisabledError(
+            f"{PROVIDERS[provider].label} não lê imagem. Em Configurações → Inteligência "
+            "artificial, escolha para “O que aparece no vídeo” um fornecedor que leia."
+        )
     if PROVIDERS[provider].local:
         return  # IA local não custa nada
     session.execute(text("SELECT pg_advisory_lock(:k)"), {"k": BUDGET_LOCK_KEY})
@@ -523,7 +594,9 @@ def check_key(
     modelos = client.models.list()
     nomes = [getattr(m, "id", "") for m in getattr(modelos, "data", []) or []]
     modelo = (model or "").strip() or model_name(provider=provider)
-    disponivel = modelo in nomes if nomes else True
+    # a conferência do muapi só devolve os modelos fixos: vale também a lista carregada pela tela
+    carregados = _db_catalog_ids.get(provider, ())
+    disponivel = (modelo in nomes or modelo in carregados) if nomes else True
     return {
         "ok": True,
         "models": nomes,

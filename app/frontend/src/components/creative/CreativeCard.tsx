@@ -18,7 +18,10 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { CreativeMenu, FavoriteButton } from './CreativeActions'
 import { CreativeThumb } from './CreativeThumb'
 import { ScoreBar } from './ScoreBar'
+import { SeloVeredito } from './SeloVeredito'
 import { useArchiveVideo } from '@/hooks/useArchiveVideo'
+import { useAdvertiserSheet } from '@/lib/advertiserSheet'
+import { textoDeCrescimento } from '@/lib/crescimento'
 import { countryName, formatCompact, formatDayMonth, formatMoney, formatNumber, SEM_DADO } from '@/lib/format'
 import { nomeDaCategoria } from '@/lib/categories'
 import { infoDaBanda } from '@/lib/products'
@@ -38,10 +41,6 @@ const PROPORCAO_DA_MINIATURA = 'aspect-[4/4.1]'
  */
 const DESENHO_SOB_DEMANDA = '[content-visibility:auto] [contain-intrinsic-size:auto_620px]'
 
-function plural(n: number, um: string, varios: string) {
-  return `${n} ${n === 1 ? um : varios}`
-}
-
 /** Domínio de um endereço, sem o www. null se o endereço não for válido. */
 function dominioDe(url: string | null | undefined): string | null {
   if (!url) return null
@@ -50,15 +49,6 @@ function dominioDe(url: string | null | undefined): string | null {
   } catch {
     return null
   }
-}
-
-/** Crescimento medido entre duas coletas. null = ainda não há duas fotos para comparar. */
-function textoDeCrescimento(c: CreativeListItem): string | null {
-  if (typeof c.growth_7d_pct === 'number' && c.growth_7d_pct > 0)
-    return `+${Math.round(c.growth_7d_pct)}% de variações em 7 dias`
-  if (typeof c.growth_72h_delta === 'number' && c.growth_72h_delta > 0)
-    return `+${plural(c.growth_72h_delta, 'variação', 'variações')} em 72 horas`
-  return null
 }
 
 /** Um número-chave: valor em destaque e o nome embaixo. Sem valor, um traço com a explicação. */
@@ -197,7 +187,9 @@ function CreativeCardBase({
   const dominio = dominioDe(c.landing_url) ?? produto?.domain ?? null
   const variosPrecos = !!c.price_note
   const selecionavel = !!(onToggleSelect || onToggleSelectId)
-  const nomeDaPagina = c.page?.name ?? 'Página desconhecida'
+  const pagina = c.page
+  const nomeDaPagina = pagina?.name ?? 'Página desconhecida'
+  const abrirAnunciante = useAdvertiserSheet()
   const etiquetas = etiquetasDoFunil(c.funnel, produto?.checkout)
   const ehVideo = (c.display_format ?? '').toLowerCase() === 'video' || c.has_video === true
   const temperatura =
@@ -216,6 +208,9 @@ function CreativeCardBase({
   const temProduto = temperatura !== null || !!preco
   const categoria = nomeDaCategoria(c.category)
   const oportunidade = typeof c.opportunity === 'number' ? c.opportunity : null
+  // Nas grades comuns só o alerta aparece ("com cuidado" e "não modelar"); quem passa um pé
+  // próprio (Para modelar, nichos sensíveis) mostra o veredito lá, nos três níveis.
+  const vereditoNoCartao = !footer && !!c.verdict && c.verdict.level !== 'pode'
 
   return (
     <div
@@ -293,9 +288,25 @@ function CreativeCardBase({
               title={c.is_active ? 'Anúncio ativo' : 'Anúncio pausado'}
               aria-hidden="true"
             />
-            <span className="truncate" title={nomeDaPagina}>
-              {nomeDaPagina}
-            </span>
+            {pagina ? (
+              // Fica dentro do link do cartão, por isso o clique não deixa o link navegar.
+              <button
+                type="button"
+                title={`Ver mais anúncios de ${nomeDaPagina}`}
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  abrirAnunciante({ id: pagina.id, name: pagina.name })
+                }}
+                className="min-w-0 truncate rounded-sm text-left underline-offset-2 transition-colors duration-rapida ease-saida hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {nomeDaPagina}
+              </button>
+            ) : (
+              <span className="truncate" title={nomeDaPagina}>
+                {nomeDaPagina}
+              </span>
+            )}
             <span className="sr-only">{c.is_active ? '(anúncio ativo)' : '(anúncio pausado)'}</span>
           </p>
           {produto?.title ? (
@@ -362,8 +373,9 @@ function CreativeCardBase({
             </p>
           ) : null}
 
-          {categoria || oportunidade !== null ? (
+          {categoria || oportunidade !== null || vereditoNoCartao ? (
             <p className="flex min-w-0 flex-wrap items-center gap-1">
+              {vereditoNoCartao ? <SeloVeredito veredito={c.verdict} /> : null}
               <OpportunityChip value={oportunidade} />
               <CategoryTag label={categoria} />
             </p>
@@ -443,7 +455,7 @@ function CreativeCardBase({
       ) : null}
       <div className="creative-card-actions absolute right-2 top-3 flex items-center">
         <FavoriteButton id={c.id} favorite={c.favorite} />
-        <CreativeMenu id={c.id} notChampion={!!c.not_champion} />
+        <CreativeMenu id={c.id} notChampion={!!c.not_champion} page={pagina} />
       </div>
     </div>
   )

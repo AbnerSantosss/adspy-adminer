@@ -32,7 +32,7 @@ GROUPS: list[tuple[str, str]] = [
 BADGE_OPTIONS = ("teste", "validado", "ascensao", "campeao")
 # roteamento da IA por tarefa: "padrao" (fornecedor ativo) ou um fornecedor de
 # `adspy.modeling.providers.SPECS` (um teste confere que as listas batem)
-AI_ROUTE_OPTIONS = ("padrao", "deepseek", "muapi", "openai_compat", "ollama")
+AI_ROUTE_OPTIONS = ("padrao", "deepseek", "muapi", "openrouter", "openai_compat", "ollama")
 AI_TASK_LABELS: tuple[tuple[str, str], ...] = (
     ("anatomy", "anatomia do anúncio"),
     ("translate_adapt", "tradução e adaptação"),
@@ -45,7 +45,11 @@ TIME_KEYS = frozenset({"digest_time", "backup_time"})
 _SLUG_RE = re.compile(r"^[a-z0-9_]+$")
 # listas de países (códigos de `adspy.markets`, em maiúsculas) em vez de lista de nomes
 COUNTRY_LIST_KEYS = frozenset(
-    {"sensitive_countries", "sensitive_collect.floor_by_niche_countries"}
+    {
+        "sensitive_countries",
+        "sensitive_collect.floor_by_niche_countries",
+        "sensitive_collect.focus_countries",
+    }
 )
 
 
@@ -103,10 +107,11 @@ FX_CURRENCIES: tuple[tuple[str, str], ...] = (
 # pesos do Opportunity Score: (chave, nome curto, explicação)
 _OPP_WEIGHTS: tuple[tuple[str, str, str], ...] = (
     ("longevity", "tempo no ar",
-     "Quanto mais tempo os anúncios do produto estão no ar, mais pontos."),
+     "Quanto mais tempo os anúncios do produto estão no ar, mais pontos (conta até 180 dias)."),
     ("variations", "variações", "Quantos anúncios iguais estão ativos ao mesmo tempo."),
     ("recurrence", "recorrência",
-     "Em quantos dos últimos 14 dias o produto apareceu na coleta."),
+     "Em quantos dos últimos 14 dias o produto apareceu na coleta. Vem desligado (peso 0): "
+     "mede a coleta, não o anúncio."),
     ("growth", "crescimento", "Se o número de anúncios do produto está subindo na semana."),
     ("similar", "criativos semelhantes",
      "Quantas vezes a mesma imagem ou vídeo aparece em anúncios diferentes."),
@@ -119,8 +124,6 @@ _OPP_WEIGHTS: tuple[tuple[str, str, str], ...] = (
      "Quanto sobra para pagar anúncio por venda (CPA máximo) depois dos custos."),
     ("saturation", "saturação (menos é melhor)",
      "Quanto o produto já está batido no Brasil. Produto saturado perde pontos."),
-    ("reg_risk", "risco regulatório (menos é melhor)",
-     "Remédio ou promessa de saúde que a ANVISA ou a Meta podem barrar perde pontos."),
 )
 
 
@@ -271,7 +274,7 @@ SETTINGS_META: list[SettingMeta] = [
         for chave, nome, texto in _OPP_WEIGHTS
     ),
     _n("opportunity_thresholds.model_min", "Nota mínima para Modelar",
-       "Produto com Opportunity Score a partir deste valor (e risco e margem aceitáveis) "
+       "Produto com Opportunity Score a partir deste valor (e margem aceitável) "
        "recebe o veredito Modelar.", "oportunidade", "pontos", 0, 100),
     _n("opportunity_thresholds.validate_min", "Nota mínima para Validar",
        "Entre esta nota e a de Modelar, o veredito é Validar (testar pequeno antes). Abaixo, "
@@ -317,6 +320,12 @@ SETTINGS_META: list[SettingMeta] = [
         "sensitive_collect.floor_by_niche_countries", "Países com piso por nicho",
         "Em cada um destes países, todo nicho sensível tem pelo menos uma coleta garantida por "
         "ciclo. Use os códigos de país separados por vírgula (ex.: BR, US).",
+        "sensiveis", "list",
+    ),
+    SettingMeta(
+        "sensitive_collect.focus_countries", "Países em foco",
+        "Países que recebem mais coletas dentro da fatia do seu grupo: três coletas para cada "
+        "uma dos outros países. Use os códigos separados por vírgula (ex.: US, FR).",
         "sensiveis", "list",
     ),
     SettingMeta(

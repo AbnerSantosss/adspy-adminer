@@ -1,12 +1,22 @@
 import { useState } from 'react'
-import { ArrowsClockwise, Eye, EyeSlash, FloppyDisk, Key, PlugsConnected, Trash } from '@phosphor-icons/react'
+import {
+  ArrowsClockwise,
+  Eye,
+  EyeSlash,
+  FloppyDisk,
+  Key,
+  ListMagnifyingGlass,
+  PlugsConnected,
+  Trash,
+} from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { AiModelPicker } from '@/components/settings/AiModelPicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { useSaveAiProviderConfig } from '@/hooks/useAiConfig'
-import { useDeleteAiKey, useSaveAiKey, useTestAiKey } from '@/hooks/useSettings'
+import { useAiModels, useDeleteAiKey, useLoadAiModels, useSaveAiKey, useTestAiKey } from '@/hooks/useSettings'
 import { ApiError } from '@/lib/api'
 import { AnimatePresence, CheckPop, m, useDuracoes, useRecibo } from '@/lib/motion'
 import type { AiKeyStatus, AiProvider, AiProviderId } from '@/lib/types'
@@ -37,6 +47,7 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
   const remover = useDeleteAiKey()
   const testar = useTestAiKey()
   const configurar = useSaveAiProviderConfig()
+  const carregar = useLoadAiModels()
   const duracoes = useDuracoes()
   // Recibo (check curto) ao lado dos botões que continuam na tela depois de salvar.
   const modeloSalvo = useRecibo()
@@ -56,7 +67,12 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
   const modelo = modeloDigitado ?? fornecedor?.model ?? ''
   const endereco = enderecoDigitado ?? fornecedor?.base_url ?? ''
 
-  const ocupado = salvar.isPending || remover.isPending || testar.isPending || configurar.isPending
+  // Lista de modelos carregada do fornecedor (vazia até o primeiro "carregar modelos").
+  const catalogo = useAiModels(ativo).data
+  const temCatalogo = (catalogo?.items.length ?? 0) > 0
+
+  const ocupado =
+    salvar.isPending || remover.isPending || testar.isPending || configurar.isPending || carregar.isPending
   const digitada = chave.trim()
   const campoChaveAberto = usaChave && (!temChave || trocandoChave)
   const modelos = fornecedor?.models ?? []
@@ -119,6 +135,18 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
       else toast.warning(r.message)
     } catch (err) {
       toast.error(mensagem(err, 'Não consegui testar a conexão.'))
+    }
+  }
+
+  /** Confere a chave (a digitada ou a gravada), grava se for nova e traz a lista de modelos. */
+  async function aoCarregar() {
+    try {
+      const r = await carregar.mutateAsync({ key: digitada, provider: ativo })
+      if (r.key_saved) limparChave()
+      if (r.loaded) toast.success(r.message)
+      else toast.warning(r.message)
+    } catch (err) {
+      toast.error(mensagem(err, 'Não consegui carregar os modelos.'))
     }
   }
 
@@ -232,6 +260,10 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
             </Button>
             <CheckPop show={modeloSalvo.ativo} label="Modelo salvo" className="self-center" />
           </div>
+        ) : temCatalogo ? (
+          <p id="ai-modelo" className="font-mono font-medium">
+            {fornecedor?.model ?? '—'}
+          </p>
         ) : modelos.length > 1 ? (
           <Select
             id="ai-modelo"
@@ -251,11 +283,23 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
             {fornecedor?.model ?? '—'}
           </p>
         )}
-        {fornecedor?.free_model ? (
+        {temCatalogo && catalogo ? (
+          <AiModelPicker
+            lista={catalogo}
+            emUso={fornecedor?.model ?? ''}
+            ocupado={ocupado}
+            onEscolher={(id) => void aoSalvarModelo(id)}
+          />
+        ) : (
           <p className="text-xs text-muted-foreground">
-            Escolha uma sugestão ou digite o nome exato do modelo, como aparece no site do fornecedor.
+            {fornecedor?.free_model
+              ? 'Escolha uma sugestão ou digite o nome exato do modelo, como aparece no site do fornecedor. '
+              : ''}
+            {usaChave && !temChave
+              ? 'Para ver todos os modelos deste fornecedor, cole a chave abaixo e clique em "Adicionar chave e carregar modelos".'
+              : 'Para ver todos os modelos deste fornecedor, clique em "Carregar modelos" abaixo.'}
           </p>
-        ) : null}
+        )}
       </div>
 
       {/* Endereço (compatível com OpenAI e Ollama) */}
@@ -336,7 +380,7 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
                     className="pr-10"
                     autoFocus={trocandoChave}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') void aoSalvarChave()
+                      if (e.key === 'Enter' && digitada && !ocupado) void aoCarregar()
                       if (e.key === 'Escape' && trocandoChave) limparChave()
                     }}
                   />
@@ -349,9 +393,24 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
                     {mostrar ? <EyeSlash weight="duotone" className="size-4" /> : <Eye weight="duotone" className="size-4" />}
                   </button>
                 </div>
-                <Button onClick={aoSalvarChave} loading={salvar.isPending} disabled={!digitada || ocupado}>
+                <Button
+                  onClick={aoCarregar}
+                  loading={carregar.isPending}
+                  disabled={!digitada || ocupado}
+                  title="Confere a chave no fornecedor, grava e traz a lista de modelos. Não gasta saldo."
+                >
+                  <ListMagnifyingGlass weight="duotone" />
+                  {carregar.isPending ? 'Conferindo a chave…' : 'Adicionar chave e carregar modelos'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={aoSalvarChave}
+                  loading={salvar.isPending}
+                  disabled={!digitada || ocupado}
+                  title="Grava a chave sem conferir no fornecedor"
+                >
                   <FloppyDisk weight="duotone" />
-                  {salvar.isPending ? 'Salvando…' : 'Salvar chave'}
+                  {salvar.isPending ? 'Salvando…' : 'Só salvar'}
                 </Button>
                 {trocandoChave ? (
                   <Button variant="ghost" onClick={limparChave} disabled={ocupado}>
@@ -371,6 +430,18 @@ export function AiKeyForm({ data }: { data: AiKeyStatus }) {
       )}
 
       <div className="flex flex-wrap gap-2">
+        {(!usaChave || temChave) && !digitada ? (
+          <Button
+            variant="outline"
+            onClick={aoCarregar}
+            loading={carregar.isPending}
+            disabled={ocupado}
+            title="Busca a lista de modelos do fornecedor. Não gasta saldo."
+          >
+            <ListMagnifyingGlass weight="duotone" />
+            {carregar.isPending ? 'Carregando…' : temCatalogo ? 'Atualizar lista de modelos' : 'Carregar modelos'}
+          </Button>
+        ) : null}
         <Button
           variant="outline"
           onClick={aoTestar}

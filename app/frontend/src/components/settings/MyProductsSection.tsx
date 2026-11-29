@@ -22,7 +22,7 @@ import {
   useUpdateMyProduct,
 } from '@/hooks/useMyProducts'
 import { ApiError } from '@/lib/api'
-import { limparProduto, PRODUTO_VAZIO, produtoParaFormulario } from '@/lib/myProducts'
+import { erroDoLinkDaFoto, limparProduto, PRODUTO_VAZIO, produtoParaFormulario } from '@/lib/myProducts'
 import type { MyProduct, MyProductInput } from '@/lib/types'
 import { SkeletonList } from '@/components/common/Skeleton'
 
@@ -45,6 +45,7 @@ export function MyProductsSection() {
   const lista = data ?? []
   const limpo = limparProduto(form)
   const salvando = criar.isPending || atualizar.isPending
+  const linkInvalido = erroDoLinkDaFoto(limpo.image_url) !== null
 
   function abrirNovo() {
     setForm(PRODUTO_VAZIO)
@@ -57,7 +58,7 @@ export function MyProductsSection() {
   }
 
   async function salvar() {
-    if (!limpo.name) return
+    if (!limpo.name || linkInvalido) return
     try {
       if (editando === 'novo') {
         await criar.mutateAsync(limpo)
@@ -106,7 +107,7 @@ export function MyProductsSection() {
           <EmptyState
             icon={Package}
             title="Nenhum produto cadastrado"
-            description="Cadastre o que você vende (nome, público, promessa, preço e prova). Na hora de modelar um criativo, é só escolher o produto."
+            description="Cadastre o que você vende (nome, público, promessa, preço, prova e como ele é). Na hora de modelar um criativo, é só escolher o produto."
             action={
               <Button onClick={abrirNovo}>
                 <Plus weight="duotone" />
@@ -151,7 +152,7 @@ export function MyProductsSection() {
             <Button variant="ghost" onClick={() => setEditando(null)}>
               Cancelar
             </Button>
-            <Button onClick={salvar} loading={salvando} disabled={salvando || !limpo.name}>
+            <Button onClick={salvar} loading={salvando} disabled={salvando || !limpo.name || linkInvalido}>
               {salvando ? 'Salvando…' : 'Salvar produto'}
             </Button>
           </DialogFooter>

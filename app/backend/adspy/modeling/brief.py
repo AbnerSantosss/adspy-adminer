@@ -4,6 +4,11 @@
 (blocos e tempos da anatomia) e nunca o conteúdo (frases, marca, prova). A resposta passa por
 `validate_brief_md`; se faltarem seções ou itens, a IA é chamada UMA vez mais para completar.
 Avisos de frase copiada não repetem a chamada: ficam no log.
+
+Dois modos (plano v6, E1). `gravar` é o de sempre: a quinta seção é "Cenas para gravar".
+`ia` troca essa seção por "Kit de vídeo com IA": um item por bloco da estrutura, com o prompt
+da imagem de partida (sempre a partir da foto real do produto), o prompt de imagem para vídeo,
+o modelo indicado, a fala e o texto na tela. O kit é só texto: nenhum clipe é gerado aqui.
 """
 
 from __future__ import annotations
@@ -18,7 +23,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from adspy.modeling import llm
+from adspy.modeling import llm, vision
 from adspy.modeling.compliance import ensure_can_model
 from adspy.models import Creative, CreativeAnalysis, LandingPage, ModelingBrief
 
@@ -39,10 +44,45 @@ _SECTION_KEYS = ("roteiro bloco a bloco", "5 ganchos", "3 variacoes", "3 titulos
 # seções com contagem mínima de itens: índice -> (mínimo, nome para o aviso)
 _MIN_ITEMS = {1: (5, "ganchos"), 2: (3, "textos do anúncio"), 3: (3, "títulos")}
 
-PRODUCT_KEYS = ("name", "audience", "promise", "price", "proof", "notes")
+MODE_RECORD = "gravar"
+MODE_AI = "ia"
+MODES = (MODE_RECORD, MODE_AI)
+
+AI_KIT_TITLE = "Kit de vídeo com IA"
+SECTION_TITLES_AI = (*SECTION_TITLES[:4], AI_KIT_TITLE)
+_SECTION_KEYS_AI = (*_SECTION_KEYS[:4], "kit de video")
+# rótulos que todo item do kit precisa trazer (normalizados) -> nome para o aviso
+_KIT_LABELS = (
+    ("imagem de partida", "Imagem de partida"),
+    ("imagem para video", "Imagem para vídeo"),
+)
+
+_BASE_PRODUCT_KEYS = ("name", "audience", "promise", "price", "proof", "notes")
+# campos da E1: como é o produto (cor, formato, embalagem) e o link da foto real. Só entram no
+# produto gravado e no hash quando preenchidos, para o que já existia continuar igual
+_EXTRA_PRODUCT_KEYS = ("appearance", "image_url")
+PRODUCT_KEYS = (*_BASE_PRODUCT_KEYS, *_EXTRA_PRODUCT_KEYS)
 
 _ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,3})\s+(.+?)\s*#*\s*$")
+_SUBHEADING_RE = re.compile(r"^\s{0,3}#{3,4}\s+\S")
+_TOP_NUMBERED_RE = re.compile(r"^\d+[.)]\s+\S")
+
+
+def normalize_mode(mode: Any) -> str:
+    """`gravar` (padrão) ou `ia`. Valor desconhecido levanta `ValueError` em português."""
+    valor = str(mode or MODE_RECORD).strip().lower()
+    if valor not in MODES:
+        raise ValueError("Modo de roteiro desconhecido. Use 'gravar' ou 'ia'.")
+    return valor
+
+
+def section_titles(mode: str = MODE_RECORD) -> tuple[str, ...]:
+    return SECTION_TITLES_AI if mode == MODE_AI else SECTION_TITLES
+
+
+def _section_keys(mode: str) -> tuple[str, ...]:
+    return _SECTION_KEYS_AI if mode == MODE_AI else _SECTION_KEYS
 
 
 # ------------------------------------------------------------------ produto do usuário
@@ -51,27 +91,32 @@ _HEADING_RE = re.compile(r"^\s{0,3}(#{1,3})\s+(.+?)\s*#*\s*$")
 def normalize_product(my_product: dict[str, Any]) -> dict[str, str]:
     """Só os campos conhecidos, como texto sem espaços sobrando. `name` é obrigatório."""
     out: dict[str, str] = {}
-    for key in PRODUCT_KEYS:
+    for key in _BASE_PRODUCT_KEYS:
         value = my_product.get(key)
         out[key] = "" if value is None else str(value).strip()
     if not out["name"]:
         raise ValueError("Informe o nome do seu produto.")
+    for key in _EXTRA_PRODUCT_KEYS:
+        value = str(my_product.get(key) or "").strip()
+        if value:
+            out[key] = value
     return out
 
 
 def product_hash(my_product: dict[str, Any]) -> str:
     """Hash curto do produto (para a chave de dedupe da tarefa)."""
-    dados = json.dumps(
-        {k: str(my_product.get(k) or "").strip() for k in PRODUCT_KEYS},
-        sort_keys=True,
-        ensure_ascii=False,
-    )
+    campos = {k: str(my_product.get(k) or "").strip() for k in _BASE_PRODUCT_KEYS}
+    for k in _EXTRA_PRODUCT_KEYS:
+        valor = str(my_product.get(k) or "").strip()
+        if valor:
+            campos[k] = valor
+    dados = json.dumps(campos, sort_keys=True, ensure_ascii=False)
     return hashlib.sha1(dados.encode("utf-8")).hexdigest()[:10]
 
 
 # ------------------------------------------------------------------ prompt
 
-SYSTEM_PROMPT = (
+_PROMPT_BASE = (
     "Você é um redator de respostas diretas para anúncios de vídeo em português do Brasil. "
     "Recebe a anatomia de um anúncio que funciona (feita por outra análise, sem ver o vídeo) e "
     "os dados do produto do usuário. Escreva um roteiro NOVO para o produto do usuário.\n"
@@ -96,16 +141,67 @@ SYSTEM_PROMPT = (
     "Lista numerada com 3 textos curtos para o campo de texto do anúncio.\n"
     "## 3 títulos\n"
     "Lista numerada com 3 títulos curtos.\n"
+)
+
+_RECORD_TAIL = (
     "## Cenas para gravar\n"
     "Lista com as cenas a gravar (o que aparece, onde, quanto dura)."
 )
 
+# modo `ia`: o usuário não grava nada; cada bloco vira um clipe gerado a partir da foto real
+_AI_TAIL = (
+    "## Kit de vídeo com IA\n"
+    "O usuário não vai gravar: vai gerar cada trecho do vídeo com IA, a partir da foto real "
+    "do produto dele. Escreva um item para CADA bloco da estrutura original, na mesma ordem "
+    "e com os mesmos tempos, exatamente neste formato:\n"
+    "### Bloco N · inicio_s–fim_s s · nome do bloco\n"
+    "- **Função:** o papel deste bloco no anúncio (gancho, problema, demonstração, prova, "
+    "oferta ou chamada).\n"
+    "- **Imagem de partida:** prompt para gerar a primeira imagem do clipe, usando a foto "
+    "real do produto como imagem de referência. Diga o cenário, a luz, o enquadramento "
+    "vertical 9:16 e onde o produto aparece.\n"
+    "- **Imagem para vídeo:** prompt para animar essa imagem: a ação, o movimento de câmera "
+    "e a duração em segundos.\n"
+    "- **Modelo indicado:** Kling (giro e detalhe do produto), Veo (produto em uso e cena "
+    "com som) ou Seedance (estilo UGC, mão ou pessoa com o produto), com o motivo em poucas "
+    "palavras.\n"
+    "- **Fala:** a narração deste bloco em português do Brasil, a mesma do roteiro.\n"
+    "- **Texto na tela:** a frase curta que aparece escrita.\n"
+    "Regras do kit:\n"
+    "- Nunca peça para gerar o produto só por texto. Todo prompt de imagem parte da foto "
+    "real do produto como referência e manda manter cor, formato, embalagem e rótulo iguais "
+    "aos da foto: o produto do vídeo é o que o cliente vai receber.\n"
+    "- Use o campo 'Como é o produto' para dizer o que precisa ficar igual. Se ele não foi "
+    "informado, escreva [preencher: como é o produto] no lugar e não invente a aparência.\n"
+    "- Nada de rosto, pessoa, marca, frase ou número do anúncio original. Pessoa em cena é "
+    "genérica, sem nome e sem semelhança com gente real.\n"
+    "- As promessas ficam dentro da política de anúncios da Meta: sem cura, sem resultado "
+    "garantido, sem antes e depois.\n"
+    "- A duração de cada clipe é a do bloco. Bloco com mais de 8 segundos vira dois clipes "
+    "dentro do mesmo item (parte A e parte B), porque os geradores fazem clipes curtos.\n"
+    "- Escreva os prompts em português, em texto corrido, sem bloco de código."
+)
+
+SYSTEM_PROMPT = _PROMPT_BASE + _RECORD_TAIL
+SYSTEM_PROMPT_AI = _PROMPT_BASE + _AI_TAIL
+
 RETRY_PROMPT = (
     "Faltou o seguinte na resposta anterior:\n{problems}\n"
     "Responda de novo com o documento COMPLETO, com as 5 seções na ordem pedida "
-    "(## Roteiro bloco a bloco, ## 5 ganchos alternativos, ## 3 variações de texto do anúncio, "
-    "## 3 títulos, ## Cenas para gravar), sem texto antes ou depois."
+    "({sections}), sem texto antes ou depois."
 )
+
+
+def system_prompt(mode: str = MODE_RECORD) -> str:
+    return SYSTEM_PROMPT_AI if mode == MODE_AI else SYSTEM_PROMPT
+
+
+def retry_message(problems: list[str], mode: str = MODE_RECORD) -> str:
+    """Pedido para a IA completar o documento, com as seções do modo."""
+    return RETRY_PROMPT.format(
+        problems="\n".join(problems),
+        sections=", ".join(f"## {t}" for t in section_titles(mode)),
+    )
 
 
 def _get(obj: Any, name: str) -> Any:
@@ -115,9 +211,17 @@ def _get(obj: Any, name: str) -> Any:
 
 
 def build_messages(
-    creative: Any, anatomy: dict[str, Any], landing: Any, my_product: dict[str, Any]
+    creative: Any,
+    anatomy: dict[str, Any],
+    landing: Any,
+    my_product: dict[str, Any],
+    mode: str = MODE_RECORD,
+    visual: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
-    """Mensagens para a IA. Não envia o texto original do anúncio: só a anatomia."""
+    """Mensagens para a IA. Não envia o texto original do anúncio: só a anatomia.
+
+    No modo `ia` vai também a aparência do produto e se há foto de referência. O link da foto
+    não é enviado: a IA de texto não abre imagem."""
     produto = {k: str(my_product.get(k) or "").strip() for k in PRODUCT_KEYS}
     partes = [
         "## Anatomia do anúncio que funciona (JSON)",
@@ -132,6 +236,15 @@ def build_messages(
         contexto.append(f"- Título da página de venda original: {titulo_lp}")
     if contexto:
         partes += ["", "## Contexto do original", *contexto]
+    if visual:
+        partes += [
+            "",
+            "## O que aparece no vídeo original (outra IA viu quadros parados; JSON)",
+            vision.brief_block(visual),
+            "Use isto para copiar o JEITO de filmar (enquadramento, cenário, como o produto "
+            "é mostrado, texto na tela), trocando o produto pelo do usuário. Não copie o "
+            "texto escrito na tela.",
+        ]
     partes += [
         "",
         "## Produto do usuário",
@@ -141,11 +254,25 @@ def build_messages(
         f"- Preço: {produto['price'] or '(não informado)'}",
         f"- Prova: {produto['proof'] or '(não informada)'}",
         f"- Observações: {produto['notes'] or '(nenhuma)'}",
-        "",
-        "Escreva o roteiro modelado para este produto.",
     ]
+    if mode == MODE_AI:
+        tem_foto = "sim" if produto["image_url"] else "o usuário ainda não informou o link"
+        n_blocos = len(_structure_blocks(anatomy))
+        pedido = "Escreva o roteiro modelado e o kit de vídeo com IA para este produto."
+        if n_blocos:
+            pedido += f" A estrutura tem {n_blocos} blocos: o kit tem {n_blocos} itens."
+        partes += [
+            f"- Como é o produto: {produto['appearance'] or '(não informado)'}",
+            f"- Foto real do produto para usar de referência: {tem_foto}",
+            "",
+            pedido,
+        ]
+    else:
+        if produto["appearance"]:
+            partes.append(f"- Como é o produto: {produto['appearance']}")
+        partes += ["", "Escreva o roteiro modelado para este produto."]
     return [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt(mode)},
         {"role": "user", "content": "\n".join(partes)},
     ]
 
@@ -211,12 +338,39 @@ def _structure_blocks(anatomy: dict[str, Any] | None) -> list[dict[str, Any]]:
     return [b for b in estrutura if isinstance(b, dict)] if isinstance(estrutura, list) else []
 
 
-def structural_problems(md: str) -> list[str]:
-    """Seção faltando ou com poucos itens (é o que faz a IA ser chamada de novo)."""
+def _kit_items(lines: list[str]) -> int:
+    """Itens do kit: um subtítulo `###` por bloco (ou lista numerada sem recuo)."""
+    titulos = sum(1 for ln in lines if _SUBHEADING_RE.match(ln))
+    return titulos or sum(1 for ln in lines if _TOP_NUMBERED_RE.match(ln))
+
+
+def _kit_problems(corpo: list[str], n_blocks: int) -> list[str]:
+    """Kit com menos itens que blocos, ou sem os dois prompts em cada item."""
+    minimo = max(n_blocks, 1)
+    titulo = f"'## {AI_KIT_TITLE}'"
+    itens = _kit_items(corpo)
+    if itens < minimo:
+        return [
+            f"A seção {titulo} tem {itens} de {minimo} itens: escreva um item '### Bloco N' "
+            "para cada bloco da estrutura original."
+        ]
+    texto = _norm("\n".join(corpo))
+    return [
+        f"Na seção {titulo}, cada item precisa da linha '{nome}'."
+        for chave, nome in _KIT_LABELS
+        if texto.count(chave) < minimo
+    ]
+
+
+def structural_problems(md: str, mode: str = MODE_RECORD, n_blocks: int = 0) -> list[str]:
+    """Seção faltando ou com poucos itens (é o que faz a IA ser chamada de novo).
+
+    No modo `ia`, a seção do kit precisa de um item por bloco da estrutura (`n_blocks`)."""
     secoes = _split_sections(md)
     problemas: list[str] = []
     ultimo = -1
-    for idx, (chave, titulo) in enumerate(zip(_SECTION_KEYS, SECTION_TITLES, strict=True)):
+    pares = zip(_section_keys(mode), section_titles(mode), strict=True)
+    for idx, (chave, titulo) in enumerate(pares):
         achada = next(
             ((n, s) for n, s in enumerate(secoes) if chave in s[0]),
             None,
@@ -232,6 +386,8 @@ def structural_problems(md: str) -> list[str]:
             minimo, nome = _MIN_ITEMS[idx]
             if _count_items(corpo) < minimo:
                 problemas.append(f"A seção '## {titulo}' tem menos de {minimo} {nome}.")
+        if mode == MODE_AI and idx == 4:
+            problemas += _kit_problems(corpo, n_blocks)
         if n < ultimo:
             problemas.append(f"A seção '## {titulo}' está fora de ordem.")
         ultimo = max(ultimo, n)
@@ -239,14 +395,18 @@ def structural_problems(md: str) -> list[str]:
 
 
 def validate_brief_md(
-    md: str, anatomy: dict[str, Any] | None, *, originals: list[str] | None = None
+    md: str,
+    anatomy: dict[str, Any] | None,
+    *,
+    originals: list[str] | None = None,
+    mode: str = MODE_RECORD,
 ) -> list[str]:
     """Avisos sobre o roteiro: seções, contagens, blocos da estrutura e frases copiadas.
 
     `originals`: textos do criativo original (transcrição, texto do anúncio, título...).
     Lista vazia = sem avisos.
     """
-    avisos = structural_problems(md)
+    avisos = structural_problems(md, mode, len(_structure_blocks(anatomy)))
 
     # blocos da estrutura original aparecem no roteiro?
     secoes = _split_sections(md)
@@ -302,16 +462,20 @@ def generate_brief(
     creative_id: int,
     my_product: dict[str, Any],
     *,
+    mode: str = MODE_RECORD,
     client: Any = None,
     now: datetime | None = None,
 ) -> ModelingBrief:
     """Gera e grava o roteiro modelado. Não faz commit (quem chama decide).
+
+    `mode`: `gravar` (cenas para gravar) ou `ia` (kit de vídeo com IA, só prompts).
 
     Levanta `LLMDisabledError`/`LLMBudgetError` (IA indisponível) e `ValueError` com mensagem em
     português quando faltam dados (criativo, anatomia ou nome do produto) ou quando o criativo
     está marcado "não modelar" (`ModelingBlocked`, plano v5: o caminho é o roteiro em
     conformidade de `adspy.modeling.sensitive_ai`).
     """
+    modo = normalize_mode(mode)
     ensure_can_model(session, creative_id)  # antes da IA: bloqueado não gasta nada
     llm.check_available(session, now)
 
@@ -329,11 +493,13 @@ def generate_brief(
         else None
     )
 
-    messages = build_messages(creative, anatomy, landing, produto)
+    visual = vision.latest_visual(session, creative_id)  # None se a IA não viu o vídeo
+    messages = build_messages(creative, anatomy, landing, produto, modo, visual)
     md, cost = llm.complete(messages, client=client)
     originais = _originals(creative, analysis)
+    n_blocos = len(_structure_blocks(anatomy))
 
-    faltas = structural_problems(md)
+    faltas = structural_problems(md, modo, n_blocos)
     if faltas:
         log.info(
             "Roteiro do criativo %s incompleto %s; pedindo para completar", creative_id, faltas
@@ -341,20 +507,21 @@ def generate_brief(
         retry = [
             *messages,
             {"role": "assistant", "content": md},
-            {"role": "user", "content": RETRY_PROMPT.format(problems="\n".join(faltas))},
+            {"role": "user", "content": retry_message(faltas, modo)},
         ]
         md2, cost2 = llm.complete(retry, client=client)
         cost += cost2
-        if len(structural_problems(md2)) <= len(faltas):
+        if len(structural_problems(md2, modo, n_blocos)) <= len(faltas):
             md = md2
 
-    for aviso in validate_brief_md(md, anatomy, originals=originais):
+    for aviso in validate_brief_md(md, anatomy, originals=originais, mode=modo):
         log.warning("Roteiro do criativo %s: %s", creative_id, aviso)
 
     llm.lock_budget(session)  # registro do custo sob a trava do teto
     brief = ModelingBrief(
         creative_id=creative_id,
         my_product=produto,
+        mode=modo,
         output_md=md,
         model=llm.model_name(),
         cost_usd=cost,

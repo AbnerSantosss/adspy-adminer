@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CheckCircle, Flask, FunnelX, Info, MagnifyingGlass, SlidersHorizontal, Star, Target, X, XCircle } from '@phosphor-icons/react'
+import {
+  CheckCircle,
+  Flask,
+  FunnelX,
+  Info,
+  MagnifyingGlass,
+  SealCheck,
+  SlidersHorizontal,
+  Star,
+  Target,
+  X,
+  XCircle,
+} from '@phosphor-icons/react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
@@ -25,6 +37,7 @@ import {
   DEFAULT_RECOMMENDED_FILTERS,
   moreRecommendedFilterCount,
   NOTA_MINIMA_OPCOES,
+  PRONTO_BR_CRITERIOS,
   RECOMMENDED_PAGE_SIZE,
   RECOMMENDED_SORT_OPTIONS,
   parseRecommendedFilters,
@@ -126,7 +139,7 @@ function Segmentos<T extends string>({
   )
 }
 
-/** Painel "Mais filtros": evidência, risco, Brasil, saturação, preço, CPA, favoritos e ruído. */
+/** Painel "Mais filtros": evidência, Brasil, saturação, preço, CPA, favoritos e ruído. */
 function MaisFiltros({
   aberto,
   onAberto,
@@ -164,17 +177,6 @@ function MaisFiltros({
             Sinal de anúncio é o produto ser muito anunciado. Venda comprovada é ter prova de venda, como contador de pedidos
             ou estoque baixando.
           </p>
-
-          <Segmentos
-            rotulo="Risco máximo de regulação"
-            valor={filters.maxRisk}
-            onChange={(v) => onChange({ maxRisk: v })}
-            opcoes={[
-              { value: '', label: 'Qualquer' },
-              { value: 'medio', label: 'Até médio' },
-              { value: 'baixo', label: 'Só baixo' },
-            ]}
-          />
 
           <div className="grid grid-cols-2 gap-3">
             <Campo rotulo="Adequação ao Brasil mínima">
@@ -244,6 +246,40 @@ function MaisFiltros({
   )
 }
 
+/** Botão "Pronto para o Brasil" e, ligado, a lista do que ele exige. */
+function ProntoParaOBrasil({ ativo, onChange }: { ativo: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <button
+          type="button"
+          aria-pressed={ativo}
+          aria-controls={ativo ? 'criterios-pronto-br' : undefined}
+          onClick={() => onChange(!ativo)}
+          className={cn(
+            'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors duration-rapida ease-saida focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            ativo ? 'border-success/40 bg-success-bg text-success' : 'bg-background hover:border-success/50',
+          )}
+        >
+          <SealCheck weight={ativo ? 'fill' : 'duotone'} className="size-4" aria-hidden="true" />
+          Pronto para o Brasil
+        </button>
+        <p className="text-sm text-muted-foreground">Campeão lá fora, pouco anunciado aqui e com margem.</p>
+      </div>
+      {ativo ? (
+        <div id="criterios-pronto-br" className="rounded-md border border-success/30 bg-success-bg/40 px-3 py-2.5 text-sm">
+          <p className="font-medium">Só aparece o produto que passa em tudo isto:</p>
+          <ul className="mt-1.5 grid list-disc gap-1 pl-5 text-muted-foreground">
+            {PRONTO_BR_CRITERIOS.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 const RESUMO: { key: VerdictKey; rotulo: string; tom: string; Icone: typeof CheckCircle }[] = [
   { key: 'modelar', rotulo: 'para modelar', tom: 'text-success', Icone: CheckCircle },
   { key: 'validar', rotulo: 'para validar antes', tom: 'text-warning', Icone: Flask },
@@ -299,7 +335,7 @@ export default function Recommended() {
   const params = useMemo(() => recommendedFiltersToApiParams(filters, mercado), [filters, mercado])
   const { data, isPending, isError, error, refetch, isPlaceholderData } = useRecommended(params)
 
-  // Contagem por veredito: o veredito depende de risco, preço e confiança, não só da nota, e a API
+  // Contagem por veredito: o veredito depende de preço e confiança, não só da nota, e a API
   // não tem rota de contagem. Uma página com os 100 de maior nota dá a conta.
   const paramsDoResumo = useMemo(
     () => ({ ...recommendedFiltersToApiParams({ ...filters, page: 1, sort: 'opportunity' }, mercado), page_size: AMOSTRA_DO_RESUMO }),
@@ -374,6 +410,7 @@ export default function Recommended() {
             ) : null}
           </Button>
         </div>
+        <ProntoParaOBrasil ativo={filters.readyBr} onChange={(v) => atualizar({ readyBr: v })} />
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-sm text-muted-foreground">Nichos prioritários:</span>
           {PRIORITARIAS.map((c) => {
@@ -479,7 +516,12 @@ export default function Recommended() {
                 description="Tente tirar algum filtro, baixar a nota mínima ou escolher outro país no topo."
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
-                    {filters.minOpportunity > 40 ? (
+                    {filters.readyBr ? (
+                      <Button variant="outline" onClick={() => atualizar({ readyBr: false })}>
+                        Desligar o Pronto para o Brasil
+                      </Button>
+                    ) : null}
+                    {filters.minOpportunity > 40 && !filters.readyBr ? (
                       <Button variant="outline" onClick={() => atualizar({ minOpportunity: 40 })}>
                         Baixar a nota mínima para 40
                       </Button>

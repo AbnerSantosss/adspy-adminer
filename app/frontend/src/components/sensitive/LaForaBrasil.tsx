@@ -1,16 +1,23 @@
-import { memo, useCallback, useState, type ReactNode } from 'react'
+import { memo, useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AirplaneTilt, ArrowRight, CalendarBlank, GlobeHemisphereWest } from '@phosphor-icons/react'
 import { CountryTags } from '@/components/common/CountryTag'
 import { EmptyState } from '@/components/common/EmptyState'
 import { CreativeThumb } from '@/components/creative/CreativeThumb'
 import { FilterPending } from '@/components/feedback/FilterPending'
-import { EsqueletoDeLinhas, ErroDaVisao, Etiqueta, LinhaDoTotal, Numero } from '@/components/sensitive/Comuns'
+import {
+  EsqueletoDeLinhas,
+  ErroDaVisao,
+  Etiqueta,
+  Lado,
+  LinhaDoTotal,
+  TextoDoAtraso,
+} from '@/components/sensitive/Comuns'
 import { Chip, EtiquetaGap } from '@/components/sensitive/SensitiveBits'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { useSensitiveGaps } from '@/hooks/useSensitive'
-import { countryName, formatDate, formatNumber, formatRelative } from '@/lib/format'
+import { countryName, formatDate, formatRelative } from '@/lib/format'
 import { GrowBar, SkeletonSwap, Stagger } from '@/lib/motion'
 import {
   GRUPOS_NICHO,
@@ -29,56 +36,6 @@ import type { SensitiveGap, SensitiveGapStatus } from '@/lib/types'
  * (ou estão chegando) ao Brasil. A comparação é recalculada uma vez por dia. Os filtros desta visão
  * (situação e nicho) ficam só na tela, fora do endereço. Ver [[plano-v5-nichos-sensiveis]].
  */
-
-function TextoDoAtraso({ g }: { g: SensitiveGap }) {
-  if (g.gap_days === null) {
-    if (g.home_creatives === 0) {
-      return (
-        <span>
-          Ainda não apareceu no Brasil
-          {g.abroad_first_seen ? `; lá fora desde ${formatDate(g.abroad_first_seen)}` : ''}.
-        </span>
-      )
-    }
-    return null
-  }
-  const dias = Math.abs(g.gap_days)
-  const plural = dias === 1 ? 'dia' : 'dias'
-  if (g.gap_days > 0) return <span>Chegou ao Brasil {formatNumber(dias)} {plural} depois de aparecer lá fora.</span>
-  if (g.gap_days < 0) return <span>O Brasil saiu na frente por {formatNumber(dias)} {plural}.</span>
-  return <span>Apareceu no Brasil e lá fora na mesma época.</span>
-}
-
-function Lado({
-  titulo,
-  anuncios,
-  criativos,
-  anunciantes,
-  desde,
-  children,
-}: {
-  titulo: string
-  anuncios: number
-  criativos: number
-  anunciantes: number
-  desde: string | null
-  children?: ReactNode
-}) {
-  return (
-    <section className="grid min-w-0 content-start gap-2 rounded-md bg-muted/40 p-2.5">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
-        <h4 className="text-xs font-semibold">{titulo}</h4>
-        {desde ? <span className="text-2xs text-muted-foreground">desde {formatDate(desde)}</span> : null}
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        <Numero rotulo="no ar" valor={formatNumber(anuncios)} title="Anúncios ativos" />
-        <Numero rotulo="criativos" valor={formatNumber(criativos)} />
-        <Numero rotulo="anunciantes" valor={formatNumber(anunciantes)} />
-      </div>
-      {children}
-    </section>
-  )
-}
 
 const CartaoGap = memo(function CartaoGap({
   g,

@@ -20,11 +20,16 @@ from adspy.db import get_db
 from adspy.jobs.queue import enqueue
 from adspy.jobs.scheduler import get_setting, set_setting
 from adspy.modeling import llm
+from adspy.modeling.providers import catalog
 from adspy.models import Job, Setting
 from adspy.schemas.settings import (
     AiKeyIn,
     AiKeyOut,
     AiKeyTestOut,
+    AiModelOut,
+    AiModelsLoadIn,
+    AiModelsLoadOut,
+    AiModelsOut,
     AiProviderIn,
     AiProviderOut,
     AiTaskOut,
@@ -368,6 +373,124 @@ def delete_ai_key(provider: str | None = None, db: Session = Depends(get_db)):
     return _ai_key_out(db)
 
 
+def _check_or_raise(
+    provider: str, chave: str, base_url: str | None = None, modelo: str | None = None
+) -> dict[str, Any]:
+    """Confere a chave no fornecedor (sem gastar) ou levanta o erro já no formato da tela."""
+    prov = llm.PROVIDERS[provider]
+    try:
+        return llm.check_key(chave, provider, base_url=base_url, model=modelo)
+    except Exception as exc:  # noqa: BLE001 - qualquer erro do fornecedor vira mensagem
+        erro = llm.classify_error(
+            exc, local=prov.local, base_url=base_url or llm.base_url_for(provider),
+            secrets=[chave, *llm.known_secrets()],
+        )
+        if isinstance(erro, llm.LLMAuthError):
+            raise AiHTTPException(
+                400, "O fornecedor recusou a chave. Confira se copiou inteira.",
+                {"ai_error": "chave"},
+            ) from exc
+        if isinstance(erro, llm.LLMCreditError):
+            raise AiHTTPException(402, str(erro), {"ai_error": "saldo"}) from exc
+        raise AiHTTPException(
+            502, f"Não consegui falar com o fornecedor: {llm.redact(str(erro))[:300]}",
+            {"ai_error": ai_error_of(erro)},
+        ) from exc
+
+
+def _models_out(db: Session, provider: str) -> AiModelsOut:
+    guardado = llm.load_catalog(db, provider)
+    return AiModelsOut(
+        provider=provider,
+        model=llm.model_name(provider=provider),
+        fetched_at=guardado["fetched_at"],
+        items=[AiModelOut.model_validate(i) for i in guardado["items"]],
+    )
+
+
+@router.get("/settings/ai-models", response_model=AiModelsOut)
+def get_ai_models(provider: str | None = None, db: Session = Depends(get_db)):
+    """Lista de modelos guardada para o fornecedor (vazia até a primeira carga)."""
+    llm.refresh_db_key(db)
+    return _models_out(db, _provider_or_422(provider))
+
+
+@router.post("/settings/ai-models/load", response_model=AiModelsLoadOut)
+def load_ai_models(
+    body: AiModelsLoadIn | None = Body(default=None), db: Session = Depends(get_db)
+):
+    """Adiciona a chave (se veio uma) e carrega a lista de modelos do fornecedor. Não gasta.
+
+    1. confere a chave no fornecedor (mesmos erros de `POST /settings/ai-key/test`);
+    2. se a chave veio no corpo, grava e liga a IA;
+    3. busca a lista de modelos e guarda. Se a lista não vier, a chave continua gravada e a
+       resposta sai com `loaded: false` e a explicação em `message`.
+    """
+    llm.refresh_db_key(db)
+    provider = _provider_or_422(body.provider if body else None)
+    prov = llm.PROVIDERS[provider]
+    chave_nova = body.key.strip() if body else ""
+    chave = ""
+    if prov.needs_key:
+        chave = chave_nova or llm.resolved_key(provider=provider)
+        if not chave:
+            raise AiHTTPException(
+                409, "Cole a chave do fornecedor para carregar os modelos.",
+                {"ai_error": "desligada"},
+            )
+        if not llm.looks_like_api_key(chave):
+            raise _chave_invalida(provider)
+    resultado = _check_or_raise(provider, chave)
+
+    gravou = bool(prov.needs_key and chave_nova)
+    if gravou:
+        set_setting(db, prov.key_setting, chave_nova)
+        set_setting(db, llm.ENABLED_SETTING, True)  # quem cola a chave quer a IA ligada
+
+    falha = ""
+    try:
+        itens = catalog.fetch(provider, llm.base_url_for(provider))
+        if itens is None:  # sem catálogo público: os nomes que o teste de conexão devolveu
+            itens = catalog.plain(resultado["models"])
+    except Exception as exc:  # noqa: BLE001 - a chave já foi aceita; a lista é o que falhou
+        itens = []
+        falha = llm.redact(str(exc))[:200]
+    carregou = bool(itens)
+    if carregou:
+        llm.save_catalog(db, provider, itens)
+    db.commit()
+    llm.refresh_db_key(db)
+
+    lista = _models_out(db, provider)
+    if prov.local:
+        inicio = "Conectado."
+    else:
+        inicio = "Chave aceita e gravada." if gravou else "Chave aceita."
+    if carregou:
+        n = len(lista.items)
+        quantos = "1 modelo carregado" if n == 1 else f"{n} modelos carregados"
+        mensagem = f"{inicio} {quantos}."
+    else:
+        mensagem = (
+            f"{inicio} Não consegui carregar a lista de modelos agora"
+            + (f" ({falha})" if falha else "")
+            + ". Tente de novo em instantes."
+        )
+    saldo = resultado.get("balance_usd")
+    if saldo is not None:
+        mensagem += f" Saldo no fornecedor: US$ {saldo:.2f}."
+    return AiModelsLoadOut(
+        provider=provider,
+        model=lista.model,
+        fetched_at=lista.fetched_at,
+        items=lista.items,
+        loaded=carregou,
+        key_saved=gravou,
+        message=mensagem,
+        balance_usd=saldo,
+    )
+
+
 @router.post("/settings/ai-key/test", response_model=AiKeyTestOut)
 def test_ai_key(body: AiKeyIn | None = Body(default=None), db: Session = Depends(get_db)):
     """Confere a conexão sem gastar: chave, endereço e modelo do corpo ou, se vazios, os em uso.
@@ -389,24 +512,7 @@ def test_ai_key(body: AiKeyIn | None = Body(default=None), db: Session = Depends
     if body is not None and body.base_url and prov.base_url_editable:
         base_url = _base_url_or_422(body.base_url)
     modelo = _model_or_422(provider, body.model) if body is not None and body.model else None
-    try:
-        resultado = llm.check_key(chave, provider, base_url=base_url, model=modelo)
-    except Exception as exc:  # noqa: BLE001 - qualquer erro do fornecedor vira mensagem
-        erro = llm.classify_error(
-            exc, local=prov.local, base_url=base_url or llm.base_url_for(provider),
-            secrets=[chave, *llm.known_secrets()],
-        )
-        if isinstance(erro, llm.LLMAuthError):
-            raise AiHTTPException(
-                400, "O fornecedor recusou a chave. Confira se copiou inteira.",
-                {"ai_error": "chave"},
-            ) from exc
-        if isinstance(erro, llm.LLMCreditError):
-            raise AiHTTPException(402, str(erro), {"ai_error": "saldo"}) from exc
-        raise AiHTTPException(
-            502, f"Não consegui falar com o fornecedor: {llm.redact(str(erro))[:300]}",
-            {"ai_error": ai_error_of(erro)},
-        ) from exc
+    resultado = _check_or_raise(provider, chave, base_url, modelo)
     modelo = resultado["model"]
     if prov.local:
         if resultado["model_available"]:

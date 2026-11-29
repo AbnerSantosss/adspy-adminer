@@ -52,6 +52,7 @@ import { ApiError, apiJson } from '@/lib/api'
 import { nomeDoProduto } from '@/lib/products'
 import { formatDate, formatName, formatNumber, SEM_DADO } from '@/lib/format'
 import { SELOS } from '@/lib/selos'
+import { useAdvertiserSheet } from '@/lib/advertiserSheet'
 import { motivosNaoModelar } from '@/lib/sensitive'
 import type { AdItem, CreativeListItem } from '@/lib/types'
 import { Reveal } from '@/lib/motion'
@@ -95,12 +96,20 @@ function Numero({ rotulo, children, title }: { rotulo: string; children: React.R
   )
 }
 
-function Grade({ itens, vazio }: { itens: CreativeListItem[]; vazio: string }) {
+function Grade({
+  itens,
+  vazio,
+  mesmaPagina,
+}: {
+  itens: CreativeListItem[]
+  vazio: string
+  mesmaPagina?: boolean
+}) {
   if (itens.length === 0) return <EmptyState title="Nada por aqui" description={vazio} />
   return (
     <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
       {itens.map((c) => (
-        <CompactCreativeCard key={c.id} creative={c} />
+        <CompactCreativeCard key={c.id} creative={c} hideAdvertiser={mesmaPagina} />
       ))}
     </div>
   )
@@ -152,8 +161,10 @@ export default function CreativeDetail() {
   const ia = useCreativeAi(id)
   const { situacao: situacaoIa, bloqueada: iaBloqueada } = useAiStatus()
   const playerRef = useRef<CreativePlayerHandle>(null)
+  const caixaDoPlayerRef = useRef<HTMLDivElement>(null)
   const painelCentralRef = useRef<HTMLElement>(null)
   const [params, setParams] = useSearchParams()
+  const abrirAnunciante = useAdvertiserSheet()
   const [colecaoAberta, setColecaoAberta] = useState(false)
   const [roteiroAberto, setRoteiroAberto] = useState(false)
   const [fichaAberta, setFichaAberta] = useState(false)
@@ -197,7 +208,16 @@ export default function CreativeDetail() {
   /** Pula o vídeo do painel para o instante. Sem vídeo baixado, explica o que fazer. */
   function irPara(segundos: number) {
     const ok = playerRef.current?.seek(segundos) ?? false
-    if (!ok) toast.info('Baixe o vídeo (play na coluna da esquerda) para poder pular até esse momento.')
+    if (!ok) toast.info('Baixe o vídeo no player do anúncio para poder pular até esse momento.')
+    // No celular o player fica bem acima das abas: leva a tela até ele quando está fora de vista.
+    const caixa = caixaDoPlayerRef.current
+    if (caixa) {
+      const r = caixa.getBoundingClientRect()
+      if (r.bottom < 80 || r.top > window.innerHeight - 80) {
+        const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        caixa.scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'center' })
+      }
+    }
     return ok
   }
 
@@ -377,22 +397,24 @@ export default function CreativeDetail() {
             )}
           </section>
 
-          <CreativePlayer
-            ref={playerRef}
-            key={`${c.id}-${midias.find((m) => m.kind === 'video')?.id ?? 'sem-video'}`}
-            media={midias}
-            thumbUrl={c.thumb_url}
-            creativeId={c.id}
-            format={c.display_format}
-            alt={texto?.slice(0, 80) ?? titulo}
-            muted={!c.is_active}
-            mediaStatus={c.media_status}
-            onArchive={baixarEAssistir}
-            archiving={midia.arquivando}
-            autoPlay={tocarSozinho}
-            onAutoPlayed={jaTocou}
-            storyboardCollapsed
-          />
+          <div ref={caixaDoPlayerRef}>
+            <CreativePlayer
+              ref={playerRef}
+              key={`${c.id}-${midias.find((m) => m.kind === 'video')?.id ?? 'sem-video'}`}
+              media={midias}
+              thumbUrl={c.thumb_url}
+              creativeId={c.id}
+              format={c.display_format}
+              alt={texto?.slice(0, 80) ?? titulo}
+              muted={!c.is_active}
+              mediaStatus={c.media_status}
+              onArchive={baixarEAssistir}
+              archiving={midia.arquivando}
+              autoPlay={tocarSozinho}
+              onAutoPlayed={jaTocou}
+              storyboardCollapsed
+            />
+          </div>
 
           <div className="grid grid-cols-2 gap-2">
             {maisRecente ? (
@@ -627,7 +649,7 @@ export default function CreativeDetail() {
                 <p className="mb-3 text-sm text-muted-foreground">
                   Outros criativos da mesma página que vendem o mesmo produto.
                 </p>
-                <Grade itens={irmaos} vazio="Nenhum outro criativo desta página vende o mesmo produto." />
+                <Grade mesmaPagina itens={irmaos} vazio="Nenhum outro criativo desta página vende o mesmo produto." />
               </section>
               <section>
                 <h3 className="mb-1 text-sm font-semibold">Réplicas ({formatNumber(replicas.length)})</h3>
@@ -641,6 +663,8 @@ export default function CreativeDetail() {
 
             <TabsContent value="anatomia">
               <AnatomyTab
+                creativeId={c.id}
+                media={data.media}
                 analysis={data.analysis}
                 situacaoIa={situacaoIa}
                 analisando={ia.analisando}
@@ -701,15 +725,13 @@ export default function CreativeDetail() {
               ) : null}
               {pagina ? (
                 <Button
-                  asChild
                   variant="secondary"
                   size="sm"
                   className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal border border-border/80 px-2 py-2 text-left text-xs leading-tight hover:border-primary/50"
+                  onClick={() => abrirAnunciante({ id: pagina.id, name: pagina.name })}
                 >
-                  <Link to={`/criativos?page_id=${pagina.id}&status=all`}>
-                    <CardsThree weight="duotone" className="size-4 text-primary" />
-                    <span className="min-w-0">Anúncios da página</span>
-                  </Link>
+                  <CardsThree weight="duotone" className="size-4 text-primary" />
+                  <span className="min-w-0">Mais deste anunciante</span>
                 </Button>
               ) : null}
               <Button

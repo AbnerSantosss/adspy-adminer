@@ -22,7 +22,7 @@ from adspy.api.routes._ai_http import BLOCKING_ERRORS, AiHTTPException, ai_http_
 from adspy.api.routes._shared import MANUAL_PRIORITY
 from adspy.db import get_db
 from adspy.jobs import queue
-from adspy.modeling import llm
+from adspy.modeling import llm, vision
 from adspy.modeling import opportunity_ai as oai
 from adspy.modeling.compliance import block_info, blocked_message
 from adspy.models import AiResult, Creative, Job, Product
@@ -99,6 +99,16 @@ def run_translate_adapt(
     if bloqueio is not None:  # "não modelar": nem o resultado guardado volta
         raise AiHTTPException(409, blocked_message(bloqueio["reasons"]), bloqueio)
     return _run(db, "creative", creative_id, oai.TASK_TRANSLATE, bool(body and body.force))
+
+
+@router.post("/creatives/{creative_id}/ai/vision", response_model=AiRunOut)
+def run_vision(creative_id: int, body: AiRunIn | None = None, db: Session = Depends(get_db)):
+    """A IA descreve o que aparece nos quadros do storyboard (plano v6 E2). Uma chamada paga."""
+    if db.get(Creative, creative_id) is None:
+        raise HTTPException(status_code=404, detail=CREATIVE_NOT_FOUND)
+    if not vision.has_frames(db, creative_id):
+        raise HTTPException(status_code=409, detail=vision.NO_FRAMES_MESSAGE)
+    return _run(db, "creative", creative_id, oai.TASK_VISION, bool(body and body.force))
 
 
 def _job_message(last_error: str | None) -> str | None:

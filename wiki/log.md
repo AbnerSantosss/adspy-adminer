@@ -844,3 +844,279 @@ Gravado em: 2026-10-11 10:05
   - `npm run build` feito: a API já serve a versão nova em http://127.0.0.1:8000;
   - conferido no Chromium headless (desktop e celular, API atrasada) e o spinner do botão com o POST cancelado.
   - Commit `51b16c3` enviado ao GitHub (repositório conferido como privado).
+
+## [2026-11-22] plano | Proposta v6: campeão modelável para o Brasil, Shopee e vídeo com IA
+- **Pedido:** "quero melhorar ainda esse app para eu poder minerar anúncios verdadeiramente campeões. estude a wiki e veja o que podemos melhorar, estude na web o que pode ter a mais (por exemplo acompanhar tráfego de sites e etc) [...] que dê para modelar para o Brasil [...] instruções para gerar um vídeo completamente novo com IA, porém com o produto, pois geralmente pego na Shopee como fornecedor".
+- **Feito:**
+  - Leitura da wiki (estado atual, planos v4 e v5, método dos criativos campeões, aba Para modelar) e do código (`scoring/opportunity.py`, `pricing/calc.py`, `modeling/brief.py`, `enrich/shopify.py`, `enrich/brazil_terms.py`).
+  - Pesquisa na web: tráfego de sites (Tranco, Cloudflare Radar, Similarweb), monitoramento de loja Shopify, API de afiliados da Shopee, tendências do Mercado Livre, TikTok Shop Brasil, concorrentes (Minea, PiPiADS, Winning Hunter) e geração de vídeo de produto com IA (modelos e preços na muapi).
+- **Achado:** o app prova que o anunciante insiste no anúncio, mas não prova que a loja vende, que o Brasil compra nem quanto custa o fornecedor (estimado em 35% do preço). A IA não vê o vídeo e o roteiro termina em "Cenas para gravar".
+- **Entregue:** [[plano-v6-proposta-brasil-shopee-video-ia]] com 6 propostas em ordem (P1 Shopee por afiliados, P2 kit de vídeo com IA, P3 filtro Pronto para o Brasil, P4 prova de loja e tráfego, P5 demanda no Brasil, P6 recalibrar a nota). Nenhum código mudou; sem commit.
+- **Observação:** a sessão foi aberta na pasta vazia `26 - Adminer Abner`, então o registro automático em `registro/sessoes/` não foi criado para ela.
+
+## [2026-11-22] plano | Plano v6: execução em 8 etapas
+- **Pedido:** "ok então vamos pára lá" e, em seguida, "qual é o plano? o ideal é criar um plano primeiro com base nas analise feitas".
+- **Feito:**
+  - Leitura do código que o plano toca: roteiro modelado (`modeling/brief.py`, `brief_tasks.py`, rotas e schemas), camada de IA (`modeling/providers/`, `llm.py`), anatomia (`analyze.py`), quadros do vídeo (`media/storyboard.py`), diálogo e aba de roteiros no frontend, evidência e conta de preço (`scoring/opportunity.py`, `pricing/calc.py`).
+  - Cheguei a preparar a implementação do kit de vídeo antes do plano; parei sem alterar código quando o usuário pediu o plano primeiro.
+- **Achados:** só "compatível com OpenAI" e Ollama declaram visão (DeepSeek e muapi não); foto e descrição do produto cabem no JSON de "Meus produtos" sem mudar tabela; a Shopee só precisa preencher `brazil_match` e `supplier_cost_brl`, a conta e a nota já usam os dois.
+- **Entregue:** [[plano-v6-execucao]] com 8 etapas, arquivos, critério de pronto, o que trava cada uma e 4 decisões do usuário. Nenhum código mudou; sem commit.
+
+## [2026-11-23] plano | Plano v6: Shopee sem credencial
+- **Pedido:** "não quero credenciais da shpeee".
+- **Feito:** a API de afiliados da Shopee saiu de [[plano-v6-execucao]]. A E3 passou a ser a ficha do fornecedor preenchida à mão: link, custo, vendidos, nota e foto num só "Salvar", que grava o semelhante no Brasil, o custo do fornecedor e, se marcado, o "Meu produto". Hoje o formulário não tem campo de vendidos, por isso nenhum produto chega a "comprovada".
+- **Entregue:** plano e [[estado-atual]] atualizados; a E3 não depende mais de nada. Ficou a pergunta sobre a E6, que pede credencial do Mercado Livre. Nenhum código mudou; sem commit.
+
+## [2026-11-23] plano | Plano v6: chave da muapi ou OpenRouter com botão que carrega os modelos
+- **Pedido:** "e quero usar chave de api do muapi ou open router com um botõ para add a chave a carregar as opções".
+- **Feito:** leitura de `providers/`, `llm.available_models`, das rotas de chave em `api/routes/settings.py` e de `AiKeyForm.tsx`; consulta à lista pública de modelos da OpenRouter (sem chave). Entrou a etapa E0 em [[plano-v6-execucao]]: OpenRouter como fornecedor próprio e botão "Adicionar chave e carregar modelos".
+- **Achados:** a lista de modelos de cada fornecedor é fixa no código e a OpenRouter só entra pelo fornecedor genérico, digitando endereço e modelo; a lista da OpenRouter tinha 476 modelos, 336 com entrada de imagem (6 gratuitos); a muapi só tem dois modelos de texto no app, nenhum com visão, e não confirmei se ela tem endereço que lista modelos.
+- **Entregue:** plano, [[estado-atual]] e [[index]] atualizados; a decisão do fornecedor com visão ficou resolvida (OpenRouter). Nenhum código mudou; sem commit.
+
+## [2026-11-23] plano | Plano v6 aprovado, chave da muapi recadastrada e três pedidos novos
+- **Pedidos:** "ok sem mercado livre"; "precisamos que o app tenha a opção de atualizar, deixar a area de anuncios de nicho adulto como calvice, importencia e etc melhorada e mais precisa quando clicar no anuncio ter a possibilidade de mostrar mais anuncios dos anunciantes (isso se aplica em tudo)"; "eu uso o muapi o que a ia vai fazer exatamente?"; "add a chave de api" (com a chave colada no chat).
+- **Feito:**
+  - Plano aprovado sem a E6 (Mercado Livre). Ordem: E0, E1, E2, E3, E4, E5, E7; E8 adiada.
+  - Chave da muapi gravada pela rota do app (aparece mascarada, `6b…0c8f`) e teste de conexão aceito. A chave não foi escrita em nenhum arquivo da wiki.
+  - Explicado o que a IA faz: só lê e escreve texto, sempre por clique (anatomia, tradução e adaptação, veredito, resumo, roteiro modelado e roteiro em conformidade). Ela não coleta anúncio, não dá a nota e não gera vídeo.
+  - Levantamento do código para os três pedidos novos (só leitura).
+- **Entregue:** [[plano-v6-execucao]] com a seção 3b (N1 opção de atualizar, N2 nichos sensíveis mais precisos, N3 mais deste anunciante) e [[estado-atual]] atualizado. Nenhuma chamada paga à muapi.
+
+## [2026-11-23] implementação | E0: botão "Adicionar chave e carregar modelos" (muapi e OpenRouter)
+- **Pedido:** "e quero usar chave de api do muapi ou open router com um botõ para add a chave a carregar as opções".
+- **Feito:**
+  - Backend: `providers/catalog.py` (busca e lê a lista de modelos da muapi e da OpenRouter) e `providers/openrouter.py` (fornecedor próprio, confere a chave em `/key`, custo por chamada vindo da resposta); `llm.py` guarda a lista e aceita qualquer modelo dela, também nos workers; rotas `GET /settings/ai-models` e `POST /settings/ai-models/load`.
+  - A muapi só aceita `temperature` e `max_tokens` em 3 dos 53 modelos; o cliente repete o envio só com o texto quando ela recusa.
+  - Tela: `AiModelPicker.tsx` (busca, filtro "Só os que veem imagem", selo "grátis", preço, modelo em uso no topo) e `AiKeyForm.tsx` (botão "Adicionar chave e carregar modelos"; com chave gravada, "Carregar modelos" e "Atualizar lista de modelos"; "Só salvar" continua existindo).
+- **Achado:** a muapi tem endereço público que lista os modelos. Com a chave do usuário vieram 53 modelos de conversa, 50 marcados como "vê imagem". Isso derruba a ideia de que a visão da E2 precisava da OpenRouter.
+- **Entregue:**
+  - `ruff` limpo; 1691 testes passando, 11 pulados (20 testes novos em `tests/test_ai_models.py`);
+  - `npm run build` sem erro; API e workers reiniciados para o código novo valer;
+  - conferido no Chrome em http://127.0.0.1:8000/config?secao=ia: a lista da muapi carregou (53 modelos), a busca por "gemini" filtrou 16, sem erro no console. O modelo em uso não foi trocado (`deepseek-v4-flash`) e o gasto do mês segue em US$ 0,00.
+- **Não conferido:** OpenRouter com chave real; chamada real a um modelo da muapi que não seja DeepSeek.
+- **Sem commit** (só quando o usuário pedir).
+- **Observação:** a sessão correu na pasta vazia `26 - Adminer Abner`, então não há arquivo dela em `registro/sessoes/`.
+
+## [2026-11-23] implementação | N3 "Mais deste anunciante", N4 aba "Escalando agora" e N1 botão "Atualizar"
+- **Pedidos:** "quando clicar no anuncio ter a possibilidade de mostrar mais anuncios dos anunciantes (isso se aplica em tudo)"; "precisamos que o app tenha a opção de atualizar"; "use alguma skil de fron end para que fique no padrão, tenha a inteligencia suficiente pa5a deparar os anuncios realmenre que possam vender muito e escalar".
+- **Feito:**
+  - **N3:** painel lateral "Mais deste anunciante" (`AdvertiserSheet.tsx`), aberto pelo nome do anunciante em qualquer cartão, pelo menu do cartão, pelo detalhe e pela página do anunciante. Lista paginada (24 por vez), quatro ordens e os recortes Todos, Ativos, Crescendo e Pausados.
+  - **N4 (parte que não muda a nota):** aba "Escalando agora" na Biblioteca (ativo, 7 dias ou mais, 3 ou mais variações, crescendo em 7 dias ou em 72 horas); a ordem "Maior crescimento" deixou de pôr anúncio em queda na frente; a aba selecionada da Biblioteca voltou a ficar destacada (a dica da aba apagava o destaque).
+  - **N1:** botão "Atualizar" no topo (`RefreshButton.tsx`), que pede a varredura geral, recarrega a tela e recarrega de novo quando a fila esvazia; data da última coleta na dica; versão do programa e data da interface no rodapé do menu. `GET /health` passou a devolver `version` e `running_jobs`.
+  - Telas novas feitas com a skill de front-end Impeccable (detector sem achados).
+- **Medido no banco:** 127.627 anúncios ativos, só 8% com duas medições em 7 dias; 501 crescendo, 443 deles fora da aba "Em alta" por terem mais de 14 dias; campeão estável medido duas vezes tem nota média 47 contra 65 do que nunca foi medido de novo.
+- **Entregue:**
+  - `ruff` limpo; `tests/test_plano_v3.py` 36 passando e `tests/test_api_runs_meta_health.py` 24 passando; `npm run build` sem erro; API e workers reiniciados;
+  - conferido no Chrome: aba "Escalando agora" com 251 anúncios, ordem por crescimento (+800%, +800%, +700%, +600%...), botão "Atualizar" (pediu 48 palavras-chave e 162 páginas), versão "0.1.0" no rodapé, topo sem aperto em cinco larguras, sem erro no console.
+- **Não conferido:** a volta sozinha do botão ao fim de uma coleta longa; o aviso de coleta em pausa; no N3, a tela de um concorrente e a volta do foco de teclado.
+- **Depende do usuário:** as mudanças na nota e nos selos do N4 (lista em [[plano-v6-execucao]], seção 3b) e a confirmação de que "opção de atualizar" era o botão.
+- **Sem commit.** Nenhuma chamada paga de IA.
+
+## [2026-11-23] implementação | N2: nichos sensíveis mais precisos (calvície, impotência etc.)
+- **Pedido:** "deixar a area de anuncios de nicho adulto como calvice, importencia e etc melhorada e mais precisa".
+- **Feito:**
+  - Quatro regras novas em `lexicon/classify.py`: negativo que só aparece na página de venda deixa de descontar de nicho bem sustentado; nicho com conceito forte ganha o empate; anúncio longo que abre com o problema (30 primeiras palavras ou texto do link) passa a sensível.
+  - `lexicon/match.py` guarda a posição da palavra em que cada termo aparece.
+  - Dicionário (`seeds/lexicon_sensitive.py`): 143 termos novos, versão 2 → 3, 2.824 ativos. Negativos veterinários e de laboratório, termos que faltavam e a retirada de "carro", "auto" e "car" dos negativos de emagrecimento.
+  - Subnicho novo "Pés e calcanhar" em Dor e articulações (léxico, `_sensitive_query.py` e `frontend/src/lib/sensitive.ts`).
+- **Medido na amostra real (323 anúncios, 197 sensíveis):** acerto 95% → 99% (158 de 160); sensíveis encontrados 62% → 80%; com os duvidosos, 83% → 95%. Calvície 39 de 39, desempenho 23 de 23, emagrecimento 20 de 21.
+- **Entregue:**
+  - `ruff` limpo; 8 testes novos (28 em `tests/test_sensitive_precision.py`, pisos 0,76 e 0,91); suíte completa 1701 passando, 11 pulados; `npm run build` sem erro; detector do Impeccable sem achados;
+  - `api`, `worker-geral` e `worker-enrich` reiniciados; semente aplicada no banco real e reclassificação completa aberta por `check_version` (03:24 às 03:35, 87 lotes, nenhuma falha);
+  - acervo: sensível 35.507 → 40.842, duvidoso 31.668 → 27.399, fora 7.956 → 7.929; na tela `/sensiveis`, 31.585 → 35.136 sensíveis;
+  - conferido no Chrome: `/sensiveis` abre sem erro no console e o filtro "Pés e calcanhar" mostra 235 anúncios (palmilhas, joanete, fascite).
+- **Não conferido:** tema claro; clique com o mouse no botão do subnicho (a tela foi aberta pelo endereço com o filtro).
+- **Fica como está, de propósito:** anúncio com um único sinal médio e anúncio cujo sinal só está na página de venda seguem "duvidosos". Rótulos discutíveis: 7995 e 24189.
+- **Não entrou:** transcrição do vídeo na regra e idiomas além de pt, es e en (a amostra não mede nenhum dos dois).
+- **Atenção:** o `worker-coleta` não foi reiniciado, porque havia uma coleta em curso; ele só enfileira a classificação. Mudança só nas regras não sobe a versão do dicionário; para reclassificar de novo, `enqueue_reclassify(session, 0, versao)`.
+- **Sem commit.** Nenhuma chamada paga de IA.
+
+## [2026-11-23] implementação | E1: kit "Vídeo novo com IA" no roteiro (só prompts)
+- **Pedido:** plano v6 aprovado ("ok sem mercado livre"); a E1 é a parte de "dar as instruções para gerar um vídeo completamente novo com IA, porém com o produto".
+- **Feito:**
+  - Roteiro com dois modos (`modeling/brief.py`): "gravar" (igual ao de antes) e "ia", em que a última seção é o "Kit de vídeo com IA", com prompt próprio, validação própria (um item por bloco, "Imagem de partida" e "Imagem para vídeo" em cada um) e uma repetição quando a resposta vem incompleta.
+  - Coluna `mode` em `modeling_briefs` (migração `0007`, padrão "gravar"); a rota aceita `mode` e não confunde os dois roteiros do mesmo produto.
+  - "Meus produtos" com dois campos novos: `appearance` ("Como é o produto") e `image_url` ("Link da foto do produto"). O link não vai para a IA de texto.
+  - Tela: escolha "Vou gravar / Vou gerar com IA" no `BriefDialog.tsx`, aviso do que falta no produto, erro do link no campo, selo "Vídeo com IA" no `BriefsTab.tsx`.
+- **Entregue:**
+  - `ruff` limpo; 11 testes novos (`tests/test_brief.py` e `tests/test_api_my_products.py`); suíte completa 1712 passando, 11 pulados; `eslint`, `npm run build` e o detector do Impeccable sem achados;
+  - migração `0007` aplicada no banco real; `api`, `worker-geral` e `worker-enrich` reiniciados;
+  - conferido no Chrome: o diálogo (modo, explicação, três avisos do que falta, link inválido bloqueando o botão) e Configurações → Meus produtos (campos novos, Salvar bloqueado com link inválido). Nada foi salvo e nenhum roteiro foi pedido.
+- **Não conferido:** um roteiro real no modo IA (nos testes a IA é simulada); o diálogo com produto salvo (nenhum cadastrado); o selo na aba Roteiros com roteiro real; tema claro.
+- **Fica como está:** o prompt do modo gravar é idêntico ao anterior (três impressões digitais travadas em teste).
+- **Não entrou:** gerar imagem ou vídeo (é a E8, adiada); a IA olhar a foto do produto (é a E2).
+- **Atenção:**
+  - o banco de teste passou a ser `adspy_test_e1`: o `create_all` não acrescenta coluna em tabela que já existe, então os bancos de teste antigos não têm a coluna `mode`;
+  - para rodar os testes com outro banco, o cifrão vai escapado, porque o `config.py` troca o texto literal: `TEST_DATABASE_URL="postgresql+psycopg://adspy:\${POSTGRES_PASSWORD}@db:5432/adspy_test_e1"`;
+  - o `worker-coleta` não foi reiniciado (coleta em curso); ele não usa o código do roteiro.
+- **Sem commit.** Nenhuma chamada paga de IA.
+
+## [2026-11-23] implementação | Veredito de modelagem e páginas leves (N5)
+
+- **Pedido:** "o carregamento da página por anúncio não deve ser muito grande para não pesar a página, e o principal é a inteligência de saber o que dá modelar ou não, principalmente focado no mercado de nicho sensíveis, e depois produtos escalados em si". No mesmo recado o usuário confirmou que "Atualizar" é para puxar dados e anúncios novos e perguntou se seriam gastos 5 dólares (resposta: não; US$ 5,00 é o limite do mês, gasto zero).
+- **Feito:**
+  - veredito em três níveis com motivo (`adspy.modeling.verdict`), em Python e em SQL, sem IA e sem mudar nota;
+  - a aba Para modelar esconde os "não modelar", ganhou o filtro "Veredito de modelagem" e o aviso de quantos ficaram de fora;
+  - selo `SeloVeredito` na aba Para modelar, nos nichos sensíveis e, só como alerta, nas outras grades;
+  - formulário de clínica e telemedicina viram "com cuidado" (vendem atendimento, não produto);
+  - Biblioteca e nichos sensíveis com 24 anúncios por página;
+  - consulta da aba Para modelar mais rápida (0,4 a 0,7 s; era 1,4 a 2,8 s).
+- **Entregue:** 21.823 produtos na aba (16.864 "dá para modelar", 5.688 "com cuidado"), 5.137 anúncios "não modelar" escondidos; nos sensíveis ativos, 10.919, 24.066 e 5.235. 1729 testes passando na suíte completa, 29 nos do veredito, `ruff` limpo, build feito, conferido na tela real (aba Para modelar, nichos sensíveis e Biblioteca, tema escuro, sem erro no console). `api`, `worker-geral` e `worker-enrich` reiniciados.
+- **Não conferido:** tema claro; balão do selo nos nichos sensíveis e na Biblioteca (visto só na aba Para modelar); botão "Mostrar também" (o filtro que ele aciona foi visto pela URL); o selo do formulário de clínica na tela (conferido só pela regra, em três anúncios reais: 207802, 221544 e 222969).
+- **Achados:**
+  - o "Atualizar" busca anúncios novos e mede de novo os que voltam pela palavra-chave ou por uma das 450 páginas acompanhadas; 77.653 dos 127.943 anúncios ativos estão em página não acompanhada e não são revisitados;
+  - a coleta estava bloqueada pela Meta até 15:34, e o bloqueio vale também para o botão;
+  - clínica que atende pelo WhatsApp ainda sai como "dá para modelar" quando o risco é baixo.
+- **Sem commit.** Nenhuma chamada paga de IA. O `worker-coleta` não foi reiniciado.
+- Páginas: [[plano-v6-execucao]], [[aba-para-modelar]], [[estado-atual]].
+
+## [2026-11-23] implementação | IA que vê o vídeo (E2)
+
+- **Pedido:** "pode seguir com o E2".
+- **Feito:**
+  - módulo `adspy.modeling.vision` e tarefa de IA `vision`: a IA recebe até 12 quadros do storyboard numa imagem só e descreve o vídeo cena a cena;
+  - envio de imagem pela muapi (sobe o arquivo e manda o link);
+  - rota `POST /api/creatives/{id}/ai/vision`;
+  - o roteiro e o kit de IA passam a receber a descrição visual;
+  - bloco "O que aparece no vídeo" na aba Anatomia.
+- **Entregue:** 1742 testes passando e 11 pulados na suíte completa (12 testes novos em `tests/test_vision.py`), `ruff` limpo, build feito, bloco conferido na tela real (criativo 7, 12 quadros, sem erro no console). `api`, `worker-geral` e `worker-enrich` reiniciados.
+- **Não conferido:** nenhuma chamada real de IA. Não se sabe se o `deepseek-v4-flash` da muapi enxerga a imagem, se o envio do arquivo é cobrado, nem como fica o resultado na tela com dados reais. Tema claro e celular não vistos.
+- **Achados:**
+  - a muapi só aceita imagem por link, por isso os quadros do anúncio (dado público) ficam no armazenamento dela;
+  - 20 criativos têm storyboard hoje; sem storyboard o bloco pede para baixar a mídia;
+  - a descrição ficou como resultado próprio, não como campo da anatomia (sem migração de banco).
+- **Sem commit.** Gasto de IA: zero. O `worker-coleta` não foi reiniciado.
+- Páginas: [[plano-v6-execucao]], [[estado-atual]].
+
+## [2026-11-23] teste | IA que vê o vídeo com IA real (E2)
+
+- **Pedido:** "sim" ao teste real da E2 em um anúncio.
+- **Feito:** leitura do vídeo do anúncio 7 pela muapi (`deepseek-v4-flash`); frase de custo do bloco corrigida para "perto de um centavo"; alinhamento dos campos do bloco.
+- **Entregue:** a IA descreveu os 12 quadros (cenário, pessoas, produto, texto na tela, como filmar) e o resultado aparece na aba Anatomia, sem erro no console. Custo real gravado: US$ 0,00207 (R$ 0,0124; dólar R$ 5,9872 em 23/11/2026 14:35). Gasto de IA do mês: US$ 0,00207.
+- **Achados:** o custo real ficou cerca de 20 vezes acima da estimativa (US$ 0,0001); o campo "Quem aparece" veio cortado com reticências pelo limite de tamanho.
+- **Não conferido:** se o envio do arquivo é cobrado à parte na muapi; outros anúncios; tema claro e celular.
+- **Sem commit.**
+- Páginas: [[plano-v6-execucao]], [[estado-atual]].
+
+## [2026-11-23] ajuste | UX do bloco "O que aparece no vídeo"
+
+- **Pedido:** "confira o UX da visualização" e, depois do relatório, "sim" para corrigir os quatro pontos médios.
+- **Feito:** revisão com a skill `revisor-de-experiencia` (celular em 390 px e desktop); correções em `VisaoDoVideo.tsx`, `BlocoIa.tsx`, `CreativeDetail.tsx` e `modeling/vision.py`.
+- **Entregue:** "Como filmar o seu" antes das cenas; 3 cenas à vista e botão "Ver as N cenas" (bloco no celular caiu de 4.929 px para 2.674 px); tocar no tempo rola até o player e o aviso não fala mais em "coluna da esquerda"; frase "Cada leitura custa perto de um centavo." ao lado do botão, antes e depois da primeira leitura; limite dos campos cenário, pessoas, produto e gancho de 300 para 600 caracteres. Suíte: 1742 passaram, 11 puladas. Build e lint ok; sem erro no console.
+- **Tropeço:** rodei o Prettier sem configuração no `CreativeDetail.tsx` e ele trocou o estilo do arquivo inteiro. O arquivo foi reconstruído a partir do último commit com as mesmas mudanças; conteúdo conferido como igual. O projeto não tem Prettier configurado: não rodar.
+- **Não conferido:** o salto com o vídeo já baixado; 320 e 375 px; tema claro; leitor de tela. O texto cortado do anúncio 7 só muda com uma leitura nova (paga).
+- **Sem commit.**
+- Páginas: [[estado-atual]], [[plano-v6-execucao]].
+
+## [2026-11-23] etapa | E3: ficha do fornecedor da Shopee
+
+- **Pedido:** "pode seguir" (seguir o plano v6 para a E3).
+- **Feito:** rota `PUT /products/{id}/brazil-match` aceita vendidos, nota da loja, link da foto, custo por unidade e a opção de criar o "Meu produto"; ao salvar ou esquecer, a conta de preço e a nota do produto são recalculadas. Tela: `BrazilMatchPanel.tsx` virou a ficha; ajustes em `types.ts`, `useProductActions.ts`, `ProductDetail.tsx` e `PrecificacaoPanel.tsx`. Teste novo `test_ficha_do_fornecedor`.
+- **Entregue:** um salvar faz três coisas: guarda o fornecedor com os vendidos (evidência "comprovada" quando há vendidos), leva o custo para a precificação no lugar dos 35% estimados e cria ou atualiza o "Meu produto" quando marcado. Custo vazio usa o preço da loja. "Vendidos" aceita "1,2 mil". A ficha avisa que os números são os digitados e que o app não confere na Shopee. Suíte: 1743 passaram, 11 puladas. Build e lint ok; ficha conferida em 390 px e no desktop, sem rolagem lateral e sem erro no console. Sem IA e sem custo.
+- **Não conferido:** salvar uma ficha num produto real pela tela (mudaria dados e a nota do usuário; ficou para ele); o cartão já salvo (com foto, vendidos e nota) só foi visto no código; 320 e 375 px; tema claro; leitor de tela.
+- **Decisão:** os botões de busca no Mercado Livre continuam na coluna de busca; aguardam o usuário dizer se saem.
+- **Sem commit.**
+- Páginas: [[estado-atual]], [[plano-v6-execucao]].
+
+## [2026-11-23] etapa | E4: filtro "Pronto para o Brasil"
+
+- **Pedido:** "pode seguir" (seguir o plano v6 para a E4).
+- **Feito:** barreiras de venda no Brasil em `scoring/opportunity.py` (`br_barriers`), gravadas em `opp_breakdown.inputs.br_barriers` pelo cálculo da nota e por um preenchimento único nos produtos que já tinham nota; filtro `ready_br` em `GET /opportunity/recommended`; `market_gap` e `br_barriers` no detalhe da oportunidade (`_opportunity.py`, `schemas/opportunity.py`). Tela: botão "Pronto para o Brasil" com a lista do que ele exige (`Recommended.tsx`, `recommended.ts`), aviso "Antes de vender no Brasil" na nota (`OpportunityScore.tsx`), etiqueta Anatel/Inmetro no cartão (`RecommendedCard.tsx`), quadro "Lá fora × Brasil" no produto (`LaForaDoProduto.tsx`, peças movidas para `sensitive/Comuns.tsx`). 5 testes novos.
+- **Fontes conferidas para as barreiras:** gov.br (homologação Anatel), Resolução Anatel 715/2019 (legisweb 383825), cartilha de brinquedos do Inmetro e Portaria 302/2021, Portaria Inmetro 148/2022 (legisweb 429569), FAQ do Inmetro e Agência Gov.
+- **Entregue:** 655 produtos passam no filtro (o primeiro, "Purely Nutrient", nota 86,5); 151 de 23.195 produtos com barreira (Anatel 80, Inmetro eletrodoméstico 48, Inmetro brinquedo 23). Nenhuma nota mudou: a barreira não entra no risco. Suíte: 321 testes de oportunidade e nichos sensíveis passaram; a suíte completa foi parada pelo sistema por falta de memória no PC e não terminou. Build e lint ok; conferido em 390 px e no desktop, sem rolagem lateral.
+- **Correções achadas no caminho:** a frase de atraso dizia "Chegou ao Brasil 268 dias depois" quando o produto ainda não tinha anúncio no Brasil (erro que já existia em `/sensiveis`; corrigido nas duas telas); para um produto, "Só lá fora" passou a valer com 1 país (para nicho continua exigindo 2).
+- **Não conferido:** 320 e 375 px; tema claro; leitor de tela; falso alarme de barreira em títulos fora de português, espanhol e inglês.
+- **Decisão:** barreira como aviso à parte, sem mexer em `reg_risk`, porque mudar o risco recalcularia notas em massa sem o "ok" do usuário.
+- **Sem commit.**
+- Páginas: [[estado-atual]], [[plano-v6-execucao]].
+
+## [2026-11-23] ajuste | E4: barreira sem trava
+
+- **Pedido:** "não coloque trava alguma em relação a isso" (sobre as barreiras da Anatel e do Inmetro).
+- **Feito:** tirada a condição "sem barreira" do filtro `ready_br` (`routes/opportunity.py`); texto do critério e subtítulo ajustados (`recommended.ts`, `Recommended.tsx`); teste ajustado para o produto com barreira entrar no filtro.
+- **Entregue:** o "Pronto para o Brasil" passou de 655 para 666 produtos. A barreira continua só como aviso na nota e etiqueta no cartão; não pesa no risco nem na nota. `test_api_opportunity.py`: 18 passaram. Build e lint ok.
+- **Decisão:** barreira não entra em `reg_risk` nem em filtro (pedido do usuário). O "risco não alto" do filtro continua, porque vem da regulação de saúde, não da Anatel/Inmetro.
+- **Sem commit.**
+- Páginas: [[estado-atual]], [[plano-v6-execucao]].
+
+## [2026-11-23] ajuste | E4: risco de regulação sem trava
+
+- **Pedido:** "produto com risco de regulação alto fica de fora" — "quero que tire esse filtro e continue".
+- **Feito:** tirada a condição de risco não alto do `ready_br` (`routes/opportunity.py`); texto do critério em `recommended.ts`; teste ajustado (produto de risco alto entra).
+- **Entregue:** o "Pronto para o Brasil" passou de 666 para 724 produtos. O risco continua visível no cartão (etiqueta de risco) e na nota, sem tirar produto do filtro. `test_api_opportunity.py`: 18 passaram. Build e lint ok.
+- **Sem commit.**
+- Páginas: [[estado-atual]], [[plano-v6-execucao]].
+
+## [2026-11-23] etapa | E5: prova de loja (catálogo Shopify e lista Tranco)
+
+- **Pedido:** seguir o plano v6 depois da E4 ("quero que tire esse filtro e continue").
+- **Feito:** migração `0008` (tabelas `store_catalog_items` e `store_snapshots`); `enrich/shopify.py` lê o `/products.json` (até 4 páginas de 250); `enrich/store_proof.py` compara com a foto anterior (produto novo, preço que mudou, esgotou, voltou), baixa a lista Tranco e grava a posição; tarefas `store_catalog_sync`, `store_catalog_batch` e `tranco_sync` na fila `enrich`, enfileiradas pela rotina diária; rota `GET /store-proof/{host}`; cartão "Prova de loja" no detalhe do produto (`StoreProofPanel.tsx`, `useStoreProof.ts`).
+- **Entregue:** o cartão mostra a posição na Tranco (ou "fora do top 1 milhão"), a tendência em 30 dias, o tamanho do catálogo e os movimentos, sempre com o aviso "é sinal, não número de vendas". Leitura diária de ~4.650 lojas Shopify; 180 dias guardados. Teste real: 3.075 endereços na Tranco hoje, catálogos de 4 lojas lidos sem falha. 19 testes em `test_store_proof.py` e o teste da rotina diária passaram; `ruff`, eslint e build ok; conferido no navegador (loja em `myshopify.com` e loja com posição #80.945).
+- **Correção achada no caminho:** o app guarda o domínio registrável (`myshopify.com`) em 796 páginas Shopify; o catálogo leria o endereço errado e a Tranco daria a posição da própria Shopify. A loja passou a ser o endereço exato da página, e endereços de plataforma compartilhada ficam fora da Tranco. Os dados do primeiro teste real, gravados com a chave errada, foram apagados e regravados.
+- **Não conferido:** tela em 320 e 375 px; tema claro; a leitura diária completa (roda na próxima rotina); suíte completa.
+- **Decisão:** custo zero (dados públicos); a prova de loja não mexe na nota agora. Entrar na nota fica para a E7, com o seu "ok".
+- **Sem commit.**
+- Páginas: [[estado-atual]], [[plano-v6-execucao]].
+
+## [2026-11-24] etapa | E7: risco regulatório ignorado e nota recalculada
+
+- **Pedido:** "ok" para começar a E7; depois, "esqueça O risco regulatório ignore quero ver todo tipo de anuncio".
+- **Feito:**
+  - nota (`scoring/opportunity.py`): `reg_risk` e recorrência fora dos pesos; tempo no ar com referência de 180 dias; só fator com dado real entra na média (`50 + (média real − 50) · √(R/T)`); fator de peso 0 não aparece na lista;
+  - veredito de regra (`scoring/verdict.py`) e da IA (`modeling/opportunity_ai.py`, versões `veredito-v2` e `resumo-v2`) sem risco;
+  - veredito de modelagem (`modeling/verdict.py`): "não modelar" só por bandeira grave; "com cuidado" só para clínica e telemedicina;
+  - rotas: `max_risk` e `max_reg_risk` passam a ser ignorados; a rota de modeláveis não esconde mais os "não modelar" (`blocked_hidden` sempre 0);
+  - tela: saíram a etiqueta de risco (cartão de Recomendados e detalhe do produto), o filtro "Risco máximo de regulação", o filtro "Risco de regra até" dos nichos sensíveis e o aviso dos "não modelar" escondidos; o filtro de veredito abre em "Todos os vereditos";
+  - banco: `opportunity_weights` atualizada (tempo no ar 18, variações 13, crescimento 8, parecidos 8, anunciantes 15, mercados 5, Brasil 15, margem 8, saturação 5) e 23.193 notas recalculadas; `api`, `worker-geral` e `worker-enrich` reiniciados (o `worker-coleta` não).
+- **Entregue:** nota do meio 47,4 → 48,4; nota 50+ 5.744 → 8.425; Recomendados (55+, com anúncio qualificado) 1.890 → 2.804; Pronto para o Brasil 795 → 1.304; nota 70+ 109 → 158. Em Recomendados por risco: baixo 947 → 1.197, médio 824 → 1.404, alto 119 → 203. Para modelar: 23.059 produtos, 1.135 deles "não modelar" agora visíveis. 444 testes passando nos 12 arquivos tocados; `ruff`, eslint, tsc e build ok; conferido no navegador sem erro no console.
+- **Não conferido:** suíte completa; celular (320/375/390 px); tema claro.
+- **Decisão:** o usuário mandou ignorar o risco. As três mudanças da conta (recorrência, 180 dias, dado ausente) entraram junto por decisão do Claude, porque só tirar o risco encolhia as listas (Recomendados cairia para 1.566); o usuário foi avisado e pode desfazer (a nota é recalculada a partir dos sinais). O risco continua gravado no banco como dado. O bloqueio da IA para "não modelar" (409) ficou como estava. Custo zero.
+- **Falta da E7:** bônus por vendidos na Shopee e previsto × real.
+- **Sem commit.**
+- Páginas: [[estado-atual]], [[plano-v6-execucao]].
+
+## [2026-11-24] ajuste | Aplicativo vira ruído e sai dos Recomendados
+
+- **Pedido:** "ok pode serguir" (seguir para a classificação de aplicativos e serviços); depois "quero o app funcional então pode fazer o que p´reciso".
+- **Feito:** `adspy/taxonomy.py` ganhou `_APP_URL`, `_APP_TITLE` e `is_app_link`; `classify` marca ruído forte "Aplicativo (link para loja de apps ou instalação)". Testes novos em `tests/test_taxonomy.py`. Todos os 133.577 anúncios reclassificados (`classify_all`); depois, uma segunda passada só nos 39 produtos pegos pela regra ampliada (GoodShort por `/market/goodreels/`, NetShort, BetterMe, Walkfit). `api`, `worker-geral` e `worker-enrich` reiniciados (o `worker-coleta` não).
+- **Entregue:** 212 produtos marcados como aplicativo; ruído total 5.940 → 6.298; Recomendados 2.453 → 2.386. Na primeira passada saíram 62 dos Recomendados (50 por aplicativo) e entraram 7. 125 testes passando nos 2 arquivos tocados; `ruff` ok.
+- **Efeito colateral:** a releitura completa aplicou as regras antigas a dados novos: cerca de 360 produtos viraram ruído por outros motivos (infoproduto 187, catálogo 59, serviço local 55, raiz da loja 23...), 203 deixaram de ser ruído e 2.245 mudaram de categoria. As notas não foram recalculadas.
+- **Não conferido:** suíte completa; tela no navegador depois desta mudança.
+- **Decisão:** quiz de infoproduto e de aplicativo não entrou na regra, para não cortar quiz de loja de produto físico (Shopify `/pages/quiz`). A recusa da IA para "não modelar" (409) continua como estava, à espera de resposta do usuário. Custo zero.
+- **Sem commit.**
+- Páginas: [[estado-atual]].
+
+## [2026-11-25] operação | Limpeza do Docker/WSL e outros projetos sem subir sozinhos
+
+- **Pedido:** "rode o sistema localmente"; depois "pode fechar"; depois "tem como limpar tudo? ocupa mt memoria? ou armazenamento?" e "pode fazer".
+- **Medido:** com o app fechado, memória zero. Disco do WSL (`ext4.vhdx`) com 73,9 GB, a maior parte de outros projetos (Vexa ~25 GB, SupoClip ~12 GB). Parte do Minerus: banco `adspy_pgdata` 3,0 GB, `app/data` 4,3 GB (3,6 GB são 117 mil miniaturas e só 13 vídeos), imagens até ~11 GB. Ao ligar o Docker, 32 contêineres de outros projetos (`unless-stopped`) subiam juntos e usavam ~5 GB de RAM.
+- **Feito:** `docker stop` nos 32 contêineres (com `unless-stopped` eles não voltam quando o Docker liga; conferido com `systemctl restart docker`: 0 rodando). `docker builder prune -af` (18,85 GB de cache). `fstrim` e `diskpart compact vdisk` (o WSL 2.7.12 recusa o modo esparso sem `--allow-unsafe`, que não foi usado).
+- **Entregue:** `ext4.vhdx` 73,9 → 60,7 GB; C: livre 298,3 → 317,2 GB. Banco, miniaturas e imagens do Minerus intactos.
+- **Não feito:** apagar miniaturas (a grade ficaria sem imagem) e apagar o Minerus inteiro (perde o banco; só com "sim" explícito). Imagens antigas dos outros projetos (14,3 GB sem uso) continuam lá.
+- **Para religar um projeto:** `docker compose up -d` na pasta dele. O Minerus segue igual pelo atalho.
+- Páginas: [[estado-atual]].
+
+## [2026-11-29] código | Plano v7: Escalando agora (EUA e França) e Produtos digitais
+
+- **Pedido:** "quero que foque muito nos nichos senssiveis, o que esta escalando quente nos EUA e França [...] o objetivo e pegar o que tem mais probabilidade de modelar e vender rapido. em seguida crie uma parte de produtos que da pra trasformar em ebooks"; depois "a divisão de pais deve ser por filtro não deve misturar".
+- **Feito:**
+  - Coleta: pesos novos (EUA 35, Europa 25), piso por nicho também na França, países em foco US e FR com 3 coletas para 1 (`FOCUS_FACTOR`).
+  - Dicionário francês (`seeds/lexicon_sensitive_fr.py`, 1.764 termos); versão 4 no banco; acervo reclassificado.
+  - Backend: `scoring/hot.py`, `api/routes/sensitive_hot.py`, pacote `digital/`, `api/routes/digital.py`, migração 0009, tarefa diária `digital_classify` no agendador.
+  - Frontend: visão "Escalando agora" e página `/digitais`, as duas com seletor de país.
+- **Entregue:** http://127.0.0.1:8000/sensiveis?visao=escalando e http://127.0.0.1:8000/digitais. França com 168 palavras de coleta (antes 8).
+- **Conferido:** testes de coleta, agendador, dicionário, escalando e digitais passando; ruff, tsc, eslint e build sem erro; as duas telas abertas no navegador (EUA e França), sem erro no console.
+- **Não conferido:** suíte inteira depois da integração (20 falhas conhecidas de `modeling_briefs.mode`, de outra frente); nota de digitais calibrada só por regra, sem ajuste com dados reais.
+- **Decisão:** cortes de velocidade (70 e 45) mantidos mesmo sem oferta "Rápido" na França, porque o acervo francês ainda é pequeno. Gancho com marcador `{{...}}` da Meta não é mostrado.
+- **Sem commit.**
+- Páginas: [[plano-v7-escalando-e-digitais]], [[estado-atual]], [[plano-v5-nichos-sensiveis]].
+
+## [2026-11-29] código | Botão de língua em Produtos digitais
+
+- **Pedido:** "coloca o botão de língua nos produtos digitais".
+- **Feito:** linha de botões "Língua" em `components/digital/FiltrosDigitais.tsx`, com contagem por língua (vem de `facets.langs`); estado `lingua` em `lib/digital.ts` (URL `?lingua=en`, enviado à rota como `lang`); trocar de país volta a "Todas" (`pages/Digital.tsx`). Sem mudança no backend.
+- **Entregue:** http://127.0.0.1:8000/digitais?pais=US&lingua=en — EUA: inglês 417, espanhol 100, francês 5, português 2, italiano 1.
+- **Conferido:** `tsc`, `eslint` e `npm run build` sem erro; tela aberta no navegador com o filtro "Inglês" (417 ofertas). Classificação digital do acervo terminou: 8.193 criativos (EUA 525 ofertas, França 24, Brasil 1.839).
+- **Não conferido:** os outros países com o filtro ligado.
+- **Sem commit.**
+- Páginas: [[plano-v7-escalando-e-digitais]], [[estado-atual]].

@@ -64,6 +64,7 @@ export const CONFIANCA: Record<string, string> = {
 /** Abas rápidas da grade de criativos. Cada uma é um atalho para filtros que moram na URL. */
 export type AbaRapida =
   | 'campeoes'
+  | 'escalando'
   | 'em_alta'
   | 'ascensao'
   | 'validados'
@@ -75,10 +76,16 @@ export type AbaRapida =
 export const ABAS_RAPIDAS: { value: AbaRapida; label: string; ajuda: string }[] = [
   { value: 'campeoes', label: 'Campeões', ajuda: SELOS.campeao.regra },
   {
+    value: 'escalando',
+    label: 'Escalando agora',
+    ajuda:
+      'Já passaram do teste e continuam crescendo: no ar há 7 dias ou mais, com 3 ou mais variações, e ganharam variações nos últimos 7 dias ou nas últimas 72 horas. É o sinal mais forte de que o anunciante está pondo mais verba.',
+  },
+  {
     value: 'em_alta',
     label: 'Em alta',
     ajuda:
-      'Cresceram de verdade: ganharam variações nos últimos 7 dias ou nas últimas 72 horas, têm 3 ou mais variações e estão no ar há até 14 dias.',
+      'Novos que cresceram de verdade: ganharam variações nos últimos 7 dias ou nas últimas 72 horas, têm 3 ou mais variações e estão no ar há até 14 dias.',
   },
   { value: 'ascensao', label: 'Em ascensão', ajuda: SELOS.ascensao.regra },
   { value: 'validados', label: 'Validados', ajuda: SELOS.validado.regra },

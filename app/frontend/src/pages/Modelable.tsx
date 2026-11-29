@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from '
 import { Check, MagicWand, MagnifyingGlass } from '@phosphor-icons/react'
 import { BatchBar } from '@/components/creative/BatchBar'
 import { CreativeCard, CreativeCardSkeletonGrid } from '@/components/creative/CreativeCard'
+import { SeloVeredito } from '@/components/creative/SeloVeredito'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { Pagination } from '@/components/common/Pagination'
@@ -21,7 +22,7 @@ import { useUrlFilters } from '@/hooks/useUrlFilters'
 import { OFFER_TYPE_OPTIONS } from '@/lib/filters'
 import { formatName, formatNumber } from '@/lib/format'
 import { useMarket } from '@/lib/market'
-import type { ModelableItem, ModelableSortKey } from '@/lib/types'
+import type { ModelableItem, ModelableSortKey, ModelableVerdictFilter } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { AnimatePresence, SkeletonSwap, Stagger } from '@/lib/motion'
 
@@ -35,8 +36,16 @@ const ORDENS: { value: ModelableSortKey; label: string }[] = [
 const NOTAS_MINIMAS = [0, 40, 55, 65]
 
 /** Filtros da tela, guardados na URL (ver `useUrlFilters`). */
-const FILTROS_PADRAO = { q: '', oferta: '', formato: '', nota: 0, dias: 0, prontos: false, ordem: 'modeling', pagina: 1 }
+const FILTROS_PADRAO = { q: '', oferta: '', formato: '', nota: 0, dias: 0, veredito: '', prontos: false, ordem: 'modeling', pagina: 1 }
 const DIAS_MINIMOS = [0, 7, 14, 30]
+
+/** Vazio (padrão) mostra todo tipo de anúncio; o selo do cartão diz o veredito de cada um. */
+const VEREDITOS: { value: ModelableVerdictFilter; label: string }[] = [
+  { value: '', label: 'Todos os vereditos' },
+  { value: 'pode', label: 'Só dá para modelar' },
+  { value: 'cuidado', label: 'Só modelar com cuidado' },
+  { value: 'nao', label: 'Só não modelar' },
+]
 
 function corDaNota(n: number): string {
   if (n >= 75) return 'bg-success'
@@ -73,7 +82,8 @@ function NotaDeModelagem({ item }: { item: ModelableItem }) {
           {b.missing.length ? <p className="mt-1">Falta: {b.missing.join(', ')}.</p> : null}
         </TooltipContent>
       </Tooltip>
-      <div className="mt-1.5 flex flex-wrap gap-1">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+        <SeloVeredito veredito={item.verdict} />
         {b.reasons.slice(0, 3).map((r) => (
           <span key={r} className="rounded bg-success/10 px-1.5 py-0.5 text-2xs text-success">
             {r}
@@ -134,6 +144,8 @@ export default function Modelable() {
   const [filtros, setFiltros] = useUrlFilters(FILTROS_PADRAO)
   const { q, oferta: offerType, formato: format, nota: minScore, dias: minDays, prontos: ready, pagina: page } = filtros
   const sort = filtros.ordem as ModelableSortKey
+  // valor estranho na URL cai no padrão (a API recusaria com erro)
+  const verdict = (VEREDITOS.some((v) => v.value === filtros.veredito) ? filtros.veredito : '') as ModelableVerdictFilter
   const [texto, setTexto] = useState(q)
   const [selecionados, setSelecionados] = useState<Set<number>>(new Set())
 
@@ -159,6 +171,7 @@ export default function Modelable() {
     minScore,
     minDays,
     ready,
+    verdict,
     sort,
     page,
   })
@@ -177,7 +190,8 @@ export default function Modelable() {
     document.querySelector('main')?.scrollTo({ top: 0 })
   }
 
-  const temFiltro = q !== '' || offerType !== '' || format !== '' || minScore > 0 || minDays > 0 || ready
+  const temFiltro =
+    q !== '' || offerType !== '' || format !== '' || minScore > 0 || minDays > 0 || verdict !== '' || ready
   const formatos = opcoes?.formats ?? []
 
   return (
@@ -227,7 +241,7 @@ export default function Modelable() {
             size="sm"
             onClick={() => {
               setTexto('')
-              setFiltros({ q: '', oferta: '', formato: '', nota: 0, dias: 0, prontos: false, pagina: 1 })
+              setFiltros({ q: '', oferta: '', formato: '', nota: 0, dias: 0, veredito: '', prontos: false, pagina: 1 })
             }}
           >
             Limpar filtros
@@ -235,7 +249,7 @@ export default function Modelable() {
         ) : null}
       </div>
 
-      <FilterDisclosure label="Buscar e filtrar criativos" count={[q, offerType, format, minScore, minDays].filter(Boolean).length}>
+      <FilterDisclosure label="Buscar e filtrar criativos" count={[q, offerType, format, minScore, minDays, verdict].filter(Boolean).length}>
       <div className="filter-primary">
         <div className="relative min-w-[14rem] flex-1">
           <MagnifyingGlass
@@ -303,6 +317,19 @@ export default function Modelable() {
           {DIAS_MINIMOS.map((n) => (
             <option key={n} value={n}>
               {n === 0 ? 'Qualquer tempo no ar' : `${n} dias no ar ou mais`}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Veredito de modelagem"
+          value={verdict}
+          onChange={(e) => {
+            setFiltros({ veredito: e.target.value, pagina: 1 })
+          }}
+        >
+          {VEREDITOS.map((v) => (
+            <option key={v.value} value={v.value}>
+              {v.label}
             </option>
           ))}
         </Select>

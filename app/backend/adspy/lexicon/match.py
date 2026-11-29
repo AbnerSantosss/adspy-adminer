@@ -43,6 +43,8 @@ class Hit:
     term: str = ""
     display: str = ""
     lang: str = "*"
+    # palavra do campo em que o termo aparece pela primeira vez (-1 = não informado)
+    pos: int = -1
 
 
 @dataclass(frozen=True, slots=True)
@@ -326,6 +328,7 @@ def match_terms(
             term=e.term,
             display=e.display,
             lang=e.lang,
+            pos=spans[e.idx][0][0],
         )
         for e in best.values()
     ]

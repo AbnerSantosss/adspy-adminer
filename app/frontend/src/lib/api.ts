@@ -166,6 +166,10 @@ export const runProductAi = (productId: number, task: ProductAiTask, force = fal
 export const runTranslateAdapt = (creativeId: number, force = false) =>
   apiJson.post<AiRunOut>(`/creatives/${creativeId}/ai/translate-adapt`, { force })
 
+/** Pede à IA para olhar os quadros do vídeo e descrever o que aparece. */
+export const runVision = (creativeId: number, force = false) =>
+  apiJson.post<AiRunOut>(`/creatives/${creativeId}/ai/vision`, { force })
+
 /** Último resultado de cada tarefa de IA do produto/criativo e os pedidos em andamento. */
 export const getAiResults = (subjectType: 'product' | 'creative', subjectId: number, task?: AiTaskId) =>
   api<AiResultsOut>(`/ai/results${qs({ subject_type: subjectType, subject_id: subjectId, task })}`)
@@ -181,7 +185,6 @@ export type RecommendedParams = {
   category?: string[]
   min_opportunity?: number
   evidence?: string[]
-  max_risk?: string
   min_br_fit?: number
   max_saturation?: number
   min_price_brl?: number
@@ -191,6 +194,8 @@ export type RecommendedParams = {
   country?: string[]
   exclude_noise?: boolean
   favorite?: boolean
+  /** Só os "Pronto para o Brasil" */
+  ready_br?: boolean
   sort?: RecommendedSortKey
   page?: number
   page_size?: number

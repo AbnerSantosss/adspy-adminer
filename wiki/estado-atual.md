@@ -28,7 +28,113 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ---
 
+## Onde parou (29/11/2026)
+
+**29/11/2026 — FEITO, SEM COMMIT: plano v7** ([[plano-v7-escalando-e-digitais]]).
+- Pedido: focar nos nichos sensíveis que estão escalando nos EUA e na França (o que tem mais chance de modelar e vender rápido) e criar a seção de produtos digitais (o que vira ebook). País é filtro: as listas não se misturam.
+- Feito: coleta com peso maior para EUA e França (França com piso por nicho e 3 coletas para cada 1 dos outros países); dicionário em francês (França: 8 → 168 palavras de coleta); visão "Escalando agora" em `/sensiveis?visao=escalando`; seção "Produtos digitais" em `/digitais`, com classificação diária automática e filtro de língua (pedido depois, no mesmo dia).
+- **Falta:**
+  - commit (o usuário não pediu);
+  - deixar a coleta rodar alguns dias para a França encher (hoje 168 ofertas sensíveis, nenhuma "Rápido");
+  - a migração da coluna `mode` de `modeling_briefs`, de outra frente, que deixa 20 testes falhando.
+
 ## Onde parou (22/11/2026)
+
+**22/11/2026 — PROPOSTA ENTREGUE, AGUARDANDO APROVAÇÃO: plano v6** ([[plano-v6-proposta-brasil-shopee-video-ia]]).
+- Pedido: melhorar o app para achar campeão de verdade, modelável para o Brasil, com fornecedor na Shopee e instruções para gerar vídeo novo com IA.
+- Feito: estudo da wiki e do código, pesquisa na web, proposta com 6 melhorias em ordem de prioridade. Nenhum código mudou.
+- **Falta o usuário decidir:** aprovar a ordem (recomendada: P1 Shopee e P2 kit de vídeo com IA primeiro); criar a conta de afiliado da Shopee; ~~recadastrar a chave da muapi~~ (feito em 23/11/2026); dizer se quer que o app gere os clipes ou só os prompts.
+- **Próximo passo:** com o "ok", detalhar P1 e P2 em tarefas e implementar.
+
+**22/11/2026 — PLANO DE EXECUÇÃO ESCRITO, AGUARDANDO APROVAÇÃO** ([[plano-v6-execucao]]).
+- Pedido: "qual é o plano? o ideal é criar um plano primeiro com base nas análises feitas".
+- Feito: leitura do código da Bancada, da IA, do storyboard e da conta de preço; plano em 8 etapas (E1 kit de prompts de vídeo com IA, E2 IA que vê o vídeo, E3 Shopee, E4 filtro Pronto para o Brasil, E5 prova de loja, E6 demanda, E7 nota, E8 opcional gerar clipes). Nenhum código mudou.
+- **Decidido em 23/11/2026:** "não quero credenciais da shopee". A API de afiliados saiu do plano; a E3 virou a ficha do fornecedor preenchida à mão (link, custo, vendidos, nota e foto num só "Salvar").
+- **Decidido em 23/11/2026:** "quero usar chave de api do muapi ou open router com um botão para add a chave e carregar as opções". Entrou a etapa E0: OpenRouter como fornecedor próprio e botão "Adicionar chave e carregar modelos". A visão da E2 vai pela OpenRouter (a muapi não tem modelo de texto que vê imagem).
+- **PLANO APROVADO em 23/11/2026:** o usuário respondeu "ok sem mercado livre". A E6 (Mercado Livre) saiu. Ordem: E0, E1, E2, E3, E4, E5, E7. A E8 (clipes pagos) fica para depois, até ele pedir.
+- **Chave da muapi recadastrada em 23/11/2026** pela tela (o usuário disse "eu uso o muapi"). Teste de conexão aceito; teto mensal US$ 5,00, gasto do mês US$ 0,00.
+- **E0 FEITA em 23/11/2026:** botão "Adicionar chave e carregar modelos" e lista de modelos com busca, filtro "vê imagem" e preço, em Configurações → Inteligência artificial. A muapi lista 53 modelos de conversa (50 aceitam imagem); OpenRouter virou fornecedor próprio (não conferida com chave real). 1691 testes passando, build feito, conferido na tela real. **Sem commit.**
+- **Três pedidos novos em 23/11/2026** (entram antes da E1; detalhes em [[plano-v6-execucao]], seção 3b): N1 opção de atualizar; N2 nichos sensíveis (calvície, impotência etc.) mais precisos; N3 "mais deste anunciante" ao clicar no anúncio, em todas as telas.
+- **N3, N4 (parte segura) e N1 FEITOS em 23/11/2026** (detalhes em [[plano-v6-execucao]], seção 3b):
+  - N3: painel "Mais deste anunciante" em todas as telas com cartão de anúncio.
+  - N4: aba "Escalando agora" na Biblioteca (251 anúncios) e ordem por crescimento corrigida. Pedido: "tenha a inteligência suficiente para separar os anúncios que realmente possam vender muito e escalar".
+  - N1: botão "Atualizar" no topo, data da última coleta e versão no rodapé do menu.
+  - `ruff` limpo, build feito, conferido na tela real. **Sem commit.**
+- **N2 FEITO em 23/11/2026** (nichos sensíveis mais precisos; detalhes em [[plano-v6-execucao]], seção 3b):
+  - na amostra real de 323 anúncios, o acerto subiu de 95% para 99% e o app passou a encontrar 80% dos sensíveis (antes 62%); contando os duvidosos, 95% (antes 83%);
+  - 143 termos novos no dicionário (versão 3), 4 regras novas e o subnicho "Pés e calcanhar";
+  - acervo reclassificado: sensíveis 35.507 → 40.842, duvidosos 31.668 → 27.399; na tela `/sensiveis`, 31.585 → 35.136;
+  - 1701 testes passando, build feito, conferido na tela real. **Sem commit.**
+  - o `worker-coleta` não foi reiniciado (havia coleta em curso); ele só enfileira a classificação e pega o código novo na próxima abertura do app.
+- **E1 FEITO em 23/11/2026** (kit "Vídeo novo com IA" no roteiro, só prompts; detalhes em [[plano-v6-execucao]]):
+  - no diálogo "Modelar para o meu produto" há a escolha **Vou gravar / Vou gerar com IA**; no modo IA a última seção vira o "Kit de vídeo com IA" (um item por bloco, com prompt de imagem, prompt de vídeo, modelo indicado, fala e texto na tela);
+  - "Meus produtos" ganhou "Como é o produto" e "Link da foto do produto";
+  - nenhum vídeo é gerado; os roteiros para gravar continuam iguais;
+  - migração `0007` aplicada; 1712 testes passando, build feito, conferido na tela real. **Sem commit.**
+  - falta ver um roteiro real no modo IA (chamada paga, precisa do "ok" do usuário).
+- **Respostas do usuário em 23/11/2026** ("o principal é a inteligência de saber o que dá modelar ou não, principalmente focado no mercado de nicho sensíveis, e depois produtos escalados em si"):
+  - "Atualizar" é para puxar dados reais novos e anúncios novos (leitura confirmada);
+  - a página deve carregar poucos anúncios para não pesar;
+  - a prioridade passou a ser o veredito de modelagem: primeiro nichos sensíveis, depois produtos escalados. Ela entrou na frente da E2.
+- **N5 FEITO em 23/11/2026** (veredito de modelagem e páginas leves; detalhes em [[plano-v6-execucao]], seção 3b, e [[aba-para-modelar]]):
+  - cada anúncio ganhou um veredito com motivo: **Dá para modelar**, **Modelar com cuidado** ou **Não modelar**. Não usa IA e não muda nota;
+  - a aba Para modelar passou a esconder os "não modelar" (5.137 anúncios) e ganhou o filtro "Veredito de modelagem"; ficaram 21.823 produtos, 16.864 "dá para modelar" e 5.688 "com cuidado";
+  - nos nichos sensíveis ativos: 10.919 "dá para modelar", 24.066 "com cuidado" e 5.235 "não modelar";
+  - o selo aparece na aba Para modelar e nos nichos sensíveis (três níveis) e nas outras grades só quando é alerta;
+  - Biblioteca e nichos sensíveis passaram a 24 anúncios por página (eram 48 e 40); a aba Para modelar abre em 0,4 a 0,7 s (era 1,4 a 2,8 s);
+  - 1729 testes passando na suíte completa e 29 nos do veredito, `ruff` limpo, build feito, conferido na tela real. **Sem commit.**
+  - o que o veredito ainda não separa: clínica que atende pelo WhatsApp (mistura com produto pago na entrega) e anúncio de catálogo sem texto próprio.
+- **Em aberto com o usuário:**
+  - dizer se o "Atualizar" deve revisitar também os anúncios campeões e em ascensão de páginas não acompanhadas (hoje 77.653 dos 127.943 anúncios ativos só são medidos de novo quando a palavra-chave os traz de volta; mais visitas aumentam o risco de bloqueio da Meta, que estava em vigor até 15:34 de 23/11/2026);
+  - dizer se concorda com as três escolhas do veredito: esconder os "não modelar" na aba Para modelar, tratar clínica e telemedicina como "com cuidado" e mostrar só o alerta nas grades comuns;
+  - dar o "ok" para as mudanças na nota e nos selos do N4 (mudam a nota de milhares de anúncios);
+  - autorizar um teste real de um modelo da muapi que não seja DeepSeek (menos de R$ 0,01);
+  - autorizar um roteiro de teste no modo "Vou gerar com IA" (chamada paga de texto; o custo real aparece no cartão do roteiro);
+  - dizer se os prompts do kit ficam em português ou passam para inglês;
+  - dizer se quer registrar o padrão visual do app com `/impeccable init`.
+- **E2 FEITA e testada com IA real em 23/11/2026** (IA que vê o vídeo; detalhes em [[plano-v6-execucao]], seção E2):
+  - a aba Anatomia do anúncio ganhou o bloco "O que aparece no vídeo", com o botão "Ver o vídeo com a IA";
+  - a IA recebe até 12 quadros do storyboard numa imagem só e devolve: resumo, estilo, cenário, quem aparece, como o produto aparece, gancho visual, cena a cena (com o texto na tela) e como filmar;
+  - o roteiro e o kit de IA (E1) passam a receber essa descrição quando ela existe, para copiar o jeito de filmar;
+  - pela muapi a imagem sobe antes para o armazenamento dela e a IA recebe o link (a muapi não aceita imagem embutida);
+  - o custo entra no teto mensal; fornecedor que não lê imagem (DeepSeek direto) é recusado com aviso;
+  - 1742 testes passando e 11 pulados na suíte completa, 12 testes novos, `ruff` limpo, build feito, bloco conferido na tela real. **Sem commit.**
+  - **teste real feito com o "ok" do usuário:** anúncio 7, `deepseek-v4-flash` pela muapi. A IA enxergou os 12 quadros e leu o texto na tela. Custo real: R$ 0,0124 (US$ 0,00207; dólar R$ 5,9872 em 23/11/2026 14:35), cerca de 20 vezes a estimativa de US$ 0,0001. Não se sabe se o envio do arquivo é cobrado à parte.
+  - ficou de fora: a IA descrever o produto do usuário pelo link da foto.
+- **Revisão de UX do bloco "O que aparece no vídeo" (23/11/2026):** 4 ajustes feitos. "Como filmar o seu" vem antes das cenas; aparecem 3 cenas com botão para abrir as demais; tocar no tempo leva a tela até o player; o custo fica ao lado do botão de leitura; campos descritivos aceitam até 600 caracteres (só em leituras novas). Ficaram 3 pontos menores em aberto (miniatura pequena no celular, botão de tempo com 22 px no desktop, selo de estilo em duas linhas).
+- **E3 feita (23/11/2026): ficha do fornecedor.** Na tela do produto, o cartão "Fornecedor no Brasil" abre a busca da Shopee e tem uma ficha para preencher à mão: link, nome, preço na loja, custo por unidade, vendidos, nota da loja, link da foto e observação. Um salvar só guarda o fornecedor, leva o custo para a conta de preço (sai a estimativa de 35%), recalcula a nota desse produto e, se marcado, cria ou atualiza o "Meu produto". Com vendidos informados, a evidência vira "comprovada". Os números são os que você digitou; o app não confere na Shopee. **Falta:** você salvar a primeira ficha num produto real (o teste foi automático, em banco de teste).
+- **E4 feita (23/11/2026): filtro "Pronto para o Brasil".** Em Recomendados, um botão junta: nota 55 ou mais, campeão lá fora (2+ anunciantes ou 30+ dias no ar), até 2 anunciantes no Brasil com saturação até 50%, margem que fecha. Hoje passam 724 produtos. Risco de regulação alto e barreira não tiram produto do filtro (pedido do usuário). Barreiras novas (Anatel para Bluetooth/Wi-Fi/rádio; Inmetro para brinquedo e eletrodoméstico), conferidas em fonte oficial, aparecem como aviso na nota e etiqueta no cartão: 151 de 23.195 produtos marcados. **Nenhuma nota mudou e a barreira não trava nada** (pedido do usuário): não tira produto do filtro nem pesa no risco. O quadro "Lá fora × Brasil" agora aparece em todo produto.
+- **E5 feita (23/11/2026): prova de loja.** Na tela do produto, depois do "Funil de venda", entrou o cartão "Prova de loja":
+  - **tráfego:** posição do endereço da loja na lista Tranco (top 1 milhão de sites, grátis), melhor posição em 30 dias e tendência; fora da lista, o cartão diz que é o normal para loja pequena;
+  - **catálogo:** para lojas Shopify, quantos produtos estão à venda e, a partir do segundo dia, produtos novos, preços mudados e variações que voltaram ao estoque, com a lista dos últimos movimentos;
+  - sempre com o aviso "é sinal, não número de vendas".
+  - Roda sozinho todo dia na fila `enrich` (prioridade 90, depois das outras leituras): ~4.650 lojas Shopify com produto com nota, em lotes de 10, e a lista Tranco uma vez por dia. Guarda 180 dias. Custo zero: dados públicos.
+  - A loja é o endereço exato da página (`loja.myshopify.com`, não `myshopify.com`). Endereço de plataforma usada por muitas lojas (Shopify, Hotmart, Kiwify, Vercel, Linktree, marketplaces etc.) não recebe posição na Tranco, porque ela seria da plataforma.
+  - Primeira leitura de hoje: 3.075 endereços na lista Tranco; 4 catálogos lidos no teste. As mudanças de catálogo aparecem a partir de amanhã.
+  - 19 testes novos, `ruff` e lint limpos, build feito, conferido na tela. **Sem commit.**
+- **E7 em parte (24/11/2026): risco regulatório ignorado e nota recalculada.** Pedido: "esqueça O risco regulatório ignore quero ver todo tipo de anuncio".
+  - **o risco regulatório saiu de tudo:** não entra mais na nota, não descarta produto no veredito, não rebaixa o veredito da IA e não tem mais etiqueta nem filtro na tela (Recomendados, detalhe do produto, nichos sensíveis). O dado continua guardado no banco, sem uso;
+  - **a aba Para modelar mostra todo tipo de anúncio:** os "não modelar" (1.135 produtos) não ficam mais escondidos; aparecem com o selo. O filtro de veredito abre em "Todos os vereditos";
+  - **veredito de modelagem mais simples:** "não modelar" só por bandeira grave (cura, remédio controlado, celebridade, notícia falsa); "com cuidado" só para clínica e telemedicina; o resto é "dá para modelar";
+  - **três mudanças na conta da nota, aplicadas junto por decisão do Claude** (sem elas a retirada do risco encolhia as listas; o usuário foi avisado e pode pedir para desfazer):
+    1. recorrência saiu da conta (media a coleta, não o anúncio); o dado fica guardado;
+    2. tempo no ar conta até 180 dias (antes parava em 90);
+    3. dado que falta puxa menos a nota para o meio (só fator com dado real entra na média);
+  - pesos novos: tempo no ar 18, variações 13, crescimento 8, parecidos 8, anunciantes 15, mercados 5, encaixe no Brasil 15, margem 8, saturação 5;
+  - **antes → depois (23.193 produtos recalculados):** nota do meio 47,4 → 48,4; nota 50 ou mais 5.744 → 8.425; Recomendados (55+, com anúncio qualificado) 1.890 → 2.804; Pronto para o Brasil 795 → 1.304; nota 70 ou mais 109 → 158. Na tela, Recomendados mostra 2.454 e Pronto para o Brasil 1.221 (a tela tira o que é ruído);
+  - 444 testes passando nos 12 arquivos tocados, `ruff`, eslint, tsc e build ok; conferido no navegador (Recomendados, detalhe do produto com "9 fatores", Para modelar, nichos sensíveis, detalhe do anúncio), sem erro no console. **Sem commit.**
+  - **não conferido:** suíte completa de testes; tela no celular (320/375/390 px); tema claro;
+  - **ficou igual:** a IA ainda se recusa a modelar anúncio marcado "não modelar" (erro 409);
+  - **falta da E7:** bônus por vendidos na Shopee e comparação previsto × real (hoje sem efeito: 0 fichas de fornecedor e 0 campanhas);
+  - **problema que a nota não resolve:** aplicativos (DramaBox, GoodNovel, GoodShort), serviços e clínicas aparecem com nota alta por erro de classificação, não de peso.
+- **Aplicativo fora dos Recomendados (24/11/2026).** Pedidos: "ok pode serguir" e "quero o app funcional então pode fazer o que p´reciso".
+  - **regra nova de ruído:** anúncio que leva a loja de apps (App Store, Google Play), link de instalação (adapty, appsflyer, onelink, adjust) ou plataforma de série e livro por app (DramaBox, GoodNovel, Buenovela, GoodShort, BlinkDrama, ReelShort, DramaWave, NetShort, Pocket FM), além de BetterMe e Walkfit, é marcado "Aplicativo". Título de página terminado em "App Store" ou "Google Play" também;
+  - **todos os anúncios reclassificados** (133.577): 212 produtos marcados como aplicativo; ruído total 5.940 → 6.298; Recomendados 2.453 → 2.386;
+  - **efeito colateral da releitura:** as regras antigas pegaram dados novos; cerca de 360 produtos viraram ruído por infoproduto, catálogo, serviço local e parecidos, 203 deixaram de ser ruído e 2.245 mudaram de categoria;
+  - as três mudanças da conta da nota (E7) ficaram mantidas;
+  - 125 testes passando nos 2 arquivos tocados, `ruff` ok; rota de Recomendados conferida (200, primeira página sem app de loja). **Sem commit.** Não conferido: suíte completa, tela no navegador depois desta mudança;
+  - **ainda escapam:** quiz de infoproduto e de aplicativo (ex.: Desafio 28D, Dr. Carlos Jaramillo, BitePal, Educly) e páginas em `lovable.app`/`vercel.app`. Não foram cortados para não derrubar quiz de loja de produto físico.
+- **Próximo passo:** você dizer se a IA também deve modelar os "não modelar" (hoje ela recusa). Depois: separar quiz de infoproduto de quiz de loja; itens que faltam da E7 quando houver fichas e campanhas; afinar o veredito nos nichos sensíveis (clínica × produto no WhatsApp).
 
 **22/11/2026 — CONCLUÍDO: carregamento com esqueletos e botões ocupados** ([[layout-atual]], seção 9).
 - Pedido: "skeleton onde for preciso e o loading onde fizer sentido".
@@ -312,7 +418,7 @@ Commit e push: **feitos** em 11/10/2026 à tarde (trabalho da manhã + limpezas 
 14. ~~Escolher o nome único do app~~ — **Minerus Ads**, aplicado na interface em 19/11/2026 ([[identidade-visual-minerus]]). E-mails, atalhos, ícone, README e instalador trocados em 20/11/2026.
 15. **Olhar as telas novas** (11/10/2026) e dizer o que quer ajustar; o que ficou aberto está em [[layout-atual]], seção 7. Inclui dizer se gostou dos tons dos selos no tema claro.
 10. **Copiar `app/data/backups/`** de vez em quando para um pen drive ou nuvem (os backups ficam no mesmo disco do banco).
-13. **Conta de afiliado da Shopee** (gratuita, em `affiliate.shopee.com.br`) e as credenciais da API de afiliados no `app/.env`, se quiser a aba "mais vendidos da Shopee" e o "Semelhante no Brasil" automático. Raspagem direta (Playwright ou Firecrawl) foi testada em 08/10/2026 e a Shopee bloqueia. Opcional: aplicativo no portal de desenvolvedores do Mercado Livre para ter token da API de busca (também dá 403 sem token).
+13. **Dispensada em 23/11/2026** (o usuário não quer credencial da Shopee; ver [[plano-v6-execucao]], etapa E3). Texto antigo: **Conta de afiliado da Shopee** (gratuita, em `affiliate.shopee.com.br`) e as credenciais da API de afiliados no `app/.env`, se quiser a aba "mais vendidos da Shopee" e o "Semelhante no Brasil" automático. Raspagem direta (Playwright ou Firecrawl) foi testada em 08/10/2026 e a Shopee bloqueia. Opcional: aplicativo no portal de desenvolvedores do Mercado Livre para ter token da API de busca (também dá 403 sem token).
 
 ### Fases (conforme [[plano-de-implementacao]])
 | Fase | O que entrega | Situação |

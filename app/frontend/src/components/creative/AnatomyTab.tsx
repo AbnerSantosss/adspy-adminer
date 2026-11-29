@@ -4,18 +4,21 @@ import { ArrowsClockwise, Eye, Power, Sparkle, Target, Warning } from '@phosphor
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { JobButton } from '@/components/common/JobButton'
+import { VisaoDoVideo } from '@/components/creative/VisaoDoVideo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { SituacaoIa } from '@/hooks/useAiStatus'
 import { blocosDaEstrutura, corDoBloco } from '@/lib/anatomy'
 import { formatClock, formatDateTime, formatUsd } from '@/lib/format'
-import type { Anatomy, CreativeAnalysis } from '@/lib/types'
+import type { Anatomy, CreativeAnalysis, MediaItem } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-const AVISO = 'A IA leu a transcrição, o texto do anúncio e a página de venda. Ela não viu o vídeo. Confira o visual no storyboard.'
+const AVISO = 'A anatomia vem da transcrição, do texto do anúncio e da página de venda, sem ver o vídeo. O visual fica no bloco “O que aparece no vídeo”, acima.'
 
 interface AnatomyTabProps {
+  creativeId: number
+  media: MediaItem[] | null
   analysis: CreativeAnalysis | null
   situacaoIa: SituacaoIa
   analisando: boolean
@@ -231,7 +234,7 @@ function Conteudo({ a, onSeek }: { a: Anatomy; onSeek: (s: number) => boolean })
   )
 }
 
-export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onAnalisar, onSeek }: AnatomyTabProps) {
+export function AnatomyTab({ creativeId, media, analysis, situacaoIa, analisando, enfileirando, onAnalisar, onSeek }: AnatomyTabProps) {
   const [confirmando, setConfirmando] = useState(false)
   const anatomia = analysis?.anatomy ?? null
   const iaBloqueada = situacaoIa === 'desligada' || situacaoIa === 'teto'
@@ -243,9 +246,12 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
     </p>
   )
 
+  const visao = <VisaoDoVideo creativeId={creativeId} media={media} onSeek={onSeek} />
+
   if (!anatomia) {
     return (
       <div className="grid gap-4">
+        {visao}
         {aviso}
         {iaBloqueada ? (
           <EmptyState
@@ -285,6 +291,7 @@ export function AnatomyTab({ analysis, situacaoIa, analisando, enfileirando, onA
 
   return (
     <div className="grid gap-4">
+      {visao}
       {aviso}
       <Conteudo a={anatomia} onSeek={onSeek} />
 

@@ -55,13 +55,19 @@ export function useProductActions(id: string | number | undefined) {
       body === null
         ? apiJson.del(`/products/${id}/brazil-match`)
         : apiJson.put<unknown>(`/products/${id}/brazil-match`, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: chave }),
+    // A ficha mexe no custo, na nota e, se marcado, em "Meus produtos": tudo isso recarrega.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: chave })
+      for (const k of ['pricing', 'opportunity', 'recommended', 'products', 'my-products']) {
+        qc.invalidateQueries({ queryKey: [k] })
+      }
+    },
   })
 
   async function salvarSemelhante(body: BrazilMatchIn | null): Promise<boolean> {
     try {
       await semelhante.mutateAsync(body)
-      toast.success(body === null ? 'Produto semelhante esquecido.' : 'Produto semelhante salvo.')
+      toast.success(body === null ? 'Ficha do fornecedor esquecida.' : 'Ficha do fornecedor salva. Preço e nota recalculados.')
       return true
     } catch (err) {
       toast.error(err instanceof ApiError ? err.detail : 'Não consegui salvar. Tente de novo.')
