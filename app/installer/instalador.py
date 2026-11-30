@@ -55,10 +55,15 @@ RUNONCE_VALOR_ANTIGO = "AdminerAbnerInstalador"
 
 
 def _pasta_raiz() -> Path:
-    """Pasta de instalação: a variável de ambiente, senão a pasta antiga (se já existe), senão a nova."""
+    """Pasta de instalação: a variável de ambiente; a pasta do próprio .exe quando ele foi instalado pelo
+    assistente (tem o desinstalador unins000.exe ao lado); senão a pasta antiga (se já existe), senão a nova."""
     escolhida = os.environ.get("MINERUS_ADS_DIR") or os.environ.get("ADMINER_ABNER_DIR")
     if escolhida:
         return Path(escolhida)
+    if getattr(sys, "frozen", False):
+        pasta_exe = Path(sys.executable).resolve().parent
+        if (pasta_exe / "unins000.exe").exists():
+            return pasta_exe
     if PASTA_ANTIGA.exists() and not PASTA_NOVA.exists():
         return PASTA_ANTIGA
     return PASTA_NOVA
@@ -86,8 +91,36 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 # --------------------------------------------------------------------------- tela e log
 
 class Tela:
+    """Escreve na tela e no instalacao.log. Com `progresso` definido (modo assistente), também grava o
+    passo atual num arquivo de texto que o assistente Inno Setup lê a cada meio segundo:
+    linha 1 estado (rodando | ok | erro | reiniciar), 2 passo, 3 total, 4 título, 5 detalhe."""
+
     def __init__(self) -> None:
         self._log = None
+        self.progresso: Path | None = None
+        self._passo = 0
+        self._total = 7
+        self._titulo = "Preparando"
+        self._ultimo_gravado = 0.0
+        self.ultimo_erro = ""
+
+    def gravar_progresso(self, detalhe: str, estado: str = "rodando", forcar: bool = True) -> None:
+        if not self.progresso:
+            return
+        agora = time.time()
+        if not forcar and agora - self._ultimo_gravado < 0.4:
+            return
+        self._ultimo_gravado = agora
+        limpo = " ".join(detalhe.split())[:300]
+        texto = "\n".join([estado, str(self._passo), str(self._total), self._titulo, limpo]) + "\n"
+        tmp = self.progresso.with_suffix(".tmp")
+        for _ in range(5):
+            try:
+                tmp.write_text(texto, encoding="utf-8-sig")
+                os.replace(tmp, self.progresso)
+                return
+            except OSError:
+                time.sleep(0.1)  # o assistente pode estar lendo o arquivo neste instante
 
     def abrir_log(self) -> None:
         try:
@@ -107,19 +140,37 @@ class Tela:
                 pass
 
     def passo(self, n: int, total: int, titulo: str) -> None:
+        self._passo, self._total, self._titulo = n, total, titulo
         self._escreve(f"\n[{n}/{total}] {titulo}")
+        self.gravar_progresso("")
 
     def ok(self, msg: str) -> None:
         self._escreve(f"   [OK]    {msg}")
+        self.gravar_progresso(msg)
 
     def info(self, msg: str) -> None:
         self._escreve(f"   ...     {msg}")
+        self.gravar_progresso(msg)
 
     def aviso(self, msg: str) -> None:
         self._escreve(f"   [AVISO] {msg}")
+        self.gravar_progresso(msg)
 
     def erro(self, msg: str) -> None:
         self._escreve(f"   [ERRO]  {msg}")
+        self.ultimo_erro = msg
+
+    def linha_comando(self, linha: str) -> None:
+        """Uma linha de saída de um comando longo (docker compose build): vai ao log e ao detalhe."""
+        print(linha, flush=True)
+        if self._log:
+            try:
+                self._log.write(linha + "\n")
+                self._log.flush()
+            except OSError:
+                pass
+        if linha.strip():
+            self.gravar_progresso(linha, forcar=False)
 
     def texto(self, msg: str = "") -> None:
         self._escreve(msg)
@@ -147,6 +198,8 @@ def preparar_console() -> None:
 
 
 def pausar(msg: str = "Pressione Enter para fechar.") -> None:
+    if tela.progresso:  # no modo assistente a janela fica escondida: ninguém apertaria Enter
+        return
     try:
         input(f"\n{msg}")
     except EOFError:
@@ -186,6 +239,18 @@ def rodar(cmd: list[str], *, cwd: Path | None = None, mostrar: bool = False,
     p.stdout = _decodifica(p.stdout)
     p.stderr = _decodifica(p.stderr)
     return p
+
+
+def rodar_acompanhando(cmd: list[str], *, cwd: Path | None = None) -> int:
+    """Roda um comando longo lendo a saída linha a linha: tela, log e detalhe do assistente."""
+    env = dict(os.environ)
+    env.setdefault("BUILDKIT_PROGRESS", "plain")
+    proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, env=env, creationflags=subprocess.CREATE_NO_WINDOW)
+    assert proc.stdout is not None
+    for bruto in iter(proc.stdout.readline, b""):
+        tela.linha_comando(_decodifica(bruto).rstrip())
+    return proc.wait()
 
 
 def powershell(script: str, timeout: float | None = 120) -> subprocess.CompletedProcess:
@@ -643,19 +708,51 @@ def esperar_saude(segundos: int = 300) -> bool:
                     return True
         except Exception:
             pass
-        print(f"\r   ...     Esperando o app responder ({int(time.time() - inicio)} s)", end="", flush=True)
+        espera = f"Esperando o app responder ({int(time.time() - inicio)} s)"
+        print(f"\r   ...     {espera}", end="", flush=True)
+        tela.gravar_progresso(espera)
         time.sleep(3)
     print()
     return False
 
 
+COMANDO_MODELO = (
+    "from faster_whisper import WhisperModel; "
+    "WhisperModel('small', device='cpu', compute_type='int8', download_root='/data/models'); "
+    "print('modelo de transcricao pronto')"
+)
+
+
+def baixar_modelo_transcricao(docker: str) -> None:
+    """Baixa já na instalação o modelo de transcrição (whisper small, ~470 MB) para data/models.
+    Sem isso ele seria baixado no primeiro vídeo transcrito."""
+    if (PASTA_APP / "data" / "models").exists() and any((PASTA_APP / "data" / "models").rglob("model.bin")):
+        tela.ok("Modelo de transcrição já baixado")
+        return
+    tela.info("Baixando o modelo de transcrição de vídeo (~470 MB)...")
+    codigo = rodar_acompanhando([docker, "compose", "run", "--rm", "--no-deps", "worker-geral",
+                                 "python", "-c", COMANDO_MODELO], cwd=PASTA_APP)
+    if codigo == 0:
+        tela.ok("Modelo de transcrição baixado")
+    else:
+        tela.aviso("Não consegui baixar o modelo de transcrição agora; ele será baixado no primeiro uso.")
+
+
 def subir(docker: str, primeira_vez_ou_novo: bool) -> None:
     if primeira_vez_ou_novo:
-        tela.info("Montando as imagens e subindo os contêineres. Na primeira vez isso baixa uns 2 GB e "
-                  "pode levar de 10 a 30 minutos. Acompanhe abaixo:")
+        tela.info("Montando as imagens do app. Na primeira vez isso baixa uns 2 GB e pode levar de 10 a "
+                  "30 minutos. Acompanhe abaixo:")
         tela.texto()
-        if compose(docker, "up", "-d", "--build") != 0:
-            raise Parar("docker compose up falhou. Veja as mensagens acima. Causas comuns: sem internet, "
+        # build antes do up: o worker-enrich usa a imagem do worker-geral e não tem build próprio.
+        if rodar_acompanhando([docker, "compose", "build"], cwd=PASTA_APP) != 0:
+            raise Parar("docker compose build falhou. Veja o registro. Causas comuns: sem internet, "
+                        "antivírus bloqueando o Docker ou disco cheio.")
+        tela.info("Baixando a imagem do banco de dados...")
+        if rodar_acompanhando([docker, "compose", "pull", "db"], cwd=PASTA_APP) != 0:
+            raise Parar("Não consegui baixar a imagem do banco (postgres:16). Confira a internet.")
+        tela.info("Subindo os contêineres...")
+        if rodar_acompanhando([docker, "compose", "up", "-d"], cwd=PASTA_APP) != 0:
+            raise Parar("docker compose up falhou. Veja o registro. Causas comuns: porta ocupada, "
                         "antivírus bloqueando o Docker ou disco cheio.")
         tela.texto()
         tela.info("Criando/atualizando as tabelas do banco...")
@@ -664,6 +761,7 @@ def subir(docker: str, primeira_vez_ou_novo: bool) -> None:
         tela.info("Gravando a carga inicial (regras, filtros, palavras-chave)...")
         if compose(docker, "run", "--rm", "api", "python", "-m", "adspy.seeds") != 0:
             raise Parar("A carga inicial (adspy.seeds) falhou. Veja as mensagens acima.")
+        baixar_modelo_transcricao(docker)
     else:
         tela.info("Subindo os contêineres...")
         if compose(docker, "up", "-d") != 0:
@@ -748,13 +846,64 @@ def main() -> int:
         return tarefa_admin(args[i + 1] if i + 1 < len(args) else "")
 
     preparar_console()
+    if "--fechar" in args:
+        return fechar_app()
     so_conferir = "--conferir" in args
     sem_subir = "--sem-subir" in args
     sem_abrir = "--sem-abrir" in args
+    if "--progresso" in args:  # chamado pelo assistente (MinerusAds-Setup.exe), com a janela escondida
+        i = args.index("--progresso")
+        if i + 1 < len(args):
+            tela.progresso = Path(args[i + 1])
+        sem_abrir = True
 
     PASTA_RAIZ.mkdir(parents=True, exist_ok=True)
     tela.abrir_log()
     registrar_runonce(limpar=True)
+    try:
+        codigo = _instalar_ou_abrir(so_conferir, sem_subir, sem_abrir)
+    except BaseException:
+        tela.gravar_progresso("Erro inesperado; veja o instalacao.log", estado="erro")
+        raise
+    if tela.progresso:
+        estado = {0: "ok", CODIGO_REINICIAR: "reiniciar"}.get(codigo, "erro")
+        tela.gravar_progresso(tela.ultimo_erro if estado == "erro" else "", estado=estado)
+    return codigo
+
+
+CODIGO_REINICIAR = 3010  # código padrão do Windows para "instalado, falta reiniciar"
+
+
+def fechar_app() -> int:
+    """Desliga os contêineres (o mesmo que o fechar.cmd, sem desligar o WSL). Os dados ficam."""
+    tela.abrir_log()
+    docker = docker_cli()
+    if not docker or not (PASTA_APP / "docker-compose.yml").exists():
+        tela.texto("Nada para fechar.")
+        return 0
+    ok, _ = docker_funciona(docker)
+    if not ok:
+        tela.texto("O Docker já está desligado; nada para fechar.")
+        return 0
+    tela.texto(f"Fechando o {NOME} (os dados ficam guardados)...")
+    compose(docker, "down", timeout=300)
+    tela.texto("Fechado.")
+    if not tela.progresso and "--silencioso" not in sys.argv:
+        time.sleep(3)
+    return 0
+
+
+def pedir_coleta() -> None:
+    """Pede uma coleta logo ao abrir (o abrir.cmd faz o mesmo). Falha aqui não é problema."""
+    try:
+        req = urllib.request.Request(URL_APP + "/api/ops/collect-now", data=b"", method="POST")
+        urllib.request.urlopen(req, timeout=10).close()
+        tela.ok("Coleta do dia pedida")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _instalar_ou_abrir(so_conferir: bool, sem_subir: bool, sem_abrir: bool) -> int:
 
     tela.texto(f"=== {NOME} — instalador e abridor ===")
     tela.texto(f"Pasta do app: {PASTA_RAIZ}   |   versão do pacote: {versao_embutida()}")
@@ -790,7 +939,7 @@ def main() -> int:
                            "instalador abre sozinho e continua de onde parou.")
                 tela.texto(f"(Se não abrir, rode {exe_local or caminho_proprio()})")
                 pausar("Pressione Enter para fechar e depois reinicie o computador.")
-                return 0
+                return CODIGO_REINICIAR if tela.progresso else 0
 
         # 3 ------------------------------------------------------------------
         tela.passo(3, total, "Conferindo o Docker Desktop")
@@ -807,6 +956,10 @@ def main() -> int:
                             f"\n   Você pode instalar à mão em https://www.docker.com/products/docker-desktop/ "
                             f"e rodar este instalador de novo.")
             docker = docker_cli()
+            if not docker and tela.progresso:
+                registrar_runonce()
+                tela.texto("Docker Desktop instalado; falta reiniciar o computador para ele aparecer.")
+                return CODIGO_REINICIAR
             if not docker:
                 registrar_runonce()
                 raise Parar("O Docker Desktop foi instalado, mas o comando docker ainda não aparece. "
@@ -870,8 +1023,11 @@ def main() -> int:
         exe_docker = docker_desktop_exe()
         if exe_docker and not sem_subir:
             ligar_docker_com_windows(exe_docker)
-        if exe_local and not sem_subir:
-            criar_atalho(exe_local)
+        instalado_pelo_assistente = (PASTA_RAIZ / "unins000.exe").exists()
+        if exe_local and not sem_subir and not instalado_pelo_assistente:
+            criar_atalho(exe_local)  # com o assistente, os atalhos são dele
+        if not sem_subir and not precisa_construir:
+            pedir_coleta()
         tela.texto()
         if sem_subir:
             tela.texto("PRONTO (teste): app copiado e configurado; nada foi subido no Docker.")
@@ -885,7 +1041,8 @@ def main() -> int:
             except OSError:
                 pass
         tela.texto("\nEsta janela fecha sozinha em 15 segundos.")
-        time.sleep(15)
+        if not tela.progresso:
+            time.sleep(15)
         return 0
 
     except Parar as e:

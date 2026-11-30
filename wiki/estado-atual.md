@@ -1,6 +1,6 @@
 ---
 tipo: controle
-atualizado: 2026-11-29
+atualizado: 2026-11-30
 tags: [estado, retomada, checkpoint, pendencias]
 ---
 
@@ -27,6 +27,20 @@ O app já existe em `app/`: veja [[app-construido-guia-e-arquitetura]] (como usa
 Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend]], [[plano-frontend]], [[criativos-campeoes-e-modelagem]], [[analise-critica-e-decisoes-v2]]. O [[prd-adspy-proprio]] continua como lista de requisitos; onde divergir, vale o plano v2.
 
 ---
+
+## Onde parou (30/11/2026, fim da tarde) — instalador .bat com tudo incluso, sem commit
+
+- **Pronto:** pasta `C:\Users\binho\Downloads\MinerusAds-Instalador` (3,28 GB) com `INSTALAR.bat`, app, imagens Docker prontas, modelo whisper, Docker Desktop 4.101.0 e WSL 3.0.5 (assinaturas conferidas). Confere cada item e só instala o que falta; cancela fechando a janela. Substitui o `MinerusAds-Setup.exe`, que travava baixando ~2 GB. Detalhes em [[instalador-executavel]].
+- **Cuidado neste PC:** não rodar o desinstalador da instalação antiga em `C:\Users\binho\MinerusAds` (ele faz `compose down` do projeto `adspy` e derrubaria o app de desenvolvimento).
+- **Commitado** (instalador `.bat`, assistente Inno Setup e arte), sem push.
+- **Próximo passo, esperando decisão do usuário:** o usuário propôs que o outro PC **baixe do GitHub**, com um `.bat` pequeno que confere só o que falta e abre o programa. Proposta registrada em [[instalador-executavel]] (seção "Próximo passo: .bat que baixa do GitHub"). **Falta o usuário escolher o acesso ao repositório privado `AbnerSantosss/adspy-adminer`:** (a) chave só de leitura dentro do `.bat`, (b) repositório público só com o programa, ou (c) conta GitHub da pessoa como colaboradora. Depois: publicar as imagens no ghcr.io e escrever o `.bat`.
+- **Falta também:** testar a pasta `MinerusAds-Instalador` num PC limpo.
+
+## Onde parou (30/11/2026, tarde) — instalador com assistente, sem commit
+
+- **Assistente `MinerusAds-Setup.exe` pronto** (Inno Setup 6.7.3, arte e ícone gerados na Avello) e copiado para `C:\Users\binho\Downloads`. Instala o `MinerusAds.exe`, cria atalhos e baixa tudo na instalação: WSL 2, Docker Desktop, imagens, banco e o modelo de transcrição. Detalhes em [[instalador-executavel]].
+- Testado aqui só com `--sem-subir` (para não mexer nos contêineres deste PC, que usam o mesmo nome de projeto `adspy`).
+- **Falta:** testar num PC limpo (o do amigo ou uma máquina virtual) e conferir o visual das telas do assistente; commit quando o usuário pedir (novos: `app/installer/MinerusAds.iss`, `app/installer/arte/`; alterados: `instalador.py`, `build.ps1`, `app/README.md`).
 
 ## Onde parou (29/11/2026, noite) — commitado (`57be20b`, com push)
 

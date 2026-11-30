@@ -1,0 +1,32 @@
+MINERUS ADS - COMO INSTALAR
+===========================
+
+1. Copie esta pasta inteira para o computador (pendrive, HD externo ou rede).
+2. De dois cliques em INSTALAR.bat.
+3. Quando o Windows pedir permissao de administrador, clique em Sim.
+
+O instalador confere cada item e so instala o que falta:
+
+  - WSL 2 ............. pacotes\wsl.x64.msi (oficial da Microsoft)
+  - Docker Desktop .... pacotes\DockerDesktopInstaller.exe (oficial da Docker)
+  - Imagens do app .... pacotes\imagens.tar.gz (ja montadas, nao baixa nada)
+  - Modelo de voz ..... pacotes\modelo-whisper-small.tar (transcricao de video)
+  - App ............... pasta app\ -> copiada para C:\Users\<voce>\MinerusAds\app
+
+Se faltar o WSL ou o Docker, o computador precisa reiniciar uma vez.
+Depois do reinicio a instalacao continua sozinha (deixe o pendrive conectado).
+
+CANCELAR: feche a janela ou aperte Ctrl+C. Rodar de novo continua de onde parou.
+
+DEPOIS DE INSTALADO
+  - Abrir:  atalho "Minerus Ads" na area de trabalho (ou http://127.0.0.1:8000)
+  - Fechar: Menu Iniciar > Minerus Ads > Fechar o Minerus Ads
+  - Registro da instalacao: C:\Users\<voce>\MinerusAds\instalacao.log
+
+REQUISITOS
+  - Windows 10 22H2 ou Windows 11, 64 bits
+  - Virtualizacao ligada na BIOS (Intel VT-x ou AMD-V/SVM)
+  - 8 GB de memoria (recomendado) e 15 GB livres no disco C:
+
+As chaves de API (DeepSeek, muapi, e-mail) ficam em
+C:\Users\<voce>\MinerusAds\app\.env  - preencha depois, se for usar.

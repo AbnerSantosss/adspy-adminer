@@ -44,7 +44,31 @@ O ícone está em `app\icone\` (`minerus-ads.svg` é o desenho; o `.ico` é gera
 porque o Windows só aceita `.ico` em atalhos). Se o atalho sumir, crie outro apontando para
 `abrir.cmd` e escolha o `.ico` como ícone.
 
-## Instalador para outro computador (MinerusAds.exe)
+## Instalador para outro computador: pasta com INSTALAR.bat (recomendado)
+
+Desde 30/11/2026 o jeito recomendado é a pasta `MinerusAds-Instalador` (~3,1 GB), que já leva tudo e
+não baixa nada: `INSTALAR.bat`, `instalador\instalar.ps1`, `app\` e `pacotes\` (imagens Docker prontas,
+modelo de transcrição, instaladores oficiais do Docker Desktop e do WSL). O `INSTALAR.bat` confere cada
+item e só instala o que falta; para cancelar, basta fechar a janela. Para montar ou atualizar a pasta:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installer\bat\montar.ps1                 # só app e scripts
+powershell -ExecutionPolicy Bypass -File .\installer\bat\montar.ps1 -GerarPacotes   # também imagens e modelo
+```
+
+Sai em `Downloads\MinerusAds-Instalador`. Os instaladores do Docker Desktop e do WSL são baixados à mão
+(versão e hash na wiki, página `instalador-executavel`).
+
+## Instalador para outro computador (MinerusAds-Setup.exe, modo antigo)
+
+O assistente abaixo baixa e monta tudo durante a instalação (~2 GB de pacotes); numa internet lenta
+pode levar mais de uma hora e não tem como cancelar. Prefira a pasta com `INSTALAR.bat`, acima.
+
+Desde 30/11/2026 o build (`.\installer\build.ps1`, precisa do Inno Setup 6.7.3) gera também
+`installer\dist\MinerusAds-Setup.exe` (~13 MB): um assistente com arte própria que instala o
+`MinerusAds.exe`, cria os atalhos (inclusive "Fechar o Minerus Ads") e mostra o andamento enquanto baixa
+tudo: WSL 2, Docker Desktop, imagens, banco e o modelo de transcrição. É esse o arquivo a mandar.
+O `MinerusAds.exe` sozinho, descrito abaixo, continua funcionando.
 
 Para passar o app a outra pessoa, gere o executável com `.\installer\build.ps1` (dentro de `app`;
 use `-PularFrontend` para reaproveitar o `frontend/dist`). Sai em `installer\dist\MinerusAds.exe`,

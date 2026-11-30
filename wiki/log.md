@@ -1238,3 +1238,30 @@ Gravado em: 2026-10-11 10:05
 - **Feito:** commit `57be20b` ("Layout v8: banner por tela, vidro fosco, seções com fundo e 18+") com push para `main`: 61 arquivos (backend do 18+ e da reconferência, frontend do layout, 10 banners, 4 slides, `Secao.tsx`, pacotes `registro/pacotes-v8/` e a wiki). Ficou de fora só `app/nul`, arquivo perdido de 22/11 que nunca entrou em commit.
 - **Conferido:** nenhum segredo nos arquivos enviados; `git status` limpo depois do push (só `app/nul`).
 - Páginas: [[estado-atual]], [[identidade-visual-minerus]].
+
+## [2026-11-30] app | Instalador com assistente (MinerusAds-Setup.exe)
+
+- **Pedido:** "precisamos fazer com que esse programa seja instalavel em um computador que não é esse [...] use a api da avalon para criar um instalador personalizado e que o computador que receber possa baixar tudo antes para rodar o programa localmente"; depois: "coloque uma copia do programa pronta em downloads, com o instalador tendo um icone gerado na api do avelon". Escolhas: assistente Inno Setup, Docker Desktop, baixar tudo na instalação.
+- **Feito:** Inno Setup 6.7.3 instalado por usuário (winget, hash conferido). Arte do painel e ícone gerados na Avello (≈ R$ 0,18; US$ 0,0324; dólar R$ 5,5704 em 30/11/2026 16:31) e convertidos por `app/installer/arte/gerar_arte.py`. `instalador.py` ganhou `--progresso`, `--fechar`, saída do Docker lida linha a linha, `build` + `pull db` antes do `up`, download do modelo whisper `small` e pedido de coleta ao abrir. Novo `app/installer/MinerusAds.iss` (página de progresso própria, reinício com código 3010, atalhos, "Fechar o Minerus Ads", desinstalação que mantém os dados, variante `/DTeste`). `build.ps1` com a 5ª etapa (ISCC). README e [[instalador-executavel]] atualizados.
+- **Entregue:** `C:\Users\binho\Downloads\MinerusAds-Setup.exe` (13,2 MB), feito com o frontend atual.
+- **Conferido:** build completo; `MinerusAds.exe --progresso --sem-subir` numa pasta de teste (código 0, 7/7); assistente de teste em `/SILENT` (instalou, rodou o `.exe`, esperou o fim, sem reinício).
+- **Não conferido:** instalação num PC limpo e o visual das telas do assistente.
+- **Sem commit.**
+- Páginas: [[instalador-executavel]], [[estado-atual]].
+
+## [2026-11-30] app | Instalador .bat com tudo incluso (MinerusAds-Instalador)
+
+- **Pedido:** "o instalador ficou mt pesado [...] até agora ta "instalando" e nem tem como cancelar, crie algo que ja tem os arquivos e verifique apenas o que falta e instala o que falta"; depois: "sim, faz o .bat com tudo incluso".
+- **Feito:** instalação travada encerrada; imagens exportadas (`docker save` + pigz, 1,96 GB) e modelo whisper small empacotado (464 MB); baixados Docker Desktop 4.101.0 (build 247714, assinatura Docker Inc válida) e WSL 3.0.5 (assinatura Microsoft válida, SHA-256 igual ao do GitHub). Novos em `app/installer/bat/`: `instalar.ps1` (8 passos, só instala o que falta, `docker load` com porcentagem, proteção contra outro `adspy` e contra banco de outra instalação, RunOnce no reinício, atalhos, modos Abrir/Fechar, opções de teste `-Raiz`, `-SemAtalhos`, `-SemSubir`), `INSTALAR.bat`, `LEIA-ME.txt` e `montar.ps1`. README e [[instalador-executavel]] atualizados.
+- **Entregue:** `C:\Users\binho\Downloads\MinerusAds-Instalador` (3,28 GB).
+- **Conferido:** sintaxe no PowerShell 5.1; caminho normal neste PC (detectou o `adspy` de desenvolvimento e não mexeu); `-SemSubir` em pasta de teste (cópia, `.env`, imagens, modelo), segunda rodada e atualização de versão.
+- **Não conferido:** PC limpo (instalação de WSL/Docker, `docker load`, reinício).
+- **Sem commit.**
+- Páginas: [[instalador-executavel]], [[estado-atual]].
+
+## [2026-11-30] app | Proposta: .bat que baixa do GitHub + commit do instalador
+
+- **Pedido:** "não é melhor ela baixar no pc do meu github? e eu criar um .bat para verificar apenas o que falta no pc abrir o programa?"; depois: "salve tudo na wiki e comite. volto depois".
+- **Feito:** conferido que o repositório `AbnerSantosss/adspy-adminer` é privado e que `.env` e `data/` estão no `.gitignore`. Proposta registrada em [[instalador-executavel]]: código pelo GitHub, imagens pelo ghcr.io (só camadas que faltam), Docker Desktop e WSL das fontes oficiais com versão fixa e hash, modelo pelo Hugging Face. Commit do instalador `.bat` (`app/installer/bat/`), do assistente Inno Setup (`MinerusAds.iss`, `arte/`) e das alterações em `instalador.py`, `build.ps1` e `app/README.md`. Sem push.
+- **Pendente (decisão do usuário):** como o outro PC acessa o repositório privado — chave só de leitura no `.bat`, repositório público só com o programa, ou conta da pessoa como colaboradora.
+- Páginas: [[instalador-executavel]], [[estado-atual]].
