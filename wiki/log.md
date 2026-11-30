@@ -1265,3 +1265,21 @@ Gravado em: 2026-10-11 10:05
 - **Feito:** conferido que o repositório `AbnerSantosss/adspy-adminer` é privado e que `.env` e `data/` estão no `.gitignore`. Proposta registrada em [[instalador-executavel]]: código pelo GitHub, imagens pelo ghcr.io (só camadas que faltam), Docker Desktop e WSL das fontes oficiais com versão fixa e hash, modelo pelo Hugging Face. Commit do instalador `.bat` (`app/installer/bat/`), do assistente Inno Setup (`MinerusAds.iss`, `arte/`) e das alterações em `instalador.py`, `build.ps1` e `app/README.md`. Sem push.
 - **Pendente (decisão do usuário):** como o outro PC acessa o repositório privado — chave só de leitura no `.bat`, repositório público só com o programa, ou conta da pessoa como colaboradora.
 - Páginas: [[instalador-executavel]], [[estado-atual]].
+
+## [2026-11-30] app | Instalador travava no passo do WSL (PC sem WSL) — corrigido
+
+- **Pedido:** foto da tela: "o primeiro instalador minha irma instalou e disse que fica só nessa tela" (parado depois de "Virtualização ativa"); depois: "se vc for criar um novo garanta que quando executado não instale tudo que ja instalou na maquina que for executado".
+- **Causa:** `wsl --status` rodava o atalho `System32\wsl.exe`, que sem WSL espera "qualquer tecla"; com a saída escondida e o `communicate()` do Python sem limite depois do tempo estourado, ficava parado para sempre.
+- **Feito:** `instalar.ps1` (`Wsl-Instalado` só roda `%ProgramFiles%\WSL\wsl.exe`; `Rodar-Limite` com entrada fechada, `taskkill /T` e espera curta da saída; parte de administrador pula recurso do Windows já ligado, WSL e Docker Desktop já instalados) e `instalador.py` (`wsl_pronto` com a mesma regra). Pasta `MinerusAds-Instalador` remontada.
+- **Conferido:** sintaxe no PowerShell 5.1 e no Python; rodada de teste (`-SemSubir`, pasta temporária) neste PC: WSL e Docker "já instalado", tudo em 13 s, código 0.
+- **Não conferido:** o caminho "sem WSL" num PC real (será o da irmã). `.exe` antigo não recompilado. Sem commit.
+- Páginas: [[instalador-executavel]], [[estado-atual]].
+
+## [2026-11-30] app | Kit pequeno pela internet (MinerusAds-Kit.zip)
+
+- **Pedido:** "quero uma solução para enviar para ela, ela ja instalou."
+- **Feito:** `instalar.ps1` ganhou `Obter-Pacote` (sem a pasta `pacotes`, baixa o instalador do WSL e do Docker Desktop com URL e SHA-256 fixos, retomando downloads) e os parâmetros `-MsiWsl`/`-InstDocker` da parte de administrador; `montar.ps1 -Kit` monta a pasta sem pacotes e o `.zip`; novo `LEIA-ME-KIT.txt`. Pasta `MinerusAds-Instalador` remontada com o script novo.
+- **Entregue:** `C:\Users\binho\Downloads\MinerusAds-Kit.zip` (3,5 MB).
+- **Conferido:** download/"já baixado"/hash errado com arquivo pequeno; kit extraído do zip em pasta temporária (`-SemSubir`, código 0); links oficiais respondem 200 com os tamanhos certos (367.788.032 e 603.889.584 bytes).
+- **Não conferido:** PC sem WSL/Docker (será o da irmã). Sem commit.
+- Páginas: [[instalador-executavel]], [[estado-atual]].

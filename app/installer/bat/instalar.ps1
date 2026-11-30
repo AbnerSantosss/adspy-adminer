@@ -19,6 +19,8 @@ param(
     [switch]$FazerDocker,
     [string]$Usuario = "",
     [string]$Pacotes = "",
+    [string]$MsiWsl = "",
+    [string]$InstDocker = "",
     [string]$Raiz = "",
     [switch]$SemAtalhos,
     [switch]$SemSubir
@@ -33,6 +35,21 @@ $IMAGENS = @("adspy-api", "adspy-worker-geral", "adspy-worker-coleta", "postgres
 $URL_APP = "http://127.0.0.1:8000"
 $REINICIAR = 3010
 $TOTAL = 8
+
+# Sem a pasta "pacotes" (kit pequeno enviado pela internet), os instaladores do WSL e do Docker Desktop são
+# baixados das fontes oficiais, com versão fixa, e conferidos pelo SHA-256 antes de rodar.
+$DOWNLOADS = @{
+    "wsl.x64.msi" = @{
+        Url  = "https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi"
+        Sha  = "2313EFC5873E3F8552F42E77F950FABD913C0289078FA89D2100F3421A525EAA"
+        Nome = "WSL 3.0.5 (Microsoft, ~350 MB)"
+    }
+    "DockerDesktopInstaller.exe" = @{
+        Url  = "https://desktop.docker.com/win/main/amd64/247714/Docker%20Desktop%20Installer.exe"
+        Sha  = "A0B3689ECAB384BD17DB0D34C1AE4C9FF84E3923A309473D42E1D4C7B930A492"
+        Nome = "Docker Desktop 4.101.0 (Docker Inc, ~580 MB)"
+    }
+}
 
 if (-not $Raiz) {
     # Quem instalou quando o app se chamava Adminer Abner continua na pasta antiga (lá estão o .env e os dados).
@@ -88,17 +105,64 @@ function Rodar-Limite([string]$exe, [string]$argumentos, [int]$segundos = 60) {
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
+    $psi.RedirectStandardInput = $true   # entrada fechada: um "pressione qualquer tecla" não fica esperando
     $psi.CreateNoWindow = $true
     try { $p = [System.Diagnostics.Process]::Start($psi) }
     catch { return @{ Codigo = -2; Saida = ""; Erro = $_.Exception.Message } }
+    try { $p.StandardInput.Close() } catch {}
     $o = $p.StandardOutput.ReadToEndAsync()
     $e = $p.StandardError.ReadToEndAsync()
     if (-not $p.WaitForExit($segundos * 1000)) {
-        try { $p.Kill() } catch {}
+        taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null   # mata também os processos filhos
         return @{ Codigo = -1; Saida = ""; Erro = "sem resposta em $segundos s" }
     }
-    $p.WaitForExit()
-    return @{ Codigo = $p.ExitCode; Saida = $o.Result; Erro = $e.Result }
+    # Um processo filho pode segurar a saída aberta: não espera por ela mais que 5 s.
+    $saida = if ($o.Wait(5000)) { $o.Result } else { "" }
+    $erro = if ($e.Wait(5000)) { $e.Result } else { "" }
+    return @{ Codigo = $p.ExitCode; Saida = $saida; Erro = $erro }
+}
+
+# WSL instalado de verdade? O C:\Windows\System32\wsl.exe existe mesmo sem o WSL: é um atalho que,
+# sem o WSL, mostra "pressione qualquer tecla para instalar" e fica parado. Por isso só roda o
+# wsl.exe da instalação real (Arquivos de Programas\WSL), com limite de tempo.
+function Wsl-Instalado {
+    $exe = Join-Path $env:ProgramFiles "WSL\wsl.exe"
+    if (-not (Test-Path $exe)) { return $false }
+    $r = Rodar-Limite $exe "--version" 30
+    return ($r.Codigo -eq 0)
+}
+
+# Devolve o caminho do instalador: o da pasta "pacotes" ou, sem ela, baixado (com retomada) e conferido.
+function Obter-Pacote([string]$arquivo) {
+    if ($Pacotes -and (Test-Path (Join-Path $Pacotes $arquivo))) { return (Join-Path $Pacotes $arquivo) }
+    $d = $DOWNLOADS[$arquivo]
+    $pasta = Join-Path $Raiz "downloads"
+    New-Item -ItemType Directory -Force -Path $pasta | Out-Null
+    $destino = Join-Path $pasta $arquivo
+    if ((Test-Path $destino) -and ((Get-FileHash $destino -Algorithm SHA256).Hash -eq $d.Sha)) {
+        Info "$($d.Nome): já baixado antes."; return $destino
+    }
+    $parte = "$destino.part"
+    Info "Baixando $($d.Nome). Se a internet cair, rode de novo: continua de onde parou."
+    for ($t = 1; $t -le 3; $t++) {
+        curl.exe -L --fail --retry 3 -C - --progress-bar -o "$parte" "$($d.Url)"
+        if ($LASTEXITCODE -eq 0) { break }
+        Aviso "O download parou (código $LASTEXITCODE); tentativa $t de 3."
+    }
+    if (-not (Test-Path $parte)) { Parar "Não consegui baixar $($d.Nome). Confira a internet e rode de novo." }
+    $hash = (Get-FileHash $parte -Algorithm SHA256).Hash
+    if ($hash -ne $d.Sha) {
+        Remove-Item $parte -Force
+        Parar "O arquivo baixado de $($d.Nome) não confere (SHA-256 diferente) e foi apagado. Rode de novo."
+    }
+    Move-Item $parte $destino -Force
+    Ok "$($d.Nome): baixado e conferido (SHA-256)."
+    return $destino
+}
+
+function Recurso-Ligado([string]$nome) {
+    try { return ((Get-WindowsOptionalFeature -Online -FeatureName $nome -ErrorAction Stop).State -eq "Enabled") }
+    catch { return $false }
 }
 
 # Roda mostrando a saída na tela (recuada) e no registro. Devolve o código de saída.
@@ -185,13 +249,16 @@ function Tarefa-Admin {
     Write-Host "Minerus Ads - instalando como administrador" -ForegroundColor Cyan
     if ($FazerWsl) {
         foreach ($rec in @("VirtualMachinePlatform", "Microsoft-Windows-Subsystem-Linux")) {
+            if (Recurso-Ligado $rec) { Write-Host "Recurso do Windows $rec já estava ligado."; continue }
             Write-Host "Ligando o recurso do Windows $rec..."
             $p = Start-Process dism.exe -ArgumentList "/online /enable-feature /featurename:$rec /all /norestart" -Wait -PassThru -NoNewWindow
             if ($p.ExitCode -eq $REINICIAR) { $codigo = $REINICIAR }
             elseif ($p.ExitCode -ne 0) { Write-Host "  dism devolveu $($p.ExitCode)" -ForegroundColor Yellow }
         }
-        $msi = if ($Pacotes) { Join-Path $Pacotes "wsl.x64.msi" } else { "" }
-        if ($msi -and (Test-Path $msi)) {
+        $msi = if ($MsiWsl) { $MsiWsl } elseif ($Pacotes) { Join-Path $Pacotes "wsl.x64.msi" } else { "" }
+        if (Wsl-Instalado) {
+            Write-Host "O WSL já estava instalado; não reinstala."
+        } elseif ($msi -and (Test-Path $msi)) {
             Write-Host "Instalando o WSL 2 a partir do pacote..."
             $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
             if ($p.ExitCode -eq $REINICIAR) { $codigo = $REINICIAR }
@@ -205,8 +272,10 @@ function Tarefa-Admin {
         }
     }
     if ($FazerDocker) {
-        $inst = if ($Pacotes) { Join-Path $Pacotes "DockerDesktopInstaller.exe" } else { "" }
-        if ($inst -and (Test-Path $inst)) {
+        $inst = if ($InstDocker) { $InstDocker } elseif ($Pacotes) { Join-Path $Pacotes "DockerDesktopInstaller.exe" } else { "" }
+        if (Achar-DockerDesktop) {
+            Write-Host "O Docker Desktop já estava instalado; não reinstala."
+        } elseif ($inst -and (Test-Path $inst)) {
             Write-Host "Instalando o Docker Desktop a partir do pacote (5 a 10 minutos)..."
             $p = Start-Process $inst -ArgumentList "install --quiet --accept-license --backend=wsl-2" -Wait -PassThru
             Write-Host "  instalador do Docker terminou com código $($p.ExitCode)"
@@ -244,9 +313,12 @@ function Passo-Requisitos {
 
 function Passo-WslDocker {
     Passo 2 "WSL 2"
-    $wsl = Rodar-Limite "wsl.exe" "--version" 30
-    $precisaWsl = -not ($wsl.Codigo -eq 0 -and $script:Hipervisor)
-    if ($precisaWsl) { Info "Falta o WSL 2." } else { Ok "Já instalado"; JaTinha "WSL 2" }
+    Info "Conferindo (até 30 s)..."
+    $temWsl = Wsl-Instalado
+    $precisaWsl = -not ($temWsl -and $script:Hipervisor)
+    if (-not $temWsl) { Info "Falta o WSL 2." }
+    elseif ($precisaWsl) { Info "O WSL está instalado, mas falta ligar a plataforma de máquina virtual do Windows." }
+    else { Ok "Já instalado"; JaTinha "WSL 2" }
 
     Passo 3 "Docker Desktop"
     $script:Docker = Achar-Docker
@@ -255,9 +327,14 @@ function Passo-WslDocker {
 
     if ($precisaWsl -or $precisaDocker) {
         $itens = @(); if ($precisaWsl) { $itens += "WSL 2" }; if ($precisaDocker) { $itens += "Docker Desktop" }
+        # Baixa antes (como usuário comum, com progresso na tela) só o instalador do que falta.
+        $msi = if ($precisaWsl -and -not $temWsl) { Obter-Pacote "wsl.x64.msi" } else { "" }
+        $inst = if ($precisaDocker) { Obter-Pacote "DockerDesktopInstaller.exe" } else { "" }
         Info ("Instalando " + ($itens -join " e ") + ". O Windows vai pedir permissão de administrador: clique em Sim.")
-        $a = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Tarefa admin -Usuario `"$env:USERDOMAIN\$env:USERNAME`""
+        $a = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Tarefa admin -Usuario `"$env:USERDOMAIN\$env:USERNAME`" -Raiz `"$Raiz`""
         if ($Pacotes) { $a += " -Pacotes `"$Pacotes`"" }
+        if ($msi) { $a += " -MsiWsl `"$msi`"" }
+        if ($inst) { $a += " -InstDocker `"$inst`"" }
         if ($precisaWsl) { $a += " -FazerWsl" }
         if ($precisaDocker) { $a += " -FazerDocker" }
         try { $p = Start-Process powershell.exe -Verb RunAs -ArgumentList $a -Wait -PassThru }

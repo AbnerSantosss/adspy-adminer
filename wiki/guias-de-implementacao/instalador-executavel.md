@@ -66,6 +66,32 @@ URLs com versão fixa: `https://desktop.docker.com/win/main/amd64/247714/Docker%
 deste PC), não mexe nele: só abre o app. Se existe o volume `adspy_pgdata` de outra instalação e o `.env` acabou
 de ser criado, para (a senha não bateria). O modo Fechar também não derruba um `adspy` de outra pasta.
 
+**Kit pequeno pela internet (`MinerusAds-Kit.zip`, 3,5 MB) — 30/11/2026.** Para mandar por WhatsApp ou Drive a quem
+não tem o pendrive (primeiro uso: a irmã do usuário, que já tinha rodado o `.exe` antigo). É a mesma pasta sem
+`pacotes\`: o `instalar.ps1`, quando falta um instalador na pasta `pacotes`, baixa-o (`Obter-Pacote`) com
+`curl.exe -L --fail --retry 3 -C -` (retoma se cair) para `<raiz>\downloads\`, confere o SHA-256 fixo no script
+(arquivo diferente é apagado e a instalação para) e passa o caminho à parte de administrador (`-MsiWsl`,
+`-InstDocker`). Só baixa o que falta. As imagens, sem pacote, são montadas online (`compose build`, saída visível
+na tela, 10 a 40 min) e o modelo whisper é baixado no primeiro vídeo transcrito. Montar: `montar.ps1 -Kit`
+(gera a pasta `Downloads\MinerusAds-Kit` e o `.zip`; o LEIA-ME vem de `LEIA-ME-KIT.txt`). Testado: download,
+"já baixado" e hash errado com arquivo pequeno; kit extraído do zip numa pasta temporária (`-SemSubir`), código 0;
+os dois links oficiais respondem 200 com o tamanho dos arquivos conferidos. Não testado: PC sem WSL/Docker.
+
+**Travamento no passo do WSL (corrigido em 30/11/2026).** No PC da irmã do usuário (Windows 11 build 26200,
+sem WSL), o `MinerusAds-Setup.exe` parou depois de "Virtualização ativa (hipervisor presente)" e não saiu mais.
+Causa: o `C:\Windows\System32\wsl.exe` existe mesmo sem o WSL; é um atalho que, sem o WSL, mostra "pressione
+qualquer tecla para instalar" e espera. O instalador rodava esse atalho com a saída escondida e a entrada aberta,
+e o Python, ao estourar o tempo no Windows, ainda espera a saída fechar (`communicate()` sem limite) — ficava
+parado para sempre, sem mensagem. Correção nos dois instaladores: só se roda o `wsl.exe` da instalação real
+(`%ProgramFiles%\WSL\wsl.exe`); se ele não existe, o WSL é dado como ausente sem rodar nada. A chamada vai com a
+entrada fechada, limite de 30 s e `taskkill /T` nos filhos. No `instalar.ps1`, o `Rodar-Limite` ganhou entrada
+fechada, `taskkill /T` e espera de no máximo 5 s pela saída.
+
+**Não reinstala o que já existe** (pedido do usuário, 30/11/2026). Além das conferências dos passos, a parte de
+administrador confere de novo antes de cada instalação: recurso do Windows já ligado (`Get-WindowsOptionalFeature`)
+é pulado, o msi do WSL só roda se não houver `%ProgramFiles%\WSL\wsl.exe`, e o instalador do Docker Desktop só
+roda se o `Docker Desktop.exe` não existir.
+
 **Cancelar:** fechar a janela ou Ctrl+C; rodar de novo continua de onde parou.
 
 **Montar ou atualizar a pasta:** `app\installer\bat\montar.ps1` (só app e scripts) ou `montar.ps1 -GerarPacotes`

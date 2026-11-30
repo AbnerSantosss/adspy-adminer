@@ -1,0 +1,34 @@
+MINERUS ADS - kit de instalação pela internet
+==============================================
+
+1. Extraia este .zip: clique com o botão direito > "Extrair tudo..." > Extrair.
+   (Não rode de dentro do .zip.)
+2. Dentro da pasta extraída, dê dois cliques em INSTALAR.bat.
+   Se o Windows mostrar "O Windows protegeu o computador", clique em
+   "Mais informações" e depois em "Executar assim mesmo".
+3. Quando o Windows pedir permissão de administrador, clique em Sim.
+
+O que ele faz
+- Confere cada item e só instala o que falta. O que já está no computador
+  é pulado (não reinstala nada).
+- O que faltar é baixado das fontes oficiais, com versão fixa e conferência
+  de segurança (SHA-256):
+    WSL 3.0.5 ............ Microsoft (~350 MB)
+    Docker Desktop 4.101.0  Docker Inc (~580 MB)
+- Depois monta o programa pela internet (pode levar de 10 a 40 minutos,
+  dependendo da internet). As linhas vão aparecendo na tela: não está travado.
+
+Reinício
+- Se ele instalar o WSL ou o Docker, vai pedir para reiniciar o computador.
+  Depois de entrar no Windows de novo, ele abre sozinho e continua.
+  Se não abrir, dê dois cliques no INSTALAR.bat outra vez.
+
+Cancelar
+- Feche a janela ou aperte Ctrl+C. Rodar de novo continua de onde parou
+  (os downloads também continuam de onde pararam).
+
+No fim ele cria os atalhos "Minerus Ads" e "Fechar o Minerus Ads" na área de
+trabalho e abre o programa no navegador.
+
+Deu problema? Mande uma foto da tela e o arquivo
+C:\Users\<seu usuário>\MinerusAds\instalacao.log

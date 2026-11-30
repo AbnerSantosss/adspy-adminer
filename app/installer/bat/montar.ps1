@@ -4,15 +4,22 @@
 #   com -GerarPacotes: também exporta as imagens Docker e o modelo (pede o Docker Engine do WSL "Ubuntu")
 # Os instaladores do Docker Desktop e do WSL são baixados à mão (ver wiki: instalador-executavel).
 
+#   com -Kit: monta o kit pequeno (~3,5 MB, sem "pacotes") para mandar pela internet; ele baixa o WSL e o Docker
+#             Desktop das fontes oficiais (versão fixa, SHA-256 conferido) e monta as imagens online. Gera também o .zip.
+
 param(
-    [string]$Destino = (Join-Path $env:USERPROFILE "Downloads\MinerusAds-Instalador"),
-    [switch]$GerarPacotes
+    [string]$Destino = "",
+    [switch]$GerarPacotes,
+    [switch]$Kit
 )
 $ErrorActionPreference = "Stop"
+if (-not $Destino) { $Destino = Join-Path $env:USERPROFILE ("Downloads\" + $(if ($Kit) { "MinerusAds-Kit" } else { "MinerusAds-Instalador" })) }
 $Bat = $PSScriptRoot
 $App = Resolve-Path (Join-Path $Bat "..\..")
 $Pac = Join-Path $Destino "pacotes"
-New-Item -ItemType Directory -Force -Path $Destino, $Pac, (Join-Path $Destino "instalador") | Out-Null
+if ($Kit -and (Test-Path $Destino)) { Remove-Item -Recurse -Force $Destino }
+New-Item -ItemType Directory -Force -Path $Destino, (Join-Path $Destino "instalador") | Out-Null
+if (-not $Kit) { New-Item -ItemType Directory -Force -Path $Pac | Out-Null }
 
 if (-not (Test-Path (Join-Path $App "frontend\dist\index.html"))) { throw "Falta frontend\dist. Rode npm run build em app\frontend." }
 
@@ -32,7 +39,16 @@ $versao = "{0:yyyy.MM.dd-HHmm}{1}" -f (Get-Date), $(if ($hash) { "-$hash" } else
 # 2. scripts (o .ps1 vai com BOM UTF-8: o PowerShell 5.1 lê sem BOM como ANSI e estraga os acentos)
 $ps1 = [IO.File]::ReadAllText((Join-Path $Bat "instalar.ps1"))
 [IO.File]::WriteAllText((Join-Path $Destino "instalador\instalar.ps1"), $ps1, (New-Object Text.UTF8Encoding $true))
-Copy-Item (Join-Path $Bat "INSTALAR.bat"), (Join-Path $Bat "LEIA-ME.txt") $Destino -Force
+Copy-Item (Join-Path $Bat "INSTALAR.bat") $Destino -Force
+if ($Kit) {
+    Copy-Item (Join-Path $Bat "LEIA-ME-KIT.txt") (Join-Path $Destino "LEIA-ME.txt") -Force
+    $zip = "$Destino.zip"
+    if (Test-Path $zip) { Remove-Item -Force $zip }
+    Compress-Archive -Path (Join-Path $Destino "*") -DestinationPath $zip
+    Write-Host ("Kit montado: $Destino (app versão $versao)`nZip para enviar: $zip ({0:N1} MB)" -f ((Get-Item $zip).Length / 1MB))
+    return
+}
+Copy-Item (Join-Path $Bat "LEIA-ME.txt") $Destino -Force
 
 # 3. pacotes grandes (opcional)
 if ($GerarPacotes) {

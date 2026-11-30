@@ -442,16 +442,23 @@ def virtualizacao_ok() -> tuple[bool, str]:
 
 
 def wsl_pronto() -> bool:
-    wsl = shutil.which("wsl") or r"C:\Windows\System32\wsl.exe"
+    # O C:\Windows\System32\wsl.exe existe mesmo sem o WSL: sem ele, mostra "pressione qualquer tecla
+    # para instalar" e fica parado (era o travamento depois de "Virtualização ativa"). Só roda o
+    # wsl.exe da instalação real, com a entrada fechada e limite de tempo que mata os filhos.
+    wsl = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "WSL" / "wsl.exe"
+    if not wsl.exists():
+        return False
     try:
-        p = rodar([wsl, "--status"], timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
+        proc = subprocess.Popen([str(wsl), "--version"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+    except OSError:
         return False
-    if p.returncode != 0:
+    try:
+        return proc.wait(timeout=30) == 0
+    except subprocess.TimeoutExpired:
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
         return False
-    saida = (p.stdout + p.stderr).lower()
-    # Sem distribuição instalada o status reclama, mas o WSL em si está pronto para o Docker.
-    return "wsl" in saida or "versão" in saida or "version" in saida or "padrão" in saida or "default" in saida
 
 
 def tarefa_admin_wsl() -> None:

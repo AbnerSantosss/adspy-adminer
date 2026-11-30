@@ -28,6 +28,17 @@ Documentos que valem hoje: [[plano-de-implementacao]] (roteiro), [[plano-backend
 
 ---
 
+## Onde parou (30/11/2026, noite) — kit pela internet para a irmã
+
+- **Pronto:** `C:\Users\binho\Downloads\MinerusAds-Kit.zip` (3,5 MB). A irmã extrai e roda o `INSTALAR.bat`; ele confere o PC, baixa só o que falta (WSL 3.0.5 e Docker Desktop 4.101.0 das fontes oficiais, SHA-256 conferido) e monta as imagens online. Detalhes em [[instalador-executavel]].
+- **Falta:** retorno da irmã (foto da tela e `instalacao.log` se parar); commit quando o usuário pedir.
+
+## Onde parou (30/11/2026, noite) — travamento do WSL corrigido
+
+- **Problema:** no PC da irmã do usuário, o `MinerusAds-Setup.exe` travou depois de "Virtualização ativa". Causa: o atalho `System32\wsl.exe` (sem WSL instalado) espera uma tecla e o instalador não tinha como sair. Detalhes em [[instalador-executavel]].
+- **Feito:** corrigidos `app/installer/bat/instalar.ps1` e `app/installer/instalador.py`; a parte de administrador também não reinstala WSL, recursos do Windows nem Docker Desktop que já existam. Pasta `Downloads\MinerusAds-Instalador` remontada (app `2026.11.30-1744-ca73964`). O `.exe` antigo **não** foi recompilado: a recomendação é usar a pasta com `INSTALAR.bat`.
+- **Falta:** a irmã rodar a pasta nova e mandar foto se parar; commit quando o usuário pedir; decisão sobre o `.bat` que baixa do GitHub (abaixo).
+
 ## Onde parou (30/11/2026, fim da tarde) — instalador .bat com tudo incluso, sem commit
 
 - **Pronto:** pasta `C:\Users\binho\Downloads\MinerusAds-Instalador` (3,28 GB) com `INSTALAR.bat`, app, imagens Docker prontas, modelo whisper, Docker Desktop 4.101.0 e WSL 3.0.5 (assinaturas conferidas). Confere cada item e só instala o que falta; cancela fechando a janela. Substitui o `MinerusAds-Setup.exe`, que travava baixando ~2 GB. Detalhes em [[instalador-executavel]].
